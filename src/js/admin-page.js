@@ -1,0 +1,408 @@
+// Review queue (/admin/): uploads by status, a full preview, palette and checks
+// for the selected one, and approve / reject / delete.
+//
+// Showing this page does not grant anything. The database only returns other
+// people's uploads to users whose profile has role = 'admin' (row-level
+// security), and the manage-theme function makes its changes as the signed-in
+// user, so the same rules apply there. All user-provided text is set with
+// textContent.
+
+import { initHeader, readManifest, reducedMotion } from './site.js';
+import {
+  backendConfigured, callFunction, currentSession, getClient, isAdmin, signIn, signOut, usernameOf,
+} from './backend.js';
+import { SWATCH_KEYS, isHex, resolvePalette, serializeTheme, validateThemeObject } from './theme-format.js';
+import { createPreview } from './preview.js';
+import { renderPalette } from './palette.js';
+import { downloadName, themeUrl } from './cards.js';
+
+initHeader();
+
+const $ = (id) => document.getElementById(id);
+const STATES = ['state-loading', 'state-off', 'state-signed-out', 'state-not-admin', 'state-admin'];
+const show = (id) => STATES.forEach((s) => { $(s).hidden = s !== id; });
+
+const ROOT = '../';
+const COLUMNS = 'id, slug, name, base, colors, palette, file_size, status, review_note, author_name, created_at, reviewed_at';
+const STATUS_LABEL = { pending: 'Pending review', approved: 'Approved', rejected: 'Not approved' };
+const EMPTY = {
+  pending: 'Nothing to review. New uploads will appear here.',
+  approved: 'No uploaded themes have been approved yet.',
+  rejected: 'No uploads have been rejected.',
+};
+
+const repoSlugs = new Set(readManifest().map((t) => t.slug));
+let themes = [];
+let filter = 'pending';
+let selectedId = null;
+let preview = null;
+let downloadUrl = null;
+let busy = false;
+let canApprove = false;
+
+main();
+
+async function main() {
+  if (!backendConfigured) { show('state-off'); return; }
+  let session = null;
+  try {
+    session = await currentSession();
+  } catch {
+    session = null;
+  }
+  if (!session) { showSignedOut(); return; }
+  if (!(await isAdmin())) { show('state-not-admin'); return; }
+
+  show('state-admin');
+  renderAccount(session.user);
+  setupControls();
+  selectedId = new URLSearchParams(location.search).get('id');
+  await load();
+}
+
+function showSignedOut() {
+  show('state-signed-out');
+  const btn = $('sign-in');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = 'Opening GitHub…';
+    try {
+      await signIn('./');
+    } catch {
+      btn.disabled = false;
+      btn.textContent = 'Sign in with GitHub';
+      $('sign-in-error').textContent = 'Could not start GitHub sign-in. Please try again.';
+      $('sign-in-error').hidden = false;
+    }
+  });
+}
+
+function renderAccount(user) {
+  const meta = user.user_metadata || {};
+  $('me-name').textContent = `@${usernameOf(user)}`;
+  const avatar = typeof meta.avatar_url === 'string' ? meta.avatar_url : '';
+  if (avatar.startsWith('https://avatars.githubusercontent.com/')) {
+    $('me-avatar').src = avatar;
+    $('me-avatar').hidden = false;
+  }
+  $('sign-out').addEventListener('click', async () => {
+    await signOut().catch(() => {});
+    location.reload();
+  });
+}
+
+function setupControls() {
+  for (const tab of document.querySelectorAll('.queue-tab')) {
+    tab.addEventListener('click', () => {
+      filter = tab.dataset.filter;
+      renderQueue();
+      const first = visible()[0];
+      select(first ? first.id : null, { focus: false });
+    });
+  }
+  $('refresh').addEventListener('click', async () => {
+    setQueueStatus('Refreshing…');
+    await load();
+    setQueueStatus(`Refreshed. ${counted('pending')} waiting for review.`);
+  });
+  $('approve').addEventListener('click', () => act('approve'));
+  $('reject').addEventListener('click', () => act('reject'));
+  $('delete').addEventListener('click', () => act('delete'));
+}
+
+/* ---------------- data ---------------- */
+
+async function load() {
+  const client = await getClient();
+  const { data, error } = await client.from('themes').select(COLUMNS).order('created_at', { ascending: true }).limit(1000);
+  if (error) {
+    themes = [];
+    renderQueue();
+    $('queue-empty').textContent = 'Could not load uploads. Use Refresh to try again.';
+    $('queue-empty').hidden = false;
+    return;
+  }
+  themes = data || [];
+  const wanted = themes.find((t) => t.id === selectedId);
+  if (wanted) filter = wanted.status;
+  renderQueue();
+  const keep = visible().find((t) => t.id === selectedId);
+  select(keep ? keep.id : (visible()[0] || {}).id || null, { focus: false });
+}
+
+/** Pending oldest first (a queue); reviewed themes most recent first. */
+function visible() {
+  const list = themes.filter((t) => t.status === filter);
+  if (filter === 'pending') return list;
+  const when = (t) => t.reviewed_at || t.created_at;
+  return list.sort((a, b) => (when(a) < when(b) ? 1 : -1));
+}
+
+const counted = (status) => themes.filter((t) => t.status === status).length;
+
+/* ---------------- queue ---------------- */
+
+function renderQueue() {
+  for (const tab of document.querySelectorAll('.queue-tab')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.filter === filter));
+    tab.querySelector('[data-count]').textContent = counted(tab.dataset.filter);
+  }
+  const list = visible();
+  $('queue-empty').textContent = EMPTY[filter];
+  $('queue-empty').hidden = list.length > 0;
+  $('queue-list').replaceChildren(...list.map(queueItem));
+}
+
+function queueItem(t) {
+  const li = document.createElement('li');
+  li.className = 'mine-item queue-item';
+  li.dataset.id = t.id;
+  if (t.id === selectedId) li.classList.add('is-selected');
+
+  const strip = document.createElement('span');
+  strip.className = 'mine-swatch';
+  strip.setAttribute('aria-hidden', 'true');
+  for (const k of SWATCH_KEYS) {
+    const i = document.createElement('i');
+    if (t.palette && isHex(t.palette[k])) i.style.background = t.palette[k];
+    strip.appendChild(i);
+  }
+
+  const text = document.createElement('div');
+  text.className = 'mine-text';
+  const nm = document.createElement('strong');
+  nm.textContent = t.name;
+  const meta = document.createElement('span');
+  meta.textContent = `@${t.author_name || 'unknown'} · ${formatDate(t.created_at)}`;
+  text.append(nm, meta);
+
+  const pill = document.createElement('span');
+  pill.className = `status-pill status-${t.status}`;
+  pill.textContent = STATUS_LABEL[t.status] || t.status;
+
+  const actions = document.createElement('div');
+  actions.className = 'mine-actions';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'text-btn';
+  btn.textContent = t.id === selectedId ? 'Reviewing' : 'Review';
+  btn.setAttribute('aria-label', `Review ${t.name}`);
+  if (t.id === selectedId) btn.setAttribute('aria-current', 'true');
+  btn.addEventListener('click', () => select(t.id, { focus: true }));
+  actions.appendChild(btn);
+
+  li.append(strip, text, pill, actions);
+  return li;
+}
+
+function setQueueStatus(text, kind = '') {
+  $('queue-status').textContent = text;
+  $('queue-status').dataset.kind = kind;
+}
+
+/* ---------------- review panel ---------------- */
+
+function select(id, { focus }) {
+  selectedId = id;
+  const url = new URL(location.href);
+  if (id) url.searchParams.set('id', id); else url.searchParams.delete('id');
+  history.replaceState(null, '', url.pathname + url.search + url.hash);
+
+  for (const li of $('queue-list').children) {
+    const on = li.dataset.id === id;
+    li.classList.toggle('is-selected', on);
+    const btn = li.querySelector('.mine-actions button');
+    btn.textContent = on ? 'Reviewing' : 'Review';
+    if (on) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current');
+  }
+
+  const t = themes.find((x) => x.id === id);
+  $('review').hidden = !t;
+  if (!t) return;
+  renderReview(t);
+  if (focus) {
+    $('review-name').focus({ preventScroll: true });
+    $('review').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+}
+
+function renderReview(t) {
+  const theme = { base: t.base, colors: t.colors || {} };
+  const check = validateThemeObject(theme);
+  const clash = repoSlugs.has(t.slug);
+
+  $('review-name').textContent = t.name;
+  $('review-meta').textContent =
+    `By @${t.author_name || 'unknown'} · uploaded ${formatDate(t.created_at)} · ${t.base} base · ${formatSize(t.file_size)} · address theme.html?theme=${t.slug}`;
+  const reviewed = $('review-history');
+  if (t.status !== 'pending' && t.reviewed_at) {
+    reviewed.textContent = `${STATUS_LABEL[t.status]} on ${formatDate(t.reviewed_at)}.`;
+    reviewed.hidden = false;
+  } else {
+    reviewed.hidden = true;
+  }
+
+  renderChecks(check, theme, clash ? t.slug : null);
+
+  $('review-note').value = t.review_note || '';
+  $('review-status').textContent = '';
+  $('review-status').dataset.kind = '';
+
+  const approve = $('approve');
+  const reject = $('reject');
+  approve.hidden = t.status === 'approved';
+  reject.hidden = t.status === 'rejected';
+  reject.textContent = t.status === 'approved' ? 'Unpublish' : 'Reject';
+  canApprove = check.ok && !clash;
+  setButtons(false);
+  approve.title = canApprove ? '' : 'This theme has errors, listed above.';
+
+  const view = $('review-view');
+  view.hidden = t.status !== 'approved';
+  view.href = themeUrl(t.slug, ROOT);
+
+  if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+  downloadUrl = URL.createObjectURL(new Blob([serializeTheme(theme)], { type: 'application/json' }));
+  const dl = $('review-download');
+  dl.href = downloadUrl;
+  dl.download = downloadName(t.slug);
+
+  const palette = resolvePalette(theme);
+  const label = `Interactive preview of ${t.name}`;
+  if (!preview) {
+    preview = createPreview($('d-wrap'), { palette, base: t.base, label });
+  } else {
+    preview.setPalette(palette, t.base);
+    preview.app.setAttribute('aria-label', label);
+  }
+  renderPalette($('d-palette'), palette, $('d-copy-status'));
+}
+
+/** The current format rules, run again now (they may be stricter than at upload time). */
+function renderChecks(check, theme, clashSlug) {
+  const clash = Boolean(clashSlug);
+  const items = [];
+  const add = (kind, text) => {
+    const li = document.createElement('li');
+    li.className = `check check-${kind}`;
+    const mark = document.createElement('span');
+    mark.className = 'check-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = kind === 'ok' ? '✓' : kind === 'warn' ? '!' : '✕';
+    const sr = document.createElement('span');
+    sr.className = 'sr-only';
+    sr.textContent = kind === 'ok' ? 'Passed: ' : kind === 'warn' ? 'Warning: ' : 'Error: ';
+    const body = document.createElement('span');
+    body.textContent = text;
+    li.append(mark, sr, body);
+    items.push(li);
+  };
+  const where = (p) => (p.path ? `${p.path}: ` : '');
+
+  for (const e of check.errors) add('error', where(e) + e.message);
+  if (clash) add('error', `A theme in the site's repository already uses the address theme.html?theme=${clashSlug}. Ask the uploader to upload it again under another name.`);
+  if (check.ok) {
+    const set = Object.keys(theme.colors).length;
+    add('ok', `Valid theme file: ${theme.base} base, ${set} of 17 colours set${set < 17 ? `; the other ${17 - set} come from the ${theme.base} defaults` : ''}.`);
+  }
+  for (const w of check.warnings) add('warn', where(w) + w.message);
+  if (check.ok && !check.warnings.length && !clash) add('ok', 'No contrast or readability warnings.');
+
+  $('review-checks').replaceChildren(...items);
+  const bad = check.errors.length || clash;
+  $('review-checks-title').textContent = bad ? 'This theme cannot be approved' : check.warnings.length ? 'Checks: look at the warnings' : 'Checks';
+}
+
+/* ---------------- actions ---------------- */
+
+const DONE = {
+  approve: (t) => `Approved “${t.name}”. It is now in the library.`,
+  reject: (t) => (t.status === 'approved' ? `Unpublished “${t.name}”.` : `Rejected “${t.name}”.`),
+  delete: (t) => `Deleted “${t.name}”.`,
+};
+
+async function act(action) {
+  if (busy) return;
+  const t = themes.find((x) => x.id === selectedId);
+  if (!t) return;
+  if (action === 'delete' && !window.confirm(`Delete “${t.name}” by @${t.author_name || 'unknown'}? This removes the theme and its file, and cannot be undone.`)) return;
+  if (action === 'reject' && t.status === 'approved' && !window.confirm(`Unpublish “${t.name}”? It will disappear from the library.`)) return;
+
+  busy = true;
+  setButtons(true);
+  setReviewStatus(action === 'approve' ? 'Approving…' : action === 'reject' ? 'Saving…' : 'Deleting…');
+
+  const body = { id: t.id, action };
+  const note = $('review-note').value.trim();
+  if (action !== 'delete') body.note = note;
+  const res = await callFunction('manage-theme', body, await accessToken());
+  busy = false;
+
+  if (res.status === 401) {
+    setReviewStatus('Your sign-in has expired. Please sign in again.', 'error');
+    setTimeout(() => location.reload(), 1500);
+    return;
+  }
+  if (!res.ok) {
+    setButtons(false);
+    setReviewStatus(res.data.error || 'That did not work. Try again.', 'error');
+    return;
+  }
+
+  const message = DONE[action](t);
+  if (action === 'delete') {
+    themes = themes.filter((x) => x.id !== t.id);
+  } else {
+    const row = res.data.theme || {};
+    Object.assign(t, {
+      status: row.status || (action === 'approve' ? 'approved' : 'rejected'),
+      review_note: row.review_note !== undefined ? row.review_note : note || null,
+      reviewed_at: row.reviewed_at || new Date().toISOString(),
+    });
+  }
+
+  // Move on to the next item in the same list, so a reviewer can work through the queue.
+  const before = visible().map((x) => x.id);
+  const at = before.indexOf(t.id);
+  renderQueue();
+  const after = visible();
+  const next = after.find((x) => x.id === t.id) || after[Math.min(Math.max(at, 0), after.length - 1)] || null;
+  select(next ? next.id : null, { focus: false });
+  setQueueStatus(message, 'ok');
+  if (next) {
+    $('review-name').focus({ preventScroll: true });
+    if (next.id !== t.id) setReviewStatus(`${message} Showing the next one.`, 'ok');
+    else setReviewStatus(message, 'ok');
+  } else {
+    $('queue-heading').focus();
+  }
+}
+
+function setButtons(disabled) {
+  $('approve').disabled = disabled || !canApprove;
+  $('reject').disabled = disabled;
+  $('delete').disabled = disabled;
+}
+
+function setReviewStatus(text, kind = '') {
+  $('review-status').textContent = text;
+  $('review-status').dataset.kind = kind;
+}
+
+async function accessToken() {
+  const client = await getClient();
+  const { data } = await client.auth.getSession();
+  return data.session ? data.session.access_token : null;
+}
+
+/* ---------------- formatting ---------------- */
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? 'unknown date' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatSize(bytes) {
+  if (!Number.isFinite(bytes)) return 'unknown size';
+  return bytes < 1024 ? `${bytes} bytes` : `${(bytes / 1024).toFixed(1)} KiB`;
+}

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+{{> head}}
+  <title>Review queue — spotifast themes</title>
+  <meta name="description" content="Review uploaded Spotifast themes.">
+  <meta name="robots" content="noindex">
+</head>
+<body>
+{{> header}}
+
+  <main class="container">
+    <section class="detail">
+      <div class="hero detail-hero">
+        <a href="{{root}}upload.html" class="d-back"><span class="link-underline">Upload page</span></a>
+        <h1 class="hero-title">Review queue</h1>
+        <p class="hero-desc">Check uploaded themes, then approve or reject them. Only approved themes appear in the library.</p>
+      </div>
+    </section>
+
+    <div class="panel" id="state-loading" role="status">
+      <p class="panel-note">Checking your sign-in…</p>
+    </div>
+
+    <noscript><p class="noscript-note">The review queue needs JavaScript.</p></noscript>
+
+    <div class="panel" id="state-off" hidden>
+      <p class="panel-note">Uploads are not set up on this copy of the site.</p>
+    </div>
+
+    <div class="panel" id="state-signed-out" hidden>
+      <p class="panel-note">Sign in with GitHub to review themes.</p>
+      <div class="panel-actions"><button type="button" class="btn-white" id="sign-in">Sign in with GitHub</button></div>
+      <p class="form-error" id="sign-in-error" role="alert" hidden></p>
+    </div>
+
+    <div class="panel" id="state-not-admin" hidden>
+      <p class="panel-note">Your account does not have review access. You can still upload and manage your own themes.</p>
+      <div class="panel-actions"><a class="btn-white" href="{{root}}upload.html">Go to the upload page</a></div>
+    </div>
+
+    <div id="state-admin" hidden>
+      <div class="panel">
+        <div class="account-bar">
+          <div class="account-who"><img id="me-avatar" alt="" width="24" height="24" hidden><span>Reviewing as <strong id="me-name"></strong></span></div>
+          <div class="account-actions">
+            <button type="button" class="text-btn" id="refresh">Refresh</button>
+            <button type="button" class="text-btn" id="sign-out">Sign out</button>
+          </div>
+        </div>
+
+        <h2 class="sr-only" id="queue-heading" tabindex="-1">Uploaded themes</h2>
+        <div class="queue-tabs" role="group" aria-label="Show themes that are">
+          <button type="button" class="queue-tab" data-filter="pending" aria-pressed="true">Pending <span data-count="pending">0</span></button>
+          <button type="button" class="queue-tab" data-filter="approved" aria-pressed="false">Approved <span data-count="approved">0</span></button>
+          <button type="button" class="queue-tab" data-filter="rejected" aria-pressed="false">Not approved <span data-count="rejected">0</span></button>
+        </div>
+        <p class="panel-note queue-empty" id="queue-empty" hidden></p>
+        <ul class="mine-list" id="queue-list" aria-labelledby="queue-heading"></ul>
+        <p class="form-status queue-status" id="queue-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <section id="review" hidden aria-labelledby="review-name">
+        <div class="panel review">
+          <h2 class="mine-heading" id="review-name" tabindex="-1"></h2>
+          <p class="panel-note" id="review-meta"></p>
+          <p class="panel-note" id="review-history" hidden></p>
+
+          <div class="checks review-checks">
+            <h3 class="checks-title" id="review-checks-title">Checks</h3>
+            <ul class="check-list" id="review-checks"></ul>
+          </div>
+
+          <form class="form review-form" id="review-form" novalidate>
+            <div class="field">
+              <label for="review-note">Note to the uploader</label>
+              <textarea class="input textarea" id="review-note" maxlength="500" rows="3" aria-describedby="review-note-hint"></textarea>
+              <p class="field-hint" id="review-note-hint">Optional. The uploader sees it next to the theme on their upload page. Up to 500 characters.</p>
+            </div>
+            <div class="panel-actions review-actions">
+              <button type="button" class="btn-white" id="approve">Approve</button>
+              <button type="button" class="btn-outline" id="reject">Reject</button>
+            </div>
+            <div class="review-links">
+              <a class="text-btn" id="review-view" hidden>View in library</a>
+              <a class="text-btn" id="review-download" download>Download file</a>
+              <button type="button" class="text-btn text-btn-danger" id="delete">Delete</button>
+            </div>
+            <p class="form-status" id="review-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <h2 class="d-heading">Preview</h2>
+        <div class="d-stagewrap" id="d-wrap"></div>
+        <p class="d-hint">Right-click a card in the preview to check the menu, overlay and danger colours.</p>
+        <h2 class="d-heading">Palette</h2>
+        <div class="d-palette" id="d-palette"></div>
+        <p class="sr-only" id="d-copy-status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </main>
+
+{{> footer}}
+
+  <script type="application/json" id="theme-manifest">{{manifest}}</script>
+  <script type="module" src="{{root}}js/admin-page.js"></script>
+</body>
+</html>

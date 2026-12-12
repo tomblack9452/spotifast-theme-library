@@ -24,7 +24,11 @@ async function resolveFile(urlPath) {
     let file = path.join(dir, decodeURIComponent(urlPath.slice(prefix.length)));
     if (!file.startsWith(dir)) return null;
     try {
-      if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
+      if ((await stat(file)).isDirectory()) {
+        // Like GitHub Pages: /admin redirects to /admin/ so relative links resolve.
+        if (!urlPath.endsWith('/')) return { redirect: urlPath + '/' };
+        file = path.join(file, 'index.html');
+      }
       await stat(file);
       return file;
     } catch { /* try next mount */ }
@@ -34,7 +38,9 @@ async function resolveFile(urlPath) {
 
 const port = Number(process.env.PORT) || 8080;
 createServer(async (req, res) => {
-  const file = await resolveFile(new URL(req.url, 'http://x').pathname);
+  const url = new URL(req.url, 'http://x');
+  const file = await resolveFile(url.pathname);
+  if (file && file.redirect) { res.writeHead(301, { location: file.redirect + url.search }).end(); return; }
   if (!file) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
   res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
   createReadStream(file).pipe(res);

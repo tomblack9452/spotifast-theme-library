@@ -15,7 +15,7 @@ the desktop Spotify client. Browse themes with a live preview, download the
 themes/                    The library's own themes: one .json per theme
   _meta.json               Display names (and optional author) per slug
 src/
-  pages/, partials/        Page templates
+  pages/, partials/        Page templates (admin/index.html is the review queue)
   css/                     site.css (site) and preview.css (Spotifast mock)
   js/theme-format.js       The theme format rules, shared by everything
   js/preview.js            Reusable Spotifast preview component
@@ -169,6 +169,9 @@ update public.profiles
 Admin rights are checked by the database itself (row-level security), not by
 hiding pages. There is deliberately no way to change a role through the API.
 
+Once you are an admin, the upload page shows a **Review queue** link, which
+goes to `/admin/`.
+
 ## How uploads work
 
 1. A signed-in user uploads a `.json` file and a name. The page validates it
@@ -183,6 +186,27 @@ hiding pages. There is deliberately no way to change a role through the API.
    decides whether it is allowed. On approval, the file is copied to the
    public `themes` bucket.
 4. Owners can delete their own themes; admins can delete any.
+
+### Reviewing uploads
+
+The review queue (`/admin/`) lists uploads by status: pending (oldest first),
+approved and not approved. Selecting one shows:
+
+- the full interactive preview and the 17-colour palette;
+- the format checks, run again with the current rules, including contrast
+  warnings;
+- an error if a theme in `themes/` already uses the same address. Approving is
+  blocked until the uploader renames it;
+- a note field. The uploader sees the note on their upload page.
+
+From there you can **approve**, **reject** (or **unpublish** an approved
+theme), **delete**, or download the file to inspect it. After each decision the
+queue moves on to the next upload. The page address includes `?id=<theme id>`,
+so you can link straight to one upload.
+
+Anyone can open the page, but it only works for admins: everyone else gets
+just their own uploads from the database, and `manage-theme` refuses their
+review actions.
 
 The database repeats the key format checks (allowed keys, hex values, solid
 overlay, size, slug), so even the service role cannot store an invalid theme.

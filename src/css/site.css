@@ -894,6 +894,27 @@ button {
 .status-pending{color:var(--ink-warn);border-color:color-mix(in srgb,var(--ink-warn) 35%,transparent)}
 .status-approved{color:var(--ink-ok);border-color:color-mix(in srgb,var(--ink-ok) 35%,transparent)}
 .status-rejected{color:var(--ink-error);border-color:color-mix(in srgb,var(--ink-error) 35%,transparent)}
+.btn-outline{height:40px;padding:0 18px;border-radius:8px;background:var(--bg-pill);border:1px solid var(--border-subtle);color:var(--ink-primary);font-size:12px;line-height:16px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;transition:border-color 150ms ease,transform 120ms ease,opacity 150ms ease}
+.btn-outline:hover{border-color:var(--ink-muted)}
+.btn-outline:active{transform:scale(.98)}
+.btn-outline:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.textarea{height:auto;min-height:88px;padding:10px 14px;line-height:20px;resize:vertical}
+.queue-tabs{margin:32px 0 20px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.queue-tab{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--border-subtle);background:var(--bg-pill);color:var(--ink-muted);font-size:12px;line-height:16px;font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:color 150ms ease,border-color 150ms ease}
+.queue-tab:hover{color:var(--ink-primary)}
+.queue-tab[aria-pressed="true"]{color:var(--ink-primary);border-color:var(--ink-muted)}
+.queue-tab span{font-variant-numeric:tabular-nums;color:var(--ink-muted)}
+.queue-item.is-selected{border-color:var(--ink-muted)}
+.queue-item .text-btn[aria-current="true"]{color:var(--ink-primary)}
+.queue-status{margin-top:16px}
+#review{scroll-margin-top:24px}
+.review{margin-top:96px}
+.review .panel-note+.panel-note{margin-top:4px}
+.review-checks{margin-top:28px}
+.review-form{margin-top:28px;gap:20px}
+.review-actions{margin-top:0}
+.review-links{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
+#review-name{overflow-wrap:anywhere;outline:none}
 @media (max-width:640px){
   .mine-item{grid-template-columns:auto 1fr;row-gap:10px}
   .mine-item .status-pill{justify-self:start}

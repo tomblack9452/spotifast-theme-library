@@ -4,7 +4,7 @@
 // 1. Validate every file in themes/ (the build stops on any error).
 // 2. Write dist/data/themes.json, the manifest the pages render from.
 // 3. Copy the theme files to dist/themes/ for the Download links.
-// 4. Render src/pages/*.html: partials, theme cards and the inlined manifest.
+// 4. Render src/pages/**/*.html: partials, theme cards and the inlined manifest.
 // 5. Copy static assets (src/js, src/css, favicon) and write js/config.js.
 // 6. Sync src/js/theme-format.js into supabase/functions/_shared/.
 
@@ -70,6 +70,15 @@ async function renderTemplate(file, vars) {
   return html;
 }
 
+/** HTML pages under `dir`, as forward-slash paths relative to it. */
+async function pagesIn(dir) {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((e) => e.isFile() && e.name.endsWith('.html'))
+    .map((e) => path.relative(dir, path.join(e.parentPath ?? e.path, e.name)).split(path.sep).join('/'))
+    .sort();
+}
+
 async function replaceAsync(str, re, fn) {
   const parts = await Promise.all([...str.matchAll(re)].map((m) => fn(...m)));
   let i = 0;
@@ -97,15 +106,17 @@ async function main() {
   const manifest = { version: 1, themes };
   await writeFile(path.join(DIST, 'data', 'themes.json'), JSON.stringify(manifest, null, 2) + '\n');
 
-  const vars = {
-    root: '',
-    home: './',
+  const shared = {
     appDownloadUrl: config.appDownloadUrl,
     cards: themes.map((t) => cardHTML(t).replace(/^/gm, '        ')).join('\n\n'),
     manifest: scriptJson(manifest),
   };
-  for (const page of (await readdir(path.join(SRC, 'pages'))).filter((f) => f.endsWith('.html'))) {
-    const html = await renderTemplate(path.join(SRC, 'pages', page), vars);
+  // Pages in subfolders (admin/index.html) link back up with {{root}} = "../".
+  for (const page of await pagesIn(path.join(SRC, 'pages'))) {
+    const depth = page.split('/').length - 1;
+    const root = '../'.repeat(depth);
+    const html = await renderTemplate(path.join(SRC, 'pages', page), { ...shared, root, home: root || './' });
+    await mkdir(path.dirname(path.join(DIST, page)), { recursive: true });
     await writeFile(path.join(DIST, page), html);
   }
 

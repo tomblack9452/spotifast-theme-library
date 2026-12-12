@@ -148,6 +148,9 @@ export function initSignIn({ page, error = null }) {
 function sendErrorMessage(err) {
   const msg = String((err && err.message) || '');
   if (err && err.status === 429) return 'Too many sign-in emails. Wait a minute, then try again.';
+  if (/captcha/i.test(msg) && LOCAL_HOSTS.includes(location.hostname)) {
+    return 'Supabase rejected the local test check: its CAPTCHA protection is on. Turn it off in Supabase (Authentication, Attack Protection) to test email sign-in locally.';
+  }
   if (/captcha/i.test(msg)) return 'The spam check failed or expired. Complete it again, then retry.';
   if (/only request this after|rate limit/i.test(msg)) return 'Please wait a minute before requesting another email.';
   if (/signups not allowed|disabled/i.test(msg)) return 'Email sign-in is not available right now. Use GitHub or Google instead.';

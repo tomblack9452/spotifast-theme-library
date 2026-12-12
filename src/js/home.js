@@ -1,7 +1,10 @@
-// Home page: card reveals, live search, install-step reveal.
+// Home page: card reveals, live search, install-step reveal, and approved
+// uploads added after the built-in themes.
 
-import { canReveal, initHeader, onceVisible } from './site.js';
+import { canReveal, initHeader, onceVisible, readManifest } from './site.js';
 import { hydrateArt } from './preview.js';
+import { createCard } from './cards.js';
+import { loadApprovedThemes } from './library.js';
 
 initHeader();
 
@@ -64,6 +67,19 @@ export function applySearch() {
   empty.classList.toggle('is-shown', visible === 0);
   status.textContent = query ? `${visible} ${visible === 1 ? 'theme' : 'themes'} found` : '';
 }
+
+/* ---- approved uploads ---- */
+loadApprovedThemes(readManifest().map((t) => t.slug)).then((uploads) => {
+  if (!uploads.length) return;
+  const before = document.getElementById('empty-search');
+  for (const theme of uploads) {
+    const card = createCard(theme);
+    hydrateArt(card);
+    grid.insertBefore(card, before);
+    revealCard(card);
+  }
+  if (input && input.value.trim()) applySearch();
+});
 
 if (input) {
   input.addEventListener('input', applySearch);

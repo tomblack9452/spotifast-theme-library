@@ -1,21 +1,41 @@
 // Theme page: theme.html?theme=<slug>. Renders the name, download link,
-// interactive preview, palette and previous/next links from the manifest.
+// interactive preview, palette and previous/next links, for a built-in theme
+// (from the manifest in the page) or an approved upload (loaded at runtime).
 // All theme text is set with textContent or attributes, never as HTML.
 
 import { initHeader, readManifest } from './site.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
 import { downloadName, themeUrl } from './cards.js';
+import { loadApprovedThemes } from './library.js';
+import { isSlug } from './theme-format.js';
 
 initHeader();
 
 const $ = (id) => document.getElementById(id);
-const themes = readManifest();
+const builtIn = readManifest();
 const slug = new URLSearchParams(location.search).get('theme') || '';
-const theme = themes.find((t) => t.slug === slug);
+const theme = builtIn.find((t) => t.slug === slug);
+const uploads = loadApprovedThemes(builtIn.map((t) => t.slug));
 
-if (!theme) renderMissing();
-else render(theme);
+if (theme) {
+  render(theme);
+  renderNav(theme, builtIn);
+  // Previous / next also run through the approved uploads.
+  uploads.then((list) => { if (list.length) renderNav(theme, [...builtIn, ...list]); });
+} else if (isSlug(slug)) {
+  $('view-theme').classList.add('d-missing');
+  $('d-name').textContent = 'Loading theme…';
+  uploads.then((list) => {
+    const upload = list.find((t) => t.slug === slug);
+    if (!upload) { renderMissing(); return; }
+    $('view-theme').classList.remove('d-missing');
+    render(upload);
+    renderNav(upload, [...builtIn, ...list]);
+  });
+} else {
+  renderMissing();
+}
 
 function renderMissing() {
   $('view-theme').classList.add('d-missing');
@@ -30,7 +50,9 @@ function render(t) {
   const p = t.palette;
   document.title = `${t.name} — spotifast themes`;
   $('d-name').textContent = t.name;
-  $('d-meta').textContent = `Community theme${t.author ? ` by ${t.author}` : ''}, ${t.base} base. All 17 colours are set in a single .json file.`;
+  $('d-author').textContent = t.author ? `by ${t.author}` : '';
+  $('d-author').hidden = !t.author;
+  $('d-meta').textContent = `Community theme, ${t.base} base. All 17 colours are set in a single .json file.`;
 
   const dl = $('d-dl');
   dl.setAttribute('href', t.file);
@@ -40,8 +62,10 @@ function render(t) {
   createPreview($('d-wrap'), { palette: p, base: t.base, label: `Interactive preview of ${t.name}` });
 
   renderPalette($('d-palette'), p, $('d-copy-status'));
+}
 
-  /* previous / next (wraps around) */
+/** Previous / next links through `themes` (wraps around). */
+function renderNav(t, themes) {
   const i = themes.indexOf(t);
   const prev = themes[(i + themes.length - 1) % themes.length];
   const next = themes[(i + 1) % themes.length];

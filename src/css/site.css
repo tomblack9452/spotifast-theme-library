@@ -722,7 +722,11 @@ button {
 
 /* ---- theme previews on cards ---- */
 .theme-link{display:block}
-.theme-name-link{display:block}
+.theme-name-link{display:block;padding-bottom:14px}
+/* creator under the name; Download stays level across a row either way */
+.theme-author{margin-top:-10px;padding-bottom:14px;font-size:13px;line-height:18px;color:var(--ink-muted);text-align:left;overflow-wrap:anywhere}
+.theme-author span{color:var(--ink-primary)}
+.theme-card .btn-card-download{margin-top:auto}
 .theme-field{background-color:var(--window)}
 .theme-field .theme-swatch{display:flex;overflow:hidden;gap:0;height:32px;border-radius:6px}
 .theme-field .theme-swatch i{flex:1;display:block}
@@ -733,6 +737,7 @@ button {
 .d-back{font-size:13px;line-height:18px;color:var(--ink-muted);margin-bottom:28px;display:inline-block}
 .d-back::before{content:"\2190";margin-right:8px}
 .d-back:hover{color:var(--ink-primary)}
+.d-author{margin-top:12px;font-size:15px;line-height:22px;color:var(--ink-muted);overflow-wrap:anywhere}
 .detail .hero-desc{margin-top:22px}
 .d-stagewrap{margin-top:64px;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--border-subtle)}
 .d-hint{margin-top:18px;font-size:13px;line-height:20px;color:var(--ink-muted);text-align:center}

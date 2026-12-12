@@ -295,6 +295,13 @@ after sign-up, because users can edit that themselves.
    decides whether it is allowed. On approval, the file is copied to the
    public `themes` bucket.
 4. Owners can delete their own themes; admins can delete any.
+5. Approved themes appear on the site straight away, with no rebuild: the home
+   page and theme pages load them from Supabase (`src/js/library.js`) and add
+   them after the built-in themes in `themes/`, showing the creator's display
+   name. Visitors can read only approved rows and their public columns, and
+   the page checks every row again before showing it. If a slug matches a
+   built-in theme, the built-in one wins. Unpublishing or deleting a theme
+   removes it from the site on the next page load.
 
 ### Reviewing uploads
 

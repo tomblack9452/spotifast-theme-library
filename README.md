@@ -78,6 +78,28 @@ and uploads.
 The build fails on unknown keys, invalid hex colours, a `base` other than
 `dark` or `light`, a see-through `overlay`, and files over 64 KiB.
 
+## Publishing on GitHub Pages
+
+`.github/workflows/deploy.yml` tests and builds the site on every push to
+`main` and publishes `dist/` on GitHub Pages. It can also be run by hand from
+the **Actions** tab. Set it up once:
+
+1. **Settings → Pages → Build and deployment → Source:** choose
+   **GitHub Actions**.
+2. At your DNS provider, add a **CNAME** record for the subdomain (for
+   example `spotifast-themes`) pointing at `<your-user>.github.io`.
+3. **Settings → Pages → Custom domain:** enter the domain (for example
+   `spotifast-themes.tomblack.online`) and save. Once the DNS check passes,
+   tick **Enforce HTTPS** (the certificate can take a little while).
+4. Push to `main`, or run **Deploy site** from the Actions tab.
+
+All links in the site are relative, so it also works at
+`https://<your-user>.github.io/<repo>/` before the domain is set up.
+
+When the domain changes, update it in Supabase (Site URL and Redirect URLs,
+step 6 below), the function secrets `SITE_URL` and `ALLOWED_ORIGINS` (step 7),
+the Turnstile widget's hostnames, and the Google OAuth branding.
+
 ## Backend setup (Supabase)
 
 You need a Supabase account and a GitHub account. Google and email sign-in
@@ -99,8 +121,8 @@ Both are public and end up in the site's JavaScript. Never put the
 
 On GitHub: **Settings → Developer settings → OAuth Apps → New OAuth App**.
 
-- **Homepage URL:** your GitHub Pages URL, for example
-  `https://<your-user>.github.io/spotifast-theme-library/`
+- **Homepage URL:** your site's address, for example
+  `https://spotifast-themes.tomblack.online`
 - **Authorization callback URL:** `https://<project-ref>.supabase.co/auth/v1/callback`
 
 Generate a client secret. In Supabase, open **Authentication → Sign In /
@@ -186,8 +208,10 @@ on the deployed site.
 
 In Supabase, **Authentication → URL Configuration**:
 
-- **Site URL:** your GitHub Pages URL
-- **Redirect URLs:** add your GitHub Pages URL followed by `**`, plus
+- **Site URL:** your site's address, for example
+  `https://spotifast-themes.tomblack.online`
+- **Redirect URLs:** add your site's address followed by `/**` (for example
+  `https://spotifast-themes.tomblack.online/**`), plus
   `http://127.0.0.1:8080/**` and `http://localhost:8080/**` for local testing
 
 ### 7. Create the database tables and deploy the functions
@@ -211,7 +235,7 @@ npx supabase functions deploy --use-api
 ```
 
 ```bash
-npx supabase secrets set SITE_URL=https://<your-user>.github.io/spotifast-theme-library ALLOWED_ORIGINS=https://<your-user>.github.io,http://127.0.0.1:8080,http://localhost:8080
+npx supabase secrets set SITE_URL=https://spotifast-themes.tomblack.online ALLOWED_ORIGINS=https://spotifast-themes.tomblack.online,http://127.0.0.1:8080,http://localhost:8080
 ```
 
 `db push` asks for the database password you chose when creating the project.

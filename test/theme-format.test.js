@@ -1,0 +1,118 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { MAX_BYTES, resolvePalette, slugify, validateName, validateThemeBytes, validateThemeObject } from '../src/js/theme-format.js';
+import { loadThemes } from '../scripts/lib/load-themes.js';
+
+const bytes = (s) => new TextEncoder().encode(s);
+const firstError = (r) => r.errors[0]?.message ?? '';
+
+test('accepts a minimal theme and fills defaults', () => {
+  const r = validateThemeObject({ base: 'light', colors: { accent: '#FF0000' } });
+  assert.equal(r.ok, true);
+  const p = resolvePalette(r.theme);
+  assert.equal(Object.keys(p).length, 17);
+  assert.equal(p.accent, '#ff0000');
+  assert.equal(p.window, '#f8f9fb');
+});
+
+test('empty object is valid and defaults to dark', () => {
+  const r = validateThemeObject({});
+  assert.equal(r.ok, true);
+  assert.equal(r.theme.base, 'dark');
+});
+
+test('rejects unknown top-level keys', () => {
+  const r = validateThemeObject({ name: 'x', colors: {} });
+  assert.equal(r.ok, false);
+  assert.match(firstError(r), /Unknown key "name"/);
+});
+
+test('rejects unknown colour keys', () => {
+  const r = validateThemeObject({ colors: { background: '#000000' } });
+  assert.equal(r.ok, false);
+  assert.match(firstError(r), /Unknown colour key "background"/);
+});
+
+test('rejects invalid hex values', () => {
+  for (const v of ['#fff', '000000', '#00000g', '#0000000', 'red', 123, null, '#000000 ']) {
+    const r = validateThemeObject({ colors: { text: v } });
+    assert.equal(r.ok, false, `expected ${JSON.stringify(v)} to fail`);
+  }
+  assert.equal(validateThemeObject({ colors: { text: '#AbCdEf', shadow: '#00000099' } }).ok, true);
+});
+
+test('rejects bad base values', () => {
+  for (const v of ['Dark', 'auto', '', null, 1]) {
+    assert.equal(validateThemeObject({ base: v }).ok, false, `expected base ${JSON.stringify(v)} to fail`);
+  }
+});
+
+test('rejects non-object colours and non-object roots', () => {
+  assert.equal(validateThemeObject({ colors: [] }).ok, false);
+  assert.equal(validateThemeObject([]).ok, false);
+  assert.equal(validateThemeObject('x').ok, false);
+});
+
+test('overlay must be solid', () => {
+  assert.equal(validateThemeObject({ colors: { overlay: '#22272ecc' } }).ok, false);
+  assert.equal(validateThemeObject({ colors: { overlay: '#22272eff' } }).ok, true);
+});
+
+test('rejects files over 64 KiB', () => {
+  const big = '{"colors":{}}' + ' '.repeat(MAX_BYTES);
+  const r = validateThemeBytes(bytes(big));
+  assert.equal(r.ok, false);
+  assert.match(firstError(r), /limit is 65536 bytes/);
+  const exact = '{}' + ' '.repeat(MAX_BYTES - 2);
+  assert.equal(validateThemeBytes(bytes(exact)).ok, true);
+});
+
+test('rejects invalid UTF-8, BOM, empty and malformed JSON', () => {
+  assert.equal(validateThemeBytes(new Uint8Array([0x7b, 0xff, 0x7d])).ok, false);
+  assert.equal(validateThemeBytes(new Uint8Array([0xef, 0xbb, 0xbf, 0x7b, 0x7d])).ok, false);
+  assert.equal(validateThemeBytes(new Uint8Array()).ok, false);
+  assert.equal(validateThemeBytes(bytes('{"base":"dark",}')).ok, false);
+});
+
+test('warns, without failing, on low contrast', () => {
+  const r = validateThemeObject({ colors: { text: '#111111', window: '#121212' } });
+  assert.equal(r.ok, true);
+  assert.ok(r.warnings.some((w) => /Low contrast: text on window/.test(w.message)));
+});
+
+test('names and slugs', () => {
+  assert.equal(slugify('PS2 Blue Screen'), 'ps2-blue-screen');
+  assert.equal(slugify('Café  Noir!'), 'cafe-noir');
+  assert.equal(validateName('  Bone   and Ink ').name, 'Bone and Ink');
+  assert.equal(validateName('').ok, false);
+  assert.equal(validateName('x'.repeat(49)).ok, false);
+  assert.equal(validateName('bad‮name').ok, false);
+  assert.equal(validateName('!!!').ok, false);
+});
+
+test('folder loader: catches bad files, symlinks, names and meta', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'themes-'));
+  await writeFile(path.join(dir, 'good.json'), '{"base":"dark"}');
+  await writeFile(path.join(dir, 'bad-key.json'), '{"colours":{}}');
+  await writeFile(path.join(dir, 'Bad Name.json'), '{}');
+  await writeFile(path.join(dir, 'notes.txt'), 'hi');
+  await mkdir(path.join(dir, 'folder.json'));
+  await symlink(path.join(dir, 'good.json'), path.join(dir, 'link.json'));
+  await writeFile(path.join(dir, '_meta.json'), JSON.stringify({ good: { name: 'Good One', extra: 1 }, missing: { name: 'Gone' } }));
+
+  const { themes, problems } = await loadThemes(dir);
+  const errs = problems.filter((p) => p.level === 'error').map((p) => `${p.file}: ${p.message}`).join('\n');
+  assert.deepEqual(themes.map((t) => t.slug), ['good']);
+  assert.equal(themes[0].name, 'Good One');
+  assert.equal(themes[0].swatch.length, 5);
+  assert.match(errs, /bad-key\.json: Unknown key "colours"/);
+  assert.match(errs, /Bad Name\.json: File name must be/);
+  assert.match(errs, /notes\.txt/);
+  assert.match(errs, /folder\.json: Theme must be a regular file/);
+  assert.match(errs, /link\.json: .*symlink/);
+  assert.match(errs, /Unknown key "extra"/);
+  assert.match(errs, /"missing" has no matching/);
+});

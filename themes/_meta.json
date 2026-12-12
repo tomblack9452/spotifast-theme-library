@@ -1,0 +1,32 @@
+{
+  "blood-slab": {
+    "name": "Blood Slab"
+  },
+  "touge-night": {
+    "name": "Touge Night"
+  },
+  "gauge-cluster": {
+    "name": "Gauge Cluster"
+  },
+  "valheim-moss": {
+    "name": "Valheim Moss"
+  },
+  "memory-card": {
+    "name": "Memory Card"
+  },
+  "xbox-toxic": {
+    "name": "Xbox Toxic"
+  },
+  "ps2-blue-screen": {
+    "name": "PS2 Blue Screen"
+  },
+  "gore-red": {
+    "name": "Gore Red"
+  },
+  "bone-and-ink": {
+    "name": "Bone and Ink"
+  },
+  "gamecube-indigo": {
+    "name": "GameCube Indigo"
+  }
+}

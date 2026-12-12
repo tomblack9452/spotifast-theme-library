@@ -1,5 +1,6 @@
-// Upload page: GitHub sign-in, theme upload with instant validation and a live
-// preview, and the signed-in user's own themes (status, review note, delete).
+// Upload page: sign-in (GitHub, Google or email), choosing a display name,
+// theme upload with instant validation and a live preview, and the signed-in
+// user's own themes (status, review note, delete).
 //
 // The checks here are for quick feedback only; the upload-theme function runs
 // the same rules again on the server, and the database enforces them too.
@@ -7,10 +8,13 @@
 
 import { initHeader, readManifest, refreshLogin } from './site.js';
 import {
-  backendConfigured, callFunction, currentSession, getClient, isAdmin, signIn, signOut, usernameOf,
+  accessToken, backendConfigured, callFunction, currentSession, getClient, isAdmin, loadProfile, safeAvatar,
+  setDisplayName, signOut,
 } from './backend.js';
+import { initSignIn } from './signin.js';
 import {
-  MAX_BYTES, SWATCH_KEYS, isHex, nameFromSlug, resolvePalette, slugify, validateName, validateThemeBytes,
+  MAX_BYTES, SWATCH_KEYS, isHex, nameFromSlug, resolvePalette, slugify, suggestDisplayName, validateDisplayName,
+  validateName, validateThemeBytes,
 } from './theme-format.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
@@ -24,6 +28,7 @@ const show = (id) => STATES.forEach((s) => { $(s).hidden = s !== id; });
 
 const repoSlugs = new Set(readManifest().map((t) => t.slug));
 let session = null;
+let profile = null;
 let mine = [];
 let fileCheck = null; // { ok, theme, errors, warnings } for the chosen file
 let nameTouched = false;
@@ -33,60 +38,114 @@ main();
 
 async function main() {
   if (!backendConfigured) { show('state-off'); return; }
+  let error = null;
   try {
-    session = await currentSession();
+    ({ session, error } = await currentSession());
   } catch {
     session = null;
   }
   refreshLogin();
-  if (!session) { showSignedOut(); return; }
+  if (!session) {
+    show('state-signed-out');
+    initSignIn({ page: 'upload.html', error });
+    return;
+  }
 
+  try {
+    profile = await loadProfile(session.user.id);
+  } catch {
+    profile = { username: null, avatar_url: null, role: 'user' };
+  }
   show('state-signed-in');
   renderAccount();
+  setupNameForm();
   setupForm();
+  if (!profile.username) openNameForm({ required: true });
   loadMine();
   isAdmin().then((admin) => { $('admin-link').hidden = !admin; }).catch(() => {});
-}
-
-function showSignedOut() {
-  show('state-signed-out');
-  const btn = $('sign-in');
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    btn.textContent = 'Opening GitHub…';
-    try {
-      await signIn('upload.html');
-    } catch {
-      btn.disabled = false;
-      btn.textContent = 'Sign in with GitHub';
-      const err = $('sign-in-error');
-      err.textContent = 'Could not start GitHub sign-in. Please try again.';
-      err.hidden = false;
-    }
-  });
-}
-
-/** A fresh access token (supabase-js refreshes it when needed). */
-async function accessToken() {
-  const client = await getClient();
-  const { data } = await client.auth.getSession();
-  return data.session ? data.session.access_token : null;
 }
 
 /* ---------------- account ---------------- */
 
 function renderAccount() {
   const meta = session.user.user_metadata || {};
-  $('me-name').textContent = `@${usernameOf(session.user)}`;
-  const avatar = typeof meta.avatar_url === 'string' ? meta.avatar_url : '';
-  if (avatar.startsWith('https://avatars.githubusercontent.com/')) {
+  $('me-name').textContent = profile.username ? `@${profile.username}` : (session.user.email || 'your account');
+  const avatar = safeAvatar(profile.avatar_url) || safeAvatar(meta.avatar_url);
+  if (avatar) {
     $('me-avatar').src = avatar;
     $('me-avatar').hidden = false;
   }
+  $('rename').hidden = !profile.username;
+}
+
+/* ---------------- display name ---------------- */
+
+function setupNameForm() {
   $('sign-out').addEventListener('click', async () => {
     await signOut().catch(() => {});
     location.reload();
   });
+  $('rename').addEventListener('click', () => openNameForm({ required: false }));
+  $('name-cancel').addEventListener('click', closeNameForm);
+  $('display-name').addEventListener('input', () => { nameFieldError(''); updateNamePreview(); });
+  $('name-form').addEventListener('submit', (e) => { e.preventDefault(); saveName(); });
+}
+
+function openNameForm({ required }) {
+  const meta = session.user.user_metadata || {};
+  $('name-intro').hidden = !required;
+  $('name-cancel').hidden = required;
+  $('display-name').value = profile.username
+    || suggestDisplayName(meta.full_name || meta.name || '')
+    || suggestDisplayName(session.user.email || '');
+  nameFieldError('');
+  updateNamePreview();
+  $('name-form').hidden = false;
+  $('upload-form').hidden = true;
+  $('upload-preview').hidden = true;
+  $('rename').hidden = true;
+  if (required) $('name-title').focus(); else $('display-name').focus();
+}
+
+function closeNameForm() {
+  $('name-form').hidden = true;
+  $('upload-form').hidden = false;
+  renderPreview();
+  renderAccount();
+  $('rename').focus();
+}
+
+function updateNamePreview() {
+  const v = validateDisplayName($('display-name').value);
+  $('display-name-preview').textContent = `@${v.name || '…'}`;
+}
+
+function nameFieldError(text) {
+  $('display-name-error').textContent = text;
+  $('display-name-error').hidden = !text;
+  $('display-name').setAttribute('aria-invalid', String(Boolean(text)));
+}
+
+async function saveName() {
+  const v = validateDisplayName($('display-name').value);
+  if (!v.ok) { nameFieldError(v.error); $('display-name').focus(); return; }
+  if (v.name === profile.username) { closeNameForm(); return; }
+  const btn = $('name-save');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  const res = await setDisplayName(session.user.id, v.name);
+  btn.disabled = false;
+  btn.textContent = 'Save name';
+  if (!res.ok) { nameFieldError(res.error); $('display-name').focus(); return; }
+
+  const first = !profile.username;
+  profile.username = v.name;
+  $('name-form').hidden = true;
+  $('upload-form').hidden = false;
+  renderPreview();
+  renderAccount();
+  setStatus(first ? `Saved. You are @${v.name}. You can upload themes now.` : `Saved. You are now @${v.name}.`, 'ok');
+  (first ? $('theme-name') : $('rename')).focus();
 }
 
 /* ---------------- upload form ---------------- */
@@ -244,6 +303,14 @@ async function submit() {
   }
 
   if (res.status === 401) { setStatus('Your sign-in has expired. Please sign in again.', 'error'); setTimeout(() => location.reload(), 1500); return; }
+  if (res.status === 403 && res.data && res.data.code === 'needs_name') {
+    profile.username = null;
+    renderAccount();
+    openNameForm({ required: true });
+    setStatus('');
+    updateSubmit();
+    return;
+  }
   const errs = (res.data && res.data.errors) || [];
   const nameErr = errs.find((e) => e.field === 'name');
   if (nameErr) {

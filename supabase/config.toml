@@ -14,9 +14,24 @@ verify_jwt = false
 # Local development only (supabase start). Hosted settings are in the dashboard.
 [auth]
 site_url = "http://127.0.0.1:8080"
-additional_redirect_urls = ["http://localhost:8080"]
+additional_redirect_urls = ["http://localhost:8080/**", "http://127.0.0.1:8080/**"]
 
 [auth.external.github]
 enabled = true
 client_id = "env(SUPABASE_AUTH_GITHUB_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_GITHUB_SECRET)"
+
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
+skip_nonce_check = false
+
+# Same template for both: new addresses get "confirmation" the first time.
+[auth.email.template.magic_link]
+subject = "Your Spotifast Themes sign-in link"
+content_path = "./supabase/templates/sign-in.html"
+
+[auth.email.template.confirmation]
+subject = "Your Spotifast Themes sign-in link"
+content_path = "./supabase/templates/sign-in.html"

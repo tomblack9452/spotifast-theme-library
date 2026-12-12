@@ -7,10 +7,10 @@ begin;
 set local client_min_messages = warning;
 
 -- Three users: an admin, an uploader and someone else.
-insert into auth.users (id, raw_user_meta_data) values
-  ('00000000-0000-0000-0000-00000000000a', '{"user_name":"admin-user"}'),
-  ('00000000-0000-0000-0000-00000000000b', '{"user_name":"uploader"}'),
-  ('00000000-0000-0000-0000-00000000000c', '{"user_name":"someone-else"}');
+insert into auth.users (id, raw_app_meta_data, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', '{"provider":"github"}', '{"user_name":"admin-user"}'),
+  ('00000000-0000-0000-0000-00000000000b', '{"provider":"github"}', '{"user_name":"uploader","avatar_url":"https://avatars.githubusercontent.com/u/2"}'),
+  ('00000000-0000-0000-0000-00000000000c', '{"provider":"github"}', '{"user_name":"someone-else"}');
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
 
 -- Themes as the upload function would insert them (service role).
@@ -134,6 +134,68 @@ do $$ begin
 exception when raise_exception then
   if sqlerrm like 'RLS TEST FAILED%' then raise; end if;
 end $$;
+
+-- ---- display names ----
+-- Sign-ups: only GitHub names are taken from metadata, and only when valid and free.
+insert into auth.users (id, raw_app_meta_data, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000d1', '{"provider":"github"}', '{"user_name":"Uploader"}'),
+  ('00000000-0000-0000-0000-0000000000d2', '{"provider":"github"}', '{"user_name":"admin"}'),
+  ('00000000-0000-0000-0000-0000000000d3', '{"provider":"google"}', '{"user_name":"sneaky","full_name":"Sneaky Person","avatar_url":"https://lh3.googleusercontent.com/a/x"}'),
+  ('00000000-0000-0000-0000-0000000000d4', '{"provider":"email"}', '{"user_name":"sneaky2","avatar_url":"https://evil.example/x.png"}');
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000d1') is null, 'GitHub name taken (ignoring case) -> no name, sign-up still works');
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000d2') is null, 'reserved GitHub name -> no name');
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000d3') is null, 'Google sign-up does not take user_name from metadata');
+select pg_temp.check((select avatar_url from public.profiles where id = '00000000-0000-0000-0000-0000000000d3') = 'https://lh3.googleusercontent.com/a/x', 'Google avatar kept');
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000d4') is null, 'email sign-up does not take user_name from metadata');
+select pg_temp.check((select avatar_url from public.profiles where id = '00000000-0000-0000-0000-0000000000d4') is null, 'avatar from another host dropped');
+
+-- Editing your own metadata (auth.updateUser) does not rename you.
+update auth.users set raw_user_meta_data = '{"user_name":"admin-user","avatar_url":"https://avatars.githubusercontent.com/u/9"}'
+ where id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 'uploader', 'metadata change does not change the name');
+select pg_temp.check((select avatar_url from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 'https://avatars.githubusercontent.com/u/9', 'metadata change refreshes the avatar');
+
+-- A user renames themselves; their themes follow.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+update public.profiles set username = 'Up-Loader_2' where id = '00000000-0000-0000-0000-00000000000b';
+reset role;
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 'Up-Loader_2', 'user renamed themselves');
+select pg_temp.check((select count(*) from public.themes where owner_id = '00000000-0000-0000-0000-00000000000b' and author_name <> 'Up-Loader_2') = 0, 'author_name follows the rename');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000b';
+  raise exception 'RLS TEST FAILED: user changed their role';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  update public.profiles set avatar_url = 'https://evil.example/x.png' where id = '00000000-0000-0000-0000-00000000000b';
+  raise exception 'RLS TEST FAILED: user set their avatar directly';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  update public.profiles set username = 'SOMEONE-ELSE' where id = '00000000-0000-0000-0000-00000000000b';
+  raise exception 'RLS TEST FAILED: took a name in use';
+exception when unique_violation then null; end $$;
+do $$ begin
+  update public.profiles set username = 'Support' where id = '00000000-0000-0000-0000-00000000000b';
+  raise exception 'RLS TEST FAILED: took a reserved name';
+exception when check_violation then null; end $$;
+do $$ begin
+  update public.profiles set username = 'bad name!' where id = '00000000-0000-0000-0000-00000000000b';
+  raise exception 'RLS TEST FAILED: invalid name stored';
+exception when check_violation then null; end $$;
+do $$ begin
+  update public.profiles set username = null where id = '00000000-0000-0000-0000-00000000000b';
+  raise exception 'RLS TEST FAILED: cleared own name';
+exception when insufficient_privilege then null; end $$;
+update public.profiles set username = 'hijacked' where id = '00000000-0000-0000-0000-00000000000c';
+reset role;
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-00000000000c') = 'someone-else', 'cannot rename someone else');
+select pg_temp.as_user(null);
+do $$ begin
+  update public.profiles set username = 'anon-name';
+  raise exception 'RLS TEST FAILED: anon updated profiles';
+exception when insufficient_privilege then null; end $$;
+reset role;
 
 select 'All RLS tests passed' as result;
 rollback;

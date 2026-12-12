@@ -14,6 +14,7 @@ const USERS = {
   'tok-admin': { id: 'aaaaaaaa-0000-0000-0000-000000000001', username: 'boss', admin: true },
   'tok-alice': { id: 'aaaaaaaa-0000-0000-0000-000000000002', username: 'alice' },
   'tok-bob': { id: 'aaaaaaaa-0000-0000-0000-000000000003', username: 'bob' },
+  'tok-new': { id: 'aaaaaaaa-0000-0000-0000-000000000004', username: null }, // signed in with Google/email, no name yet
 };
 
 function fakeStore({ reserved = [], failUpload = false } = {}) {
@@ -124,6 +125,15 @@ test('upload: valid theme is stored as pending with a canonical file', async () 
   assert.deepEqual(JSON.parse(file), { base: 'dark', colors: { accent: '#FF0000', text: '#111111', window: '#121212' } });
   assert.equal(row.file_size, new TextEncoder().encode(file).byteLength);
   assert.ok(![...store.files.keys()].some((k) => k.startsWith(`${PUBLIC_BUCKET}/`)), 'nothing public before approval');
+});
+
+test('upload: users without a display name are asked to choose one first', async () => {
+  const store = fakeStore();
+  const r = await call(handleUpload, uploadReq({ token: 'tok-new' }), store);
+  assert.equal(r.status, 403);
+  assert.equal(r.body.code, 'needs_name');
+  assert.equal(store.themes.size, 0);
+  assert.equal(store.files.size, 0);
 });
 
 test('upload: invalid file or name is rejected with field errors and nothing stored', async () => {

@@ -1,7 +1,7 @@
 // Behaviour shared by every page: header search pill and Login button,
 // scroll reveals, and reading the theme manifest the build inlines into pages.
 
-import { backendConfigured, signIn, storedUser } from './backend.js';
+import { backendConfigured, storedUser } from './backend.js';
 
 export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const canReveal = !reducedMotion && 'IntersectionObserver' in window;
@@ -43,21 +43,22 @@ export function initHeader() {
 }
 
 /**
- * Header Login button. Signed out: starts GitHub login and returns to the
- * upload page. Signed in: becomes a "My themes" link to the upload page.
- * Without JavaScript it is a plain link to the upload page.
+ * Header Login button: a link to the upload page, which offers the sign-in
+ * choices (GitHub, Google, email). Signed in, it reads "My themes".
  */
 function initLogin() {
   const link = document.querySelector('[data-login]');
   if (!link) return;
   if (!backendConfigured) { link.hidden = true; return; }
+  // A sign-in email link that landed on a page without the sign-in block (for
+  // example the home page, if Supabase fell back to the Site URL): finish it on
+  // the upload page.
+  const params = new URLSearchParams(location.search);
+  if (params.has('token_hash') && !document.querySelector('[data-signin]')) {
+    location.replace(link.href.replace(/[?#].*$/, '') + location.search);
+    return;
+  }
   refreshLogin();
-  link.addEventListener('click', (e) => {
-    if (storedUser()) return; // plain link to "My themes"
-    e.preventDefault();
-    link.querySelector('.link-underline').textContent = 'Opening GitHub…';
-    signIn(link.getAttribute('href')).catch(() => { location.href = link.href; });
-  });
 }
 
 /**

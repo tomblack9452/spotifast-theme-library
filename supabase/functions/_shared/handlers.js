@@ -47,7 +47,7 @@ function endpoint(run) {
     try {
       const token = bearer(req);
       const user = token ? await store.getUser(token) : null;
-      if (!user) return json(401, { ok: false, error: 'Sign in with GitHub first.' }, cors);
+      if (!user) return json(401, { ok: false, error: 'Sign in first.' }, cors);
       const [status, body] = await run(req, store, { token, user });
       return json(status, body, cors);
     } catch (e) {
@@ -63,6 +63,9 @@ function endpoint(run) {
  * pending: a row in public.themes and the file in the private bucket.
  */
 export const handleUpload = endpoint(async (req, store, { user }) => {
+  if (!user.username) {
+    return [403, { ok: false, code: 'needs_name', error: 'Choose a display name before uploading. It is shown as the author of your themes.' }];
+  }
   if (Number(req.headers.get('content-length') || 0) > MAX_UPLOAD_BODY) {
     return [413, { ok: false, error: `Upload is too large. Theme files can be at most ${MAX_BYTES} bytes (64 KiB).` }];
   }

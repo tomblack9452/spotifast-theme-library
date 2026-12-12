@@ -80,6 +80,39 @@ export function validateName(raw) {
   return { ok: errors.length === 0, name, slug: slugify(name), errors };
 }
 
+/*
+ * Display names: the public "@name" shown as a theme's author. GitHub users
+ * start with their GitHub username; others choose one. The database repeats
+ * these rules (public.is_valid_username), so keep the two in step:
+ * test/theme-format.test.js checks the reserved list against the migration.
+ */
+export const DISPLAY_NAME_MIN = 2;
+export const DISPLAY_NAME_MAX = 39;
+export const RESERVED_NAMES = [
+  'admin', 'administrator', 'anonymous', 'mod', 'moderator', 'null', 'official', 'root',
+  'spotifast', 'spotify', 'staff', 'support', 'system', 'unknown', 'you',
+];
+const DISPLAY_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9]$/;
+
+/** Check a display name. Returns { ok, name, error }. */
+export function validateDisplayName(raw) {
+  const name = typeof raw === 'string' ? raw.trim().replace(/^@+/, '') : '';
+  let error = null;
+  if (!name) error = 'Choose a display name.';
+  else if (name.length < DISPLAY_NAME_MIN) error = `Use at least ${DISPLAY_NAME_MIN} characters.`;
+  else if (name.length > DISPLAY_NAME_MAX) error = `Use at most ${DISPLAY_NAME_MAX} characters.`;
+  else if (!DISPLAY_NAME_RE.test(name)) error = 'Use letters, numbers, hyphens and underscores only, starting and ending with a letter or number.';
+  else if (/[-_]{2}/.test(name)) error = 'Do not put two hyphens or underscores in a row.';
+  else if (RESERVED_NAMES.includes(name.toLowerCase())) error = 'That name is reserved. Choose another.';
+  return { ok: !error, name, error };
+}
+
+/** A display-name suggestion from a full name or email ("Tom Black" -> "tom-black"), or "". */
+export function suggestDisplayName(text) {
+  const base = slugify(String(text || '').split('@')[0]).slice(0, DISPLAY_NAME_MAX).replace(/-+$/, '');
+  return validateDisplayName(base).ok ? base : '';
+}
+
 /** Parse #RRGGBB or #RRGGBBAA into {r,g,b,a} with a in 0..1. */
 export function parseHex(hex) {
   const n = hex.slice(1);

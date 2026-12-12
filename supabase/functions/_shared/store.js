@@ -48,11 +48,15 @@ export function createStore() {
   let reserved = { at: 0, slugs: new Set() };
 
   return {
+    /**
+     * The caller, with their display name from public.profiles (null until
+     * they choose one). Never from user metadata: users can edit that.
+     */
     async getUser(token) {
       const { data, error } = await service.auth.getUser(token);
       if (error || !data || !data.user) return null;
-      const meta = data.user.user_metadata || {};
-      return { id: data.user.id, username: meta.user_name ? String(meta.user_name).slice(0, 39) : null };
+      const profile = check(await service.from('profiles').select('username').eq('id', data.user.id).maybeSingle());
+      return { id: data.user.id, username: profile ? profile.username : null };
     },
 
     /** Slugs of the themes in the repo (from the deployed site's manifest). */

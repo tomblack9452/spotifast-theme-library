@@ -915,6 +915,29 @@ button {
 .review-actions{margin-top:0}
 .review-links{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
 #review-name{overflow-wrap:anywhere;outline:none}
+/* sign-in choices (partials/signin.html) */
+.signin{width:100%;max-width:360px;margin:28px auto 0;display:grid;gap:20px}
+.signin-error{margin:0;text-align:center}
+.signin-providers{display:grid;gap:10px}
+.btn-provider{height:44px;padding:0 18px;border-radius:10px;background:var(--bg-pill);border:1px solid var(--border-subtle);color:var(--ink-primary);font-size:13px;line-height:18px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:10px;transition:border-color 150ms ease,transform 120ms ease,opacity 150ms ease}
+.btn-provider:hover{border-color:var(--ink-muted)}
+.btn-provider:active{transform:scale(.98)}
+.btn-provider:disabled{opacity:.6;cursor:default;transform:none}
+.btn-provider svg{flex:none;display:block}
+.signin-or{display:flex;align-items:center;gap:12px;font-size:12px;line-height:16px;color:var(--ink-muted)}
+.signin-or::before,.signin-or::after{content:"";flex:1;height:1px;background:var(--border-subtle)}
+.signin-form{display:grid;gap:16px}
+.signin-form .field-hint{margin-top:0}
+.signin-captcha{min-height:65px}
+.signin-submit{width:100%;height:44px}
+.signin-hint,.signin-sent{text-align:center}
+.signin-sent{outline:none}
+.signin-code{font-variant-numeric:tabular-nums;letter-spacing:.2em;font-size:16px;text-align:center}
+.signin-restart{justify-self:center}
+/* display name step on the upload page */
+.name-form{gap:20px}
+.name-intro{text-align:center}
+.name-title{font-size:18px;line-height:26px;font-weight:600;margin-bottom:6px;outline:none}
 @media (max-width:640px){
   .mine-item{grid-template-columns:auto 1fr;row-gap:10px}
   .mine-item .status-pill{justify-self:start}

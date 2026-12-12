@@ -27,20 +27,37 @@
     </div>
 
     <div class="panel" id="state-signed-out" hidden>
-      <p class="panel-note">Sign in with your GitHub account to upload themes and manage the ones you have shared.</p>
-      <div class="panel-actions"><button type="button" class="btn-white" id="sign-in">Sign in with GitHub</button></div>
-      <p class="form-error" id="sign-in-error" role="alert" hidden></p>
+      <p class="panel-note">Sign in to upload themes and manage the ones you have shared.</p>
+{{> signin}}
     </div>
 
     <div id="state-signed-in" hidden>
       <div class="panel">
         <div class="account-bar">
-          <div class="account-who"><img id="me-avatar" alt="" width="24" height="24" hidden><span>Signed in as <strong id="me-name"></strong></span></div>
+          <div class="account-who"><img id="me-avatar" alt="" width="24" height="24" referrerpolicy="no-referrer" hidden><span>Signed in as <strong id="me-name"></strong></span></div>
           <div class="account-actions">
+            <button type="button" class="text-btn" id="rename" hidden>Change name</button>
             <a href="admin/" class="text-btn" id="admin-link" hidden>Review queue</a>
             <button type="button" class="text-btn" id="sign-out">Sign out</button>
           </div>
         </div>
+
+        <form class="form name-form" id="name-form" novalidate hidden>
+          <div class="name-intro" id="name-intro">
+            <h2 class="name-title" id="name-title" tabindex="-1">Choose a display name</h2>
+            <p class="field-hint">Shown as the author of the themes you upload. You need one before uploading.</p>
+          </div>
+          <div class="field">
+            <label for="display-name">Display name</label>
+            <input class="input" id="display-name" name="display-name" type="text" maxlength="39" autocomplete="nickname" spellcheck="false" required aria-describedby="display-name-hint display-name-error">
+            <p class="field-hint" id="display-name-hint">Shown as <code id="display-name-preview">@…</code>. 2 to 39 letters, numbers, hyphens or underscores. Changing it later also updates the themes you have uploaded.</p>
+            <p class="field-error" id="display-name-error" hidden></p>
+          </div>
+          <div class="panel-actions">
+            <button type="submit" class="btn-white" id="name-save">Save name</button>
+            <button type="button" class="btn-outline" id="name-cancel" hidden>Cancel</button>
+          </div>
+        </form>
 
         <form class="form" id="upload-form" novalidate>
           <div class="field">

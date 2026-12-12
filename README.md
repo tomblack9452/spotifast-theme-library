@@ -6,7 +6,7 @@ the desktop Spotify client. Browse themes with a live preview, download the
 
 - **Front end:** plain HTML, CSS and JavaScript, built by a small Node script and
   hosted on GitHub Pages.
-- **Backend:** Supabase. GitHub login, Postgres for uploaded theme metadata,
+- **Backend:** Supabase: sign-in with GitHub, Google or email, Postgres for uploaded theme metadata,
   Storage for the files, and two edge functions.
 
 ## Project layout
@@ -23,6 +23,7 @@ scripts/                   build, validate, local server, DB tests
 supabase/
   migrations/              Tables, row-level security, storage buckets
   functions/               upload-theme and manage-theme edge functions
+  templates/sign-in.html   Sign-in email, pasted into Supabase
   tests/                   RLS tests
 test/                      Node tests (npm test)
 dev/preview.html           Preview component playground
@@ -79,7 +80,8 @@ The build fails on unknown keys, invalid hex colours, a `base` other than
 
 ## Backend setup (Supabase)
 
-You need a Supabase account and a GitHub account. Commands use the Supabase CLI
+You need a Supabase account and a GitHub account. Google and email sign-in
+(steps 3 to 5) are optional extras. Commands use the Supabase CLI
 through `npx`, so nothing has to be installed globally.
 
 ### 1. Create the Supabase project
@@ -104,7 +106,66 @@ On GitHub: **Settings → Developer settings → OAuth Apps → New OAuth App**.
 Generate a client secret. In Supabase, open **Authentication → Sign In /
 Providers → GitHub**, turn it on, and paste the client ID and secret.
 
-### 3. Allow the site's URLs to receive logins
+### 3. Add Google sign-in (optional)
+
+In Google Cloud Console (<https://console.cloud.google.com>), create a project,
+then open **Google Auth Platform** and click **Get started**:
+
+1. **Audience:** External.
+2. **Branding:**
+   - Home page: your site's URL
+   - Privacy policy: your site's URL followed by `/privacy.html`
+   - Authorized domains: your site's domain and `<project-ref>.supabase.co`
+   - Leave the logo empty: a logo needs Google's brand verification.
+3. **Data Access:** add the scopes `openid`, `.../auth/userinfo.email` and
+   `.../auth/userinfo.profile`.
+4. **Clients → Create client:** type **Web application**, authorized redirect
+   URI `https://<project-ref>.supabase.co/auth/v1/callback`. Copy the client
+   ID and secret.
+5. **Audience → Publish app**, so that anyone can sign in, not only test users.
+   These basic scopes need no Google review.
+
+In Supabase, open **Authentication → Sign In / Providers → Google**, turn it on,
+and paste the client ID and secret.
+
+### 4. Add email sign-in (optional)
+
+Email sign-in sends a link and a code; there are no passwords. Supabase's
+built-in sender only allows a few emails an hour, so send through your own
+domain with an SMTP provider. These steps use Resend.
+
+1. In Resend, add and verify your sending domain (for example a subdomain of
+   your site's domain), then create an API key with **Sending access** only.
+2. In Supabase, open **Authentication → Emails → SMTP Settings** and turn on
+   custom SMTP: host `smtp.resend.com`, port `465`, username `resend`,
+   password the API key, plus your sender address and the name
+   `Spotifast Themes`.
+3. Under **Authentication → Emails → Templates**, open **Magic link**. Set
+   the subject to `Your Spotifast Themes sign-in link` and replace the body
+   with the whole of [`supabase/templates/sign-in.html`](supabase/templates/sign-in.html).
+   Do the same for **Confirm signup**, which is what new addresses receive the
+   first time. The template's link opens the page the person signed in from,
+   so it works in any browser, and it also shows the code.
+4. Under **Authentication → Rate Limits**, set the email limit to suit your
+   SMTP plan (Resend's free plan sends 100 a day).
+5. Under **Authentication → Sign In / Providers → Email**, leave email sign-in
+   on, with **Confirm email** on.
+
+### 5. Protect email sign-in from spam (optional)
+
+1. In Cloudflare, go to **Turnstile → Add widget**. Add your site's domain as
+   a hostname, plus `localhost` for local testing, and choose **Managed** mode.
+2. Put the **site key** in `site.config.json` as `turnstileSiteKey` (it is
+   public), then rebuild and deploy. The email form then shows the check.
+3. Once that version of the site is live, open Supabase's **Authentication →
+   Attack Protection**, turn on **CAPTCHA protection**, choose **Turnstile**,
+   and paste the **secret key**. From then on, Supabase refuses email sign-in
+   requests without a valid check. GitHub and Google sign-in are not affected.
+
+Turn the CAPTCHA on in Supabase only after the site sends the token, or email
+sign-in stops working.
+
+### 6. Allow the site's URLs to receive logins
 
 In Supabase, **Authentication → URL Configuration**:
 
@@ -112,7 +173,7 @@ In Supabase, **Authentication → URL Configuration**:
 - **Redirect URLs:** add your GitHub Pages URL followed by `**`, plus
   `http://127.0.0.1:8080/**` and `http://localhost:8080/**` for local testing
 
-### 4. Create the database tables and deploy the functions
+### 7. Create the database tables and deploy the functions
 
 From the repository folder:
 
@@ -148,22 +209,26 @@ Function settings (`supabase secrets set`):
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are
 provided to the functions by Supabase automatically.
 
-### 5. Point the site at your project
+### 8. Point the site at your project
 
 Put your Project URL and publishable key in `site.config.json` (or set the
 environment variables above), then rebuild.
 
-### 6. Make yourself admin
+### 9. Make yourself admin
 
-Sign in to the site once with GitHub, so your profile exists. Then in Supabase's
-**SQL Editor**, run this with your numeric GitHub user ID (shown at
-`https://api.github.com/users/<your-user>`):
+Sign in to the site once, and choose a display name if asked, so your profile
+exists. Then in Supabase's **SQL Editor**, run this with your display name (for
+GitHub sign-ins, your GitHub username):
 
 ```sql
-update public.profiles
-   set role = 'admin'
- where id = (select id from auth.users
-              where raw_user_meta_data ->> 'provider_id' = '<your-github-id>');
+update public.profiles set role = 'admin' where username = '<your-display-name>';
+```
+
+Supabase reports "Success. No rows returned" whether or not a row changed, so
+check it worked:
+
+```sql
+select username, role from public.profiles where role = 'admin';
 ```
 
 Admin rights are checked by the database itself (row-level security), not by
@@ -172,9 +237,26 @@ hiding pages. There is deliberately no way to change a role through the API.
 Once you are an admin, the upload page shows a **Review queue** link, which
 goes to `/admin/`.
 
+## Accounts and display names
+
+People sign in with GitHub, Google, or a link or code sent to their email. The
+theme author shown on the site is their **display name**, stored in
+`public.profiles.username`:
+
+- GitHub users start with their GitHub username, if it is valid and nobody
+  has it yet.
+- Everyone else chooses one before their first upload, and anyone can change
+  theirs on the upload page. Their uploaded themes follow the change.
+- Names are 2 to 39 letters, numbers, hyphens or underscores, unique ignoring
+  case. A few, like `admin` and `spotifast`, are reserved.
+
+The database enforces all of this. Users can change their own display name
+and nothing else on their profile. Names are never taken from user metadata
+after sign-up, because users can edit that themselves.
+
 ## How uploads work
 
-1. A signed-in user uploads a `.json` file and a name. The page validates it
+1. A signed-in user with a display name uploads a `.json` file and a name. The page validates it
    first, for quick feedback.
 2. The `upload-theme` function validates it again with the same rules
    (`theme-format.js`). It checks the name is free, limits each user to 10

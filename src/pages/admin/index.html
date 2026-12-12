@@ -29,9 +29,8 @@
     </div>
 
     <div class="panel" id="state-signed-out" hidden>
-      <p class="panel-note">Sign in with GitHub to review themes.</p>
-      <div class="panel-actions"><button type="button" class="btn-white" id="sign-in">Sign in with GitHub</button></div>
-      <p class="form-error" id="sign-in-error" role="alert" hidden></p>
+      <p class="panel-note">Sign in to review themes.</p>
+{{> signin}}
     </div>
 
     <div class="panel" id="state-not-admin" hidden>
@@ -42,7 +41,7 @@
     <div id="state-admin" hidden>
       <div class="panel">
         <div class="account-bar">
-          <div class="account-who"><img id="me-avatar" alt="" width="24" height="24" hidden><span>Reviewing as <strong id="me-name"></strong></span></div>
+          <div class="account-who"><img id="me-avatar" alt="" width="24" height="24" referrerpolicy="no-referrer" hidden><span>Reviewing as <strong id="me-name"></strong></span></div>
           <div class="account-actions">
             <button type="button" class="text-btn" id="refresh">Refresh</button>
             <button type="button" class="text-btn" id="sign-out">Sign out</button>

@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { MAX_BYTES, resolvePalette, slugify, validateName, validateThemeBytes, validateThemeObject } from '../src/js/theme-format.js';
+import {
+  MAX_BYTES, RESERVED_NAMES, resolvePalette, slugify, suggestDisplayName, validateDisplayName, validateName,
+  validateThemeBytes, validateThemeObject,
+} from '../src/js/theme-format.js';
 import { loadThemes } from '../scripts/lib/load-themes.js';
 
 const bytes = (s) => new TextEncoder().encode(s);
@@ -115,4 +118,21 @@ test('folder loader: catches bad files, symlinks, names and meta', async () => {
   assert.match(errs, /link\.json: .*symlink/);
   assert.match(errs, /Unknown key "extra"/);
   assert.match(errs, /"missing" has no matching/);
+});
+
+test('display names: format, length and reserved names', () => {
+  for (const ok of ['tomblack9452', 'Tom_Black', 'a1', 'x-y_z', 'A'.repeat(39)]) assert.ok(validateDisplayName(ok).ok, ok);
+  for (const bad of ['', 'a', 'A'.repeat(40), '-x', 'x-', 'ab--c', 'a_-b', 'has space', 'héllo', 'Admin', 'SPOTIFAST', '<b>x</b>']) {
+    assert.ok(!validateDisplayName(bad).ok, bad);
+  }
+  assert.equal(validateDisplayName('  @boss ').name, 'boss');
+  assert.equal(suggestDisplayName('Tom Black'), 'tom-black');
+  assert.equal(suggestDisplayName('jane.doe@example.com'), 'jane-doe');
+  assert.equal(suggestDisplayName('Ж'), '');
+});
+
+test('display names: the database uses the same reserved list', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261212120000_display_names.sql', import.meta.url), 'utf8');
+  const list = sql.match(/lower\(name\) not in \(([^)]*)\)/)[1].match(/'([^']+)'/g).map((q) => q.slice(1, -1));
+  assert.deepEqual([...list].sort(), [...RESERVED_NAMES].sort());
 });

@@ -9,8 +9,9 @@
 
 import { initHeader, readManifest, refreshLogin, reducedMotion } from './site.js';
 import {
-  backendConfigured, callFunction, currentSession, getClient, isAdmin, signIn, signOut, usernameOf,
+  accessToken, backendConfigured, callFunction, currentSession, getClient, isAdmin, loadProfile, safeAvatar, signOut,
 } from './backend.js';
+import { initSignIn } from './signin.js';
 import { SWATCH_KEYS, isHex, resolvePalette, serializeTheme, validateThemeObject } from './theme-format.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
@@ -45,44 +46,32 @@ main();
 async function main() {
   if (!backendConfigured) { show('state-off'); return; }
   let session = null;
+  let error = null;
   try {
-    session = await currentSession();
+    ({ session, error } = await currentSession());
   } catch {
     session = null;
   }
   refreshLogin();
-  if (!session) { showSignedOut(); return; }
+  if (!session) {
+    show('state-signed-out');
+    initSignIn({ page: './', error });
+    return;
+  }
   if (!(await isAdmin())) { show('state-not-admin'); return; }
 
   show('state-admin');
-  renderAccount(session.user);
+  renderAccount(session.user, await loadProfile(session.user.id).catch(() => ({})));
   setupControls();
   selectedId = new URLSearchParams(location.search).get('id');
   await load();
 }
 
-function showSignedOut() {
-  show('state-signed-out');
-  const btn = $('sign-in');
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    btn.textContent = 'Opening GitHub…';
-    try {
-      await signIn('./');
-    } catch {
-      btn.disabled = false;
-      btn.textContent = 'Sign in with GitHub';
-      $('sign-in-error').textContent = 'Could not start GitHub sign-in. Please try again.';
-      $('sign-in-error').hidden = false;
-    }
-  });
-}
-
-function renderAccount(user) {
+function renderAccount(user, profile) {
   const meta = user.user_metadata || {};
-  $('me-name').textContent = `@${usernameOf(user)}`;
-  const avatar = typeof meta.avatar_url === 'string' ? meta.avatar_url : '';
-  if (avatar.startsWith('https://avatars.githubusercontent.com/')) {
+  $('me-name').textContent = profile.username ? `@${profile.username}` : (user.email || 'admin');
+  const avatar = safeAvatar(profile.avatar_url) || safeAvatar(meta.avatar_url);
+  if (avatar) {
     $('me-avatar').src = avatar;
     $('me-avatar').hidden = false;
   }
@@ -388,12 +377,6 @@ function setButtons(disabled) {
 function setReviewStatus(text, kind = '') {
   $('review-status').textContent = text;
   $('review-status').dataset.kind = kind;
-}
-
-async function accessToken() {
-  const client = await getClient();
-  const { data } = await client.auth.getSession();
-  return data.session ? data.session.access_token : null;
 }
 
 /* ---------------- formatting ---------------- */

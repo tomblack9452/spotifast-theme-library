@@ -3,10 +3,14 @@
   "private": true,
   "description": "Community library of custom themes for the Spotifast desktop client.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "validate": "node scripts/validate.js",
     "build": "node scripts/build.js",
+    "serve": "node scripts/serve.js",
+    "dev": "node scripts/build.js && node scripts/serve.js",
     "test": "node --test test/*.test.js"
   }
 }

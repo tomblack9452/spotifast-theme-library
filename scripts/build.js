@@ -4,10 +4,11 @@
 // 1. Validate every file in themes/ (the build stops on any error).
 // 2. Write dist/data/themes.json, the manifest the pages render from.
 // 3. Copy the theme files to dist/themes/ for the Download links.
+// 4. Copy static assets (src/js, src/css) to dist/.
 //
 // Page rendering is added in a later step.
 
-import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
+import { cp, copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatProblems, loadThemes } from './lib/load-themes.js';
@@ -31,6 +32,10 @@ async function main() {
 
   for (const t of themes) {
     await copyFile(path.join(THEMES_DIR, `${t.slug}.json`), path.join(DIST, t.file));
+  }
+
+  for (const dir of ['js', 'css']) {
+    await cp(path.join(ROOT, 'src', dir), path.join(DIST, dir), { recursive: true });
   }
 
   const manifest = { version: 1, generated: new Date().toISOString(), themes };

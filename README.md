@@ -59,6 +59,7 @@ environment variable at build time:
 | `supabaseUrl` | `SUPABASE_URL` | Supabase project URL |
 | `supabasePublishableKey` | `SUPABASE_PUBLISHABLE_KEY` | Publishable (anon) key |
 | `appDownloadUrl` | `APP_DOWNLOAD_URL` | Where the "Download" buttons for the Spotifast app point |
+| `turnstileSiteKey` | `TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key for the email sign-in CAPTCHA (the secret key goes in Supabase, never here) |
 
 The project URL and publishable key are public by design: they are shipped to
 every visitor, and row-level security protects the data. The build refuses a

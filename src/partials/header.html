@@ -14,18 +14,13 @@
 
     <div class="header-actions">
       <a href="{{root}}upload.html" class="btn-login" data-login><span class="link-underline">Login</span></a>
-      <button type="button" class="lang-btn" aria-label="Language: English">
-        <svg class="globe-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"></circle>
-          <line x1="3" y1="12" x2="21" y2="12"></line>
-          <path d="M12 3a14 14 0 0 1 0 18"></path>
-          <path d="M12 3a14 14 0 0 0 0 18"></path>
-        </svg>
-        <span class="link-underline">English</span>
-        <svg class="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
+      <button type="button" class="theme-switch" role="switch" aria-checked="false" aria-label="Light mode" data-theme-switch>
+        <span class="theme-switch-track" aria-hidden="true">
+          <svg class="theme-switch-icon theme-switch-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"></path></svg>
+          <svg class="theme-switch-icon theme-switch-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"></path></svg>
+          <span class="theme-switch-knob"></span>
+        </span>
       </button>
-      <a href="{{appDownloadUrl}}" class="btn-header-download">Download</a>
+      <a href="{{appDownloadUrl}}" class="btn-header-download">Get Spotifast</a>
     </div>
   </header>

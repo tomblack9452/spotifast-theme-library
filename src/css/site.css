@@ -19,6 +19,10 @@
   --btn-white-bg: #ffffff;
   --btn-white-hover: #f4f4f2;
   --btn-white-ink: #151515;
+  --btn-header-ink: #111111;
+  --btn-dark-hover: #262626;
+  --border-strong: #3a3a3a;
+  --bg-hover: #141414;
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out-firm: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -164,41 +168,15 @@ button {
   transition: transform 180ms var(--ease-out-firm);
 }
 
-.btn-login:hover .link-underline::after,
-.lang-btn:hover .link-underline::after {
+.btn-login:hover .link-underline::after {
   transform: scaleX(1);
-}
-
-.lang-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 400;
-  color: var(--ink-primary);
-  height: 40px;
-}
-
-.lang-btn .globe-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--ink-primary);
-  flex-shrink: 0;
-}
-
-.lang-btn .chevron-down {
-  width: 12px;
-  height: 12px;
-  color: var(--ink-primary);
-  flex-shrink: 0;
 }
 
 .btn-header-download {
   height: 40px;
   padding: 0 18px;
   background-color: var(--ink-primary);
-  color: #111111;
+  color: var(--btn-header-ink);
   border-radius: 8px;
   font-size: 12px;
   line-height: 16px;
@@ -285,7 +263,7 @@ button {
 }
 
 .btn-hero-dark:hover {
-  background-color: #262626;
+  background-color: var(--btn-dark-hover);
 }
 
 .btn-hero-dark:active {
@@ -763,7 +741,7 @@ button {
 .d-heading{margin-top:96px;font-size:34px;line-height:40px;font-weight:500;letter-spacing:-.7px;text-align:center}
 .d-palette{margin-top:32px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .d-sw{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-pill);border:1px solid var(--border-subtle);border-radius:10px;color:var(--ink-primary);text-align:left;font-family:inherit;transition:border-color .15s}
-.d-sw:hover{border-color:#444}
+.d-sw:hover{border-color:var(--ink-inactive)}
 .d-sw .chip{position:relative;width:32px;height:32px;border-radius:6px;overflow:hidden;flex:none;border:1px solid #ffffff22;background-image:linear-gradient(45deg,#777 25%,transparent 25%,transparent 75%,#777 75%),linear-gradient(45deg,#777 25%,#aaa 25%,#aaa 75%,#777 75%);background-size:8px 8px;background-position:0 0,4px 4px}
 .d-sw .chip b{position:absolute;inset:0}
 .d-sw strong{display:block;font-size:13px;line-height:18px;font-weight:500}
@@ -861,7 +839,7 @@ button {
 .input::placeholder{color:var(--ink-placeholder)}
 .input:focus-visible{outline:2px solid var(--ink-primary);outline-offset:1px}
 .input[aria-invalid="true"]{border-color:var(--ink-error)}
-.dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:128px;padding:24px;background:var(--bg-pill);border:1px dashed #3a3a3a;border-radius:12px;text-align:center;font-size:13px;line-height:20px;color:var(--ink-muted);cursor:pointer;transition:border-color 150ms ease}
+.dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:128px;padding:24px;background:var(--bg-pill);border:1px dashed var(--border-strong);border-radius:12px;text-align:center;font-size:13px;line-height:20px;color:var(--ink-muted);cursor:pointer;transition:border-color 150ms ease}
 .dropzone:hover,.dropzone.is-over{border-color:var(--ink-muted)}
 .dropzone:focus-within{outline:2px solid var(--ink-primary);outline-offset:2px}
 .dropzone strong{color:var(--ink-primary);font-weight:500;word-break:break-all}
@@ -945,7 +923,7 @@ button {
 .password-wrap{position:relative}
 .password-wrap .input{padding-right:64px}
 .password-toggle{position:absolute;top:4px;right:4px;bottom:4px;padding:0 10px;border-radius:7px;font-size:12px;line-height:16px;color:var(--ink-muted);transition:color 150ms ease,background-color 150ms ease}
-.password-toggle:hover{color:var(--ink-primary);background:#141414}
+.password-toggle:hover{color:var(--ink-primary);background:var(--bg-hover)}
 .signin-link{justify-self:center}
 .signin-sent{display:grid;gap:12px;text-align:center}
 /* display name step on the upload page */
@@ -968,3 +946,43 @@ button {
 .prose strong{color:var(--ink-primary);font-weight:600}
 .prose a{color:var(--ink-primary);text-decoration:underline;text-underline-offset:3px}
 .prose a:hover{color:var(--ink-white)}
+
+/* ---- additions: light and dark mode ---- */
+/* The design is dark. Light mode swaps the same tokens; the choice is set on
+   <html data-theme> by the script in partials/head.html, before first paint. */
+:root{color-scheme:dark}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg-page:#ffffff;
+  --bg-pill:#f4f4f3;
+  --bg-hover:#e9e9e7;
+  --border-subtle:#e2e2e0;
+  --border-step:#dcdcda;
+  --border-strong:#c4c4c2;
+  --ink-primary:#111111;
+  --ink-white:#000000;
+  --ink-muted:#636363;
+  --ink-footer:#5e5e5e;
+  --ink-placeholder:#7a7a7a;
+  --ink-inactive:#b5b5b3;
+  --btn-dark-bg:#ececea;
+  --btn-dark-hover:#e0e0de;
+  --btn-white-bg:#111111;
+  --btn-white-hover:#2a2a2a;
+  --btn-white-ink:#ffffff;
+  --btn-header-ink:#ffffff;
+  --ink-ok:#1b7a3a;
+  --ink-warn:#8f5600;
+  --ink-error:#c62828;
+}
+.theme-switch{height:40px;display:inline-flex;align-items:center;flex-shrink:0}
+.theme-switch-track{position:relative;display:flex;align-items:center;justify-content:space-between;width:56px;height:30px;padding:0 7px;border-radius:999px;background:var(--bg-pill);border:1px solid var(--border-subtle);color:var(--ink-muted);transition:border-color 150ms ease}
+.theme-switch:hover .theme-switch-track{border-color:var(--ink-muted)}
+.theme-switch-icon{width:13px;height:13px;display:block}
+.theme-switch-knob{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ink-primary);transition:transform 200ms var(--ease-out-firm)}
+.theme-switch[aria-checked="true"] .theme-switch-knob{transform:translateX(26px)}
+.theme-switch:focus-visible{outline:none}
+.theme-switch:focus-visible .theme-switch-track{outline:2px solid var(--ink-primary);outline-offset:2px}
+.no-js .theme-switch{display:none}
+@media (prefers-reduced-motion:reduce){.theme-switch-knob{transition:none}}
+:root[data-theme="light"] .signin-tab[aria-selected="true"]{background:var(--bg-page);box-shadow:0 1px 2px rgba(0,0,0,.08)}

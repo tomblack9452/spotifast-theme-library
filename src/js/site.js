@@ -39,6 +39,7 @@ export function initHeader() {
     form.addEventListener('click', (e) => { if (e.target !== input) input.focus(); });
   }
   initLogin();
+  initThemeSwitch();
   onceVisible(document.getElementById('site-footer'), (el) => el.classList.add('is-visible'), 0.1);
 }
 
@@ -70,3 +71,41 @@ export function refreshLogin() {
   if (!link || !backendConfigured) return;
   link.querySelector('.link-underline').textContent = storedUser() ? 'My themes' : 'Login';
 }
+
+/* ---------- light and dark mode ---------- */
+
+const THEME_KEY = 'sf-theme';
+
+/**
+ * Header switch between light and dark mode. The script in partials/head.html
+ * applies the saved choice (or the system setting) before first paint; this
+ * keeps the switch in step, saves changes, and follows the system setting
+ * until the visitor picks one.
+ */
+function initThemeSwitch() {
+  const root = document.documentElement;
+  const btn = document.querySelector('[data-theme-switch]');
+  if (!btn) return;
+  const sync = () => {
+    const light = root.dataset.theme === 'light';
+    btn.setAttribute('aria-checked', String(light));
+    btn.title = light ? 'Switch to dark mode' : 'Switch to light mode';
+  };
+  sync();
+  btn.addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem(THEME_KEY, root.dataset.theme); } catch { /* private mode */ }
+    sync();
+  });
+  const system = matchMedia('(prefers-color-scheme: light)');
+  system.addEventListener('change', (e) => {
+    let saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch { /* private mode */ }
+    if (saved) return;
+    root.dataset.theme = e.matches ? 'light' : 'dark';
+    sync();
+  });
+}
+
+/** The current colour mode, for widgets that need to be told (Turnstile). */
+export const colorMode = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');

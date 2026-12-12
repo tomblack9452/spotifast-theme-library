@@ -16,6 +16,7 @@ import {
   isUsernameAvailable, resendConfirmation, sendPasswordReset, signInWith, signInWithPassword, signUpWithEmail,
   updatePassword,
 } from './backend.js';
+import { colorMode } from './site.js';
 import { validateDisplayName } from './theme-format.js';
 
 const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -192,7 +193,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
       const id = turnstile.render($('signin-captcha'), {
         sitekey: SITE_KEY,
         action: 'email-sign-in',
-        theme: 'dark',
+        theme: colorMode(),
         size: 'flexible',
         callback: (token) => { captcha.token = token; captcha.error = null; },
         'expired-callback': () => { captcha.token = null; },

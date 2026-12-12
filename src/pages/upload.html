@@ -68,6 +68,13 @@
           </div>
 
           <div class="field">
+            <label for="theme-description">Description <span class="field-optional">(optional)</span></label>
+            <textarea class="input textarea" id="theme-description" name="description" maxlength="500" rows="3" aria-describedby="description-hint description-error"></textarea>
+            <p class="field-hint" id="description-hint">A sentence or two about the look or what inspired it. Shown on the theme page and searchable. <span id="description-count">0 / 500</span></p>
+            <p class="field-error" id="description-error" hidden></p>
+          </div>
+
+          <div class="field">
             <span class="field-label" id="file-label">Theme file</span>
             <label class="dropzone" id="dropzone">
               <input id="theme-file" name="file" type="file" accept=".json,application/json" aria-labelledby="file-label" aria-describedby="file-hint">

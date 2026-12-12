@@ -8,6 +8,7 @@
 // 5. Copy static assets (src/js, src/css, logo) and write js/config.js.
 // 6. Sync src/js/theme-format.js into supabase/functions/_shared/.
 
+import { createHash } from 'node:crypto';
 import { cp, copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -85,6 +86,32 @@ async function replaceAsync(str, re, fn) {
   return str.replace(re, () => parts[i++]);
 }
 
+/**
+ * Content-Security-Policy for a page: only this site's own scripts (plus the
+ * inline light/dark script, by hash, and Cloudflare Turnstile), requests only
+ * to this site and Supabase. A second line of defence should user text ever
+ * reach a page as HTML. frame-ancestors cannot be set from a meta tag.
+ */
+function contentSecurityPolicy(html, supabaseUrl) {
+  const hashes = [];
+  for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    hashes.push(`'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+  }
+  const supabase = supabaseUrl ? ` ${new URL(supabaseUrl).origin}` : '';
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${hashes.join(' ')} https://challenges.cloudflare.com`.replace(/ {2,}/g, ' '),
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com",
+    `connect-src 'self'${supabase}`,
+    'frame-src https://challenges.cloudflare.com',
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+}
+
 async function main() {
   const config = await loadConfig();
   const { themes, problems } = await loadThemes(THEMES_DIR);
@@ -115,7 +142,10 @@ async function main() {
   for (const page of await pagesIn(path.join(SRC, 'pages'))) {
     const depth = page.split('/').length - 1;
     const root = '../'.repeat(depth);
-    const html = await renderTemplate(path.join(SRC, 'pages', page), { ...shared, root, home: root || './' });
+    let html = await renderTemplate(path.join(SRC, 'pages', page), { ...shared, root, home: root || './' });
+    const csp = contentSecurityPolicy(html, config.supabaseUrl);
+    html = html.replace('<meta charset="UTF-8">',
+      `<meta charset="UTF-8">\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`);
     await mkdir(path.dirname(path.join(DIST, page)), { recursive: true });
     await writeFile(path.join(DIST, page), html);
   }

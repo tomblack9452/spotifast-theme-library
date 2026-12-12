@@ -243,3 +243,64 @@ export async function callFunction(name, body, token) {
     return { status: 0, ok: false, data: { error: 'Could not reach the server. Check your connection and try again.' } };
   }
 }
+
+/* ---------- likes ---------- */
+
+/** True when supabase-js has a live session (refreshing it if needed). */
+export async function hasSession() {
+  if (!storedUser()) return false;
+  try {
+    return Boolean(await accessToken());
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the signed-in user likes `slug`. Throws if likes cannot be read. */
+export async function isLiked(slug) {
+  const client = await getClient();
+  const { data, error } = await client.from('theme_likes').select('slug').eq('slug', slug).limit(1);
+  if (error) throw error;
+  return data.length > 0;
+}
+
+/**
+ * Like or unlike `slug` as the signed-in user. Liking twice or unliking
+ * something not liked is harmless. Throws on failure.
+ */
+export async function setLiked(slug, liked) {
+  const client = await getClient();
+  if (liked) {
+    const { error } = await client.from('theme_likes').insert({ slug });
+    if (error && error.code !== '23505') throw error; // 23505: already liked
+  } else {
+    const { error } = await client.from('theme_likes').delete().eq('slug', slug);
+    if (error) throw error;
+  }
+}
+
+/* ---------- coming back after logging in ---------- */
+
+const RETURN_KEY = 'sf-return';
+
+/** Remember a page on this site to come back to once logged in (this tab only). */
+export function setReturnTo(href) {
+  try {
+    const url = new URL(href, location.href);
+    if (url.origin === location.origin) {
+      sessionStorage.setItem(RETURN_KEY, JSON.stringify({ path: url.pathname + url.search, at: Date.now() }));
+    }
+  } catch { /* private mode */ }
+}
+
+/** The page remembered in the last 30 minutes (same site only), cleared once read, or null. */
+export function takeReturnTo() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(RETURN_KEY) || 'null');
+    sessionStorage.removeItem(RETURN_KEY);
+    if (!saved || typeof saved.path !== 'string' || !(Date.now() - saved.at < 30 * 60 * 1000)) return null;
+    return saved.path.startsWith('/') && !saved.path.startsWith('//') ? saved.path : null;
+  } catch {
+    return null;
+  }
+}

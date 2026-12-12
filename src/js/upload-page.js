@@ -9,12 +9,12 @@
 import { initHeader, readManifest, refreshLogin } from './site.js';
 import {
   accessToken, backendConfigured, callFunction, currentSession, getClient, isAdmin, loadProfile, safeAvatar,
-  setDisplayName, signOut,
+  setDisplayName, signOut, takeReturnTo,
 } from './backend.js';
 import { initSignIn } from './signin.js';
 import {
-  MAX_BYTES, SWATCH_KEYS, isHex, nameFromSlug, resolvePalette, slugify, suggestDisplayName, validateDisplayName,
-  validateName, validateThemeBytes,
+  DESCRIPTION_MAX_LENGTH, MAX_BYTES, SWATCH_KEYS, isHex, nameFromSlug, resolvePalette, slugify, suggestDisplayName,
+  validateDescription, validateDisplayName, validateName, validateThemeBytes,
 } from './theme-format.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
@@ -52,6 +52,9 @@ async function main() {
     initSignIn({ page: 'upload.html', error, recovery });
     return;
   }
+  // Sent here to log in from another page (for example to like a theme): go back.
+  const back = takeReturnTo();
+  if (back) { location.replace(back); return; }
 
   try {
     profile = await loadProfile(session.user.id);
@@ -158,6 +161,7 @@ function setupForm() {
   const zone = $('dropzone');
 
   name.addEventListener('input', () => { updateName(); updateSubmit(); });
+  $('theme-description').addEventListener('input', () => { updateDescription(); updateSubmit(); });
   name.addEventListener('blur', () => {
     // Switching to another tab or window also blurs the field: not a sign the
     // visitor is done with it.
@@ -202,7 +206,8 @@ function updateName() {
 }
 
 function updateSubmit() {
-  $('submit').disabled = !(nameProblems().errors.length === 0 && fileCheck && fileCheck.ok);
+  $('submit').disabled = !(nameProblems().errors.length === 0 && fileCheck && fileCheck.ok
+    && validateDescription($('theme-description').value).ok);
 }
 
 async function handleFile(f) {
@@ -291,6 +296,8 @@ async function submit() {
   if (!token) { location.reload(); return; }
   const form = new FormData();
   form.set('name', $('theme-name').value);
+  const description = validateDescription($('theme-description').value);
+  if (description.description) form.set('description', description.description);
   form.set('file', $('theme-file').files[0]);
   const res = await callFunction('upload-theme', form, token);
 
@@ -299,6 +306,7 @@ async function submit() {
     const t = res.data.theme;
     setStatus(`Submitted. “${t.name}” is waiting for review.`, 'ok');
     $('upload-form').reset();
+    updateDescription();
     $('file-chosen').textContent = 'Choose a .json file';
     fileCheck = null;
     nameTouched = false;
@@ -324,6 +332,11 @@ async function submit() {
   if (nameErr) {
     $('name-error').textContent = res.status === 409 ? res.data.error : nameErr.message;
     $('name-error').hidden = false;
+  }
+  const descErr = errs.find((e) => e.field === 'description');
+  if (descErr) {
+    $('description-error').textContent = descErr.message;
+    $('description-error').hidden = false;
   }
   const fileErrs = errs.filter((e) => e.field === 'file');
   if (fileErrs.length) renderChecks(fileErrs);
@@ -422,4 +435,18 @@ async function removeTheme(t, btn) {
     btn.textContent = 'Delete';
     setStatus(res.data.error || 'Could not delete the theme.', 'error');
   }
+}
+
+/* ---------------- description ---------------- */
+
+/** Character count and errors for the description; true when it can be sent. */
+function updateDescription() {
+  const el = $('theme-description');
+  if (!el) return true;
+  const d = validateDescription(el.value);
+  $('description-count').textContent = `${[...d.description].length} / ${DESCRIPTION_MAX_LENGTH}`;
+  $('description-error').textContent = d.errors[0] || '';
+  $('description-error').hidden = d.ok;
+  el.setAttribute('aria-invalid', String(!d.ok));
+  return d.ok;
 }

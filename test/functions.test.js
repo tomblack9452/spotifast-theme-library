@@ -69,9 +69,10 @@ function fakeStore({ reserved = [], failUpload = false } = {}) {
 
 const GOOD = JSON.stringify({ base: 'dark', colors: { accent: '#FF0000', text: '#111111', window: '#121212' }, extra: undefined });
 
-function uploadReq({ token = 'tok-alice', name = 'My Theme', file = GOOD, headers = {} } = {}) {
+function uploadReq({ token = 'tok-alice', name = 'My Theme', file = GOOD, headers = {}, description = null } = {}) {
   const form = new FormData();
   if (name !== null) form.set('name', name);
+  if (description !== null) form.set('description', description);
   if (file !== null) form.set('file', new Blob([file], { type: 'application/json' }), 'theme.json');
   const h = new Headers(headers);
   if (token) h.set('authorization', `Bearer ${token}`);
@@ -125,6 +126,23 @@ test('upload: valid theme is stored as pending with a canonical file', async () 
   assert.deepEqual(JSON.parse(file), { base: 'dark', colors: { accent: '#FF0000', text: '#111111', window: '#121212' } });
   assert.equal(row.file_size, new TextEncoder().encode(file).byteLength);
   assert.ok(![...store.files.keys()].some((k) => k.startsWith(`${PUBLIC_BUCKET}/`)), 'nothing public before approval');
+});
+
+test('upload: description is optional, tidied and limited', async () => {
+  const store = fakeStore();
+  const plain = await call(handleUpload, uploadReq({ name: 'No Words' }), store);
+  assert.equal(store.themes.get(plain.body.theme.id).description, null);
+  const blank = await call(handleUpload, uploadReq({ name: 'Blank Words', description: '   \n ' }), store);
+  assert.equal(store.themes.get(blank.body.theme.id).description, null);
+  const r = await call(handleUpload, uploadReq({ name: 'Some Words', description: '  Warm and dim.\r\n\r\n\r\nFor late nights.  ' }), store);
+  assert.equal(r.status, 201);
+  assert.equal(store.themes.get(r.body.theme.id).description, 'Warm and dim.\n\nFor late nights.');
+  const long = await call(handleUpload, uploadReq({ name: 'Too Many Words', description: 'x'.repeat(501) }), store);
+  assert.equal(long.status, 422);
+  assert.ok(long.body.errors.some((e) => e.field === 'description'));
+  const hidden = await call(handleUpload, uploadReq({ name: 'Hidden Words', description: 'a\u202eb' }), store);
+  assert.equal(hidden.status, 422);
+  assert.equal(store.themes.size, 3);
 });
 
 test('upload: users without a display name are asked to choose one first', async () => {

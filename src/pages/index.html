@@ -21,6 +21,28 @@
     </section>
 
     <section class="themes-section" id="themes" aria-label="Theme gallery">
+      <div class="gallery-toolbar" id="gallery-toolbar">
+        <div class="toolbar-search">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+          <input type="search" id="gallery-search" class="toolbar-input" placeholder="Search names, creators, descriptions" autocomplete="off" aria-label="Search themes by name, creator or description">
+        </div>
+        <div class="toolbar-group" role="group" aria-label="Show">
+          <button type="button" class="toolbar-chip" data-base-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="toolbar-chip" data-base-filter="dark" aria-pressed="false">Dark</button>
+          <button type="button" class="toolbar-chip" data-base-filter="light" aria-pressed="false">Light</button>
+        </div>
+        <label class="toolbar-sort">
+          <span>Sort by</span>
+          <select id="gallery-sort" class="toolbar-select">
+            <option value="featured">Featured</option>
+            <option value="downloads">Most downloaded</option>
+            <option value="likes">Most liked</option>
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+            <option value="name">Name (A–Z)</option>
+          </select>
+        </label>
+      </div>
       <div class="theme-grid" id="theme-grid">
 {{cards}}
         <p class="empty-search" id="empty-search">No themes match your search.</p>

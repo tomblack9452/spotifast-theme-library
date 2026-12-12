@@ -13,7 +13,7 @@ the desktop Spotify client. Browse themes with a live preview, download the
 
 ```
 themes/                    The library's own themes: one .json per theme
-  _meta.json               Display names (and optional author) per slug
+  _meta.json               Name, creator, description and date added per slug
 src/
   pages/, partials/        Page templates (admin/index.html is the review queue)
   css/                     site.css (site) and preview.css (Spotifast mock)
@@ -71,8 +71,22 @@ and uploads.
 
 1. Put `your-theme.json` in `themes/`. The file name is the slug: lower case,
    digits and single hyphens.
-2. Add its display name to `themes/_meta.json`:
-   `"your-theme": { "name": "Your Theme", "author": "you" }`.
+2. Add it to `themes/_meta.json`:
+
+   ```json
+   "your-theme": {
+     "name": "Your Theme",
+     "author": "your-display-name",
+     "description": "One or two sentences, at most 500 characters.",
+     "added": "2026-12-12"
+   }
+   ```
+
+   Only `name` is needed. `author` is a display name (same rules as the site's
+   usernames) and links to that creator's profile page, which also lists their
+   uploads, so use the name they have on the site. `added` (YYYY-MM-DD) is used
+   by the **Newest** and **Oldest** sorts. The order of `_meta.json` is the
+   **Featured** order.
 3. Run `npm run validate`.
 
 The build fails on unknown keys, invalid hex colours, a `base` other than
@@ -95,6 +109,12 @@ the **Actions** tab. Set it up once:
 
 All links in the site are relative, so it also works at
 `https://<your-user>.github.io/<repo>/` before the domain is set up.
+
+Each page carries a Content-Security-Policy, written by the build: scripts
+only from the site itself (plus the inline light/dark script, by hash, and
+Cloudflare Turnstile), and requests only to the site and the Supabase project
+in the config. If you add a script or call another service, update
+`contentSecurityPolicy()` in `scripts/build.js`.
 
 When the domain changes, update it in Supabase (Site URL and Redirect URLs,
 step 6 below), the function secrets `SITE_URL` and `ALLOWED_ORIGINS` (step 7),
@@ -307,8 +327,9 @@ after sign-up, because users can edit that themselves.
 
 ## How uploads work
 
-1. A signed-in user with a display name uploads a `.json` file and a name. The page validates it
-   first, for quick feedback.
+1. A signed-in user with a display name uploads a `.json` file, a name and an
+   optional description (plain text, at most 500 characters). The page
+   validates it first, for quick feedback.
 2. The `upload-theme` function validates it again with the same rules
    (`theme-format.js`). It checks the name is free, limits each user to 10
    pending uploads, and stores the theme as **pending**: a row in
@@ -327,11 +348,41 @@ after sign-up, because users can edit that themselves.
    built-in theme, the built-in one wins. Unpublishing or deleting a theme
    removes it from the site on the next page load.
 
+## Likes, downloads and profiles
+
+Every theme, built-in or uploaded, has a like count and a download count
+(`public.theme_stats`, keyed by slug). The cards and theme pages show them,
+and the home page can sort by them.
+
+- **Downloads** are counted by `public.record_download(slug)` when someone
+  presses Download. Anyone may call it, but each internet address counts once
+  per theme per day and at most 200 themes a day. Only a hash of the address
+  mixed with the date is kept, in `public.download_counts`, and it is pruned
+  after two days.
+- **Likes** need an account. Signed-in users add and remove their own rows in
+  `public.theme_likes`, and a trigger keeps the totals in step. Nobody can see
+  who liked what; only totals are public. Pressing Like while logged out sends
+  you to log in and then back to the theme.
+- **Profiles:** clicking a creator's name opens `profile.html?user=<name>`:
+  their built-in themes (by `author` in `_meta.json`) and approved uploads
+  (`public.themes_by_author`, matched ignoring case), with total likes and
+  downloads.
+- Deleting an upload deletes its likes and counts too, so a later theme with
+  the same name starts from zero.
+
+The home page toolbar searches names, creators and descriptions (it stays in
+step with the header search), filters by Dark or Light, and sorts by
+Featured, Most downloaded, Most liked, Newest, Oldest or Name.
+
+Until the `stats_descriptions` migration has run, the site still works: it
+hides the counts and the Like button and reads uploads without descriptions.
+
 ### Reviewing uploads
 
 The review queue (`/admin/`) lists uploads by status: pending (oldest first),
 approved and not approved. Selecting one shows:
 
+- the uploader's description, if any;
 - the full interactive preview and the 17-colour palette;
 - the format checks, run again with the current rules, including contrast
   warnings;

@@ -81,6 +81,29 @@ export function validateName(raw) {
 }
 
 /*
+ * Theme descriptions: optional plain text from the uploader, shown on the
+ * theme page with line breaks kept. The database checks the same limit
+ * (themes.description). Returns the tidied text, or '' for none.
+ */
+export const DESCRIPTION_MAX_LENGTH = 500;
+
+export function validateDescription(raw) {
+  const errors = [];
+  const text = typeof raw === 'string'
+    ? raw.replace(/\r\n?/g, '\n').replace(/\t/g, ' ')
+      .split('\n').map((line) => line.replace(/\s+$/u, '')).join('\n')
+      .replace(/\n{3,}/g, '\n\n').trim()
+    : '';
+  if ([...text].length > DESCRIPTION_MAX_LENGTH) {
+    errors.push(`Description must be at most ${DESCRIPTION_MAX_LENGTH} characters.`);
+  // eslint-disable-next-line no-control-regex
+  } else if (/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(text)) {
+    errors.push('Description contains control or invisible characters.');
+  }
+  return { ok: errors.length === 0, description: text, errors };
+}
+
+/*
  * Display names: the public "@name" shown as a theme's author. GitHub users
  * start with their GitHub username; others choose one. The database repeats
  * these rules (public.is_valid_username), so keep the two in step:

@@ -1,13 +1,15 @@
-// Theme page: theme.html?theme=<slug>. Renders the name, download link,
-// interactive preview, palette and previous/next links, for a built-in theme
-// (from the manifest in the page) or an approved upload (loaded at runtime).
+// Theme page: theme.html?theme=<slug>. Renders the name, creator, description,
+// download link, like button and counts, interactive preview, palette and
+// previous/next links, for a built-in theme (from the manifest in the page) or
+// an approved upload (loaded at runtime).
 // All theme text is set with textContent or attributes, never as HTML.
 
 import { initHeader, readManifest } from './site.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
-import { downloadName, themeUrl } from './cards.js';
-import { loadApprovedThemes } from './library.js';
+import { downloadName, fullCount, profileUrl, themeUrl } from './cards.js';
+import { loadApprovedThemes, loadStats, recordDownload, statsFor } from './library.js';
+import { backendConfigured, hasSession, isLiked, setLiked, setReturnTo, storedUser } from './backend.js';
 import { isSlug } from './theme-format.js';
 
 initHeader();
@@ -50,9 +52,23 @@ function render(t) {
   const p = t.palette;
   document.title = `${t.name} — spotifast themes`;
   $('d-name').textContent = t.name;
-  $('d-author').textContent = t.author ? `by ${t.author}` : '';
-  $('d-author').hidden = !t.author;
-  $('d-meta').textContent = `Community theme, ${t.base} base. All 17 colours are set in a single .json file.`;
+
+  const author = $('d-author');
+  author.hidden = !t.author;
+  if (t.author) {
+    const link = document.createElement('a');
+    link.className = 'author-link';
+    link.href = profileUrl(t.author);
+    link.textContent = `@${t.author}`;
+    author.replaceChildren('by ', link);
+  }
+
+  $('d-desc').textContent = t.description || '';
+  $('d-desc').hidden = !t.description;
+  const added = t.created ? new Date(t.created) : null;
+  const when = added && !Number.isNaN(added.getTime())
+    ? ` Added ${added.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
+  $('d-meta').textContent = `${t.base === 'light' ? 'Light' : 'Dark'} theme. All 17 colours are set in a single .json file.${when}`;
 
   const dl = $('d-dl');
   dl.setAttribute('href', t.file);
@@ -62,6 +78,78 @@ function render(t) {
   createPreview($('d-wrap'), { palette: p, base: t.base, label: `Interactive preview of ${t.name}` });
 
   renderPalette($('d-palette'), p, $('d-copy-status'));
+  initStats(t);
+}
+
+/* ---------------- likes and downloads ---------------- */
+
+function initStats(t) {
+  if (!backendConfigured) return;
+  let counts = null;
+  let liked = false;
+  let busy = false;
+  const btn = $('d-like');
+  const label = $('d-like-label');
+
+  const paint = () => {
+    btn.setAttribute('aria-pressed', String(liked));
+    label.textContent = liked ? 'Liked' : 'Like';
+    btn.setAttribute('aria-label', liked ? `Unlike ${t.name}` : `Like ${t.name}`);
+    const out = $('d-stats');
+    out.hidden = !counts;
+    if (counts) {
+      const { likes, downloads } = counts;
+      out.textContent = `${fullCount(likes)} ${likes === 1 ? 'like' : 'likes'} · ${fullCount(downloads)} ${downloads === 1 ? 'download' : 'downloads'}`;
+    }
+  };
+
+  loadStats().then((map) => {
+    counts = statsFor(map, t.slug);
+    // The like button needs the stats table: without it (backend down, or not
+    // migrated yet) it stays hidden.
+    btn.hidden = !counts;
+    paint();
+  });
+
+  // Signed in: show whether this theme is already liked (loads supabase-js).
+  if (storedUser()) {
+    hasSession().then((ok) => (ok ? isLiked(t.slug) : false)).then((v) => { liked = v; paint(); }).catch(() => {});
+  }
+
+  btn.addEventListener('click', async () => {
+    if (busy) return;
+    if (!storedUser() || !(await hasSession())) {
+      // Log in on the upload page, then come back here.
+      setReturnTo(location.href);
+      location.href = 'upload.html';
+      return;
+    }
+    busy = true;
+    btn.disabled = true;
+    const want = !liked;
+    try {
+      await setLiked(t.slug, want);
+      liked = want;
+      if (counts) counts = { ...counts, likes: Math.max(0, counts.likes + (want ? 1 : -1)) };
+      $('d-like-status').textContent = want ? `You liked ${t.name}.` : `You no longer like ${t.name}.`;
+    } catch {
+      $('d-like-status').textContent = 'Could not save your like. Please try again.';
+      // Visible too, not only to screen readers.
+      label.textContent = 'Try again';
+      setTimeout(paint, 2500);
+      return;
+    } finally {
+      busy = false;
+      btn.disabled = false;
+    }
+    paint();
+  });
+
+  $('d-dl').addEventListener('click', () => {
+    recordDownload(t.slug).then((n) => {
+      if (n && counts) { counts = { ...counts, downloads: n }; paint(); }
+    });
+  });
 }
 
 /** Previous / next links through `themes` (wraps around). */

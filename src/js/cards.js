@@ -19,41 +19,84 @@ export const downloadName = (slug) => `${slug}.json`;
 const swatchStrip = () =>
   `<div class="theme-swatch" aria-hidden="true">${SWATCH_KEYS.map((k) => `<i style="background:var(${cssVar(k)})"></i>`).join('')}</div>`;
 
+/** Link to a creator's profile page. */
+export const profileUrl = (name, root = '') => `${root}profile.html?user=${encodeURIComponent(name)}`;
+
+const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const FULL = new Intl.NumberFormat('en');
+/** 1234 -> "1.2K", for the counts on cards. */
+export const compactCount = (n) => COMPACT.format(n);
+export const fullCount = (n) => FULL.format(n);
+
+export const HEART_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.6 2.9 8.7a3.1 3.1 0 0 1 4.4-4.4l.7.7.7-.7a3.1 3.1 0 0 1 4.4 4.4z"/></svg>';
+export const DOWNLOAD_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5v7.5m-3.2-3.2L8 10l3.2-3.2M3 13h10"/></svg>';
+
+const stat = (kind, icon) =>
+  `<span class="stat" data-stat="${kind}">${icon}<span class="stat-n" aria-hidden="true">0</span><span class="sr-only">0 ${kind}</span></span>`;
+
 /**
  * HTML for one card. `theme` is a manifest entry:
- * { slug, name, author, palette, file } where file is the download URL and
- * author (optional) is the creator's name, shown under the theme name.
+ * { slug, name, base, author, palette, file } where file is the download URL
+ * and author (optional) is the creator's display name, without the "@".
+ * Counts start hidden; setCardStats() fills them in once they are loaded.
  */
 export function cardHTML(theme, { root = '' } = {}) {
   if (!isSlug(theme.slug)) throw new Error(`Invalid slug: ${theme.slug}`);
   const name = escapeHtml(theme.name);
   const href = escapeHtml(themeUrl(theme.slug, root));
   const file = escapeHtml(theme.file.startsWith('http') ? theme.file : root + theme.file);
-  return `<article class="theme-card mini-host" data-name="${name}" data-slug="${theme.slug}" style="${cssVars(theme.palette)}">
+  const base = theme.base === 'light' ? 'light' : 'dark';
+  const author = theme.author
+    ? `  <p class="theme-author">by <a class="author-link" href="${escapeHtml(profileUrl(theme.author, root))}">@${escapeHtml(theme.author)}</a></p>\n`
+    : '';
+  return `<article class="theme-card mini-host" data-name="${name}" data-slug="${theme.slug}" data-base="${base}" style="${cssVars(theme.palette)}">
   <a class="theme-link" href="${href}" aria-label="Preview ${name}">
     <div class="theme-field">
       ${miniMarkup()}
       ${swatchStrip()}
     </div>
   </a>
-  <a class="theme-name-link" href="${href}" tabindex="-1"><h2 class="theme-name">${name}</h2></a>
-${theme.author ? `  <p class="theme-author">by <span>${escapeHtml(theme.author)}</span></p>
-` : ''}  <a class="btn-card-download" href="${file}" download="${downloadName(theme.slug)}" aria-label="Download ${name}">Download</a>
+  <div class="theme-card-info">
+  <div class="theme-card-head">
+    <a class="theme-name-link" href="${href}" tabindex="-1"><h2 class="theme-name">${name}</h2></a>
+    <span class="theme-base">${base === 'light' ? 'Light' : 'Dark'}</span>
+  </div>
+${author}  <p class="theme-stats" hidden>${stat('likes', HEART_SVG)}${stat('downloads', DOWNLOAD_SVG)}</p>
+  </div>
+  <a class="btn-card-download" href="${file}" download="${downloadName(theme.slug)}" data-download="${theme.slug}" aria-label="Download ${name}">Download</a>
 </article>`;
 }
 
+/** Show a card's like and download counts. `stats` is { likes, downloads } or null to hide them. */
+export function setCardStats(card, stats) {
+  const row = card.querySelector('.theme-stats');
+  if (!row) return;
+  row.hidden = !stats;
+  if (!stats) return;
+  for (const kind of ['likes', 'downloads']) {
+    const n = Number(stats[kind]) || 0;
+    const el = row.querySelector(`[data-stat="${kind}"]`);
+    el.querySelector('.stat-n').textContent = compactCount(n);
+    el.querySelector('.sr-only').textContent = `${fullCount(n)} ${n === 1 ? kind.slice(0, -1) : kind}`;
+  }
+}
+
 /**
- * The same card as a DOM element, for themes loaded at runtime. The name is
- * filled in with textContent and attributes, never as HTML.
+ * The same card as a DOM element, for themes loaded at runtime. The name and
+ * creator are filled in with textContent and attributes, never as HTML.
  */
 export function createCard(theme, { root = '' } = {}) {
   const tpl = document.createElement('template');
-  tpl.innerHTML = cardHTML({ ...theme, name: '', author: theme.author ? '-' : null, file: '#' }, { root });
+  tpl.innerHTML = cardHTML({ ...theme, name: '', author: theme.author ? 'x' : null, file: '#' }, { root });
   const card = tpl.content.firstElementChild;
   card.dataset.name = theme.name;
   card.querySelector('.theme-link').setAttribute('aria-label', `Preview ${theme.name}`);
   card.querySelector('.theme-name').textContent = theme.name;
-  if (theme.author) card.querySelector('.theme-author span').textContent = theme.author;
+  if (theme.author) {
+    const link = card.querySelector('.author-link');
+    link.textContent = `@${theme.author}`;
+    link.setAttribute('href', profileUrl(theme.author, root));
+  }
   const dl = card.querySelector('.btn-card-download');
   dl.setAttribute('href', theme.file);
   dl.setAttribute('aria-label', `Download ${theme.name}`);

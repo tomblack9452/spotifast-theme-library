@@ -4,11 +4,13 @@
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  MAX_BYTES, SWATCH_KEYS, isSlug, nameFromSlug, resolvePalette, validateName, validateThemeBytes,
+  MAX_BYTES, SWATCH_KEYS, isSlug, nameFromSlug, resolvePalette, validateDescription, validateDisplayName,
+  validateName, validateThemeBytes,
 } from '../../src/js/theme-format.js';
 
 export const META_FILE = '_meta.json';
-const META_KEYS = ['name', 'author'];
+const META_KEYS = ['name', 'author', 'description', 'added'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * @returns {Promise<{themes: object[], problems: {file: string, path: string, message: string, level: 'error'|'warning'}[]}>}
@@ -59,6 +61,8 @@ export async function loadThemes(dir) {
       slug,
       name: m.name || nameFromSlug(slug),
       author: m.author || null,
+      description: m.description || null,
+      created: m.added || null,
       base: result.theme.base,
       accent: palette.accent,
       palette,
@@ -101,7 +105,7 @@ async function loadMeta(dir, exists, error) {
     return meta;
   }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    error(META_FILE, '', 'Must be an object mapping slug to { "name": "...", "author": "..." }.');
+    error(META_FILE, '', 'Must be an object mapping slug to { "name", "author", "description", "added" }.');
     return meta;
   }
   for (const [slug, entry] of Object.entries(obj)) {
@@ -120,9 +124,22 @@ async function loadMeta(dir, exists, error) {
       else out.name = n.name;
     }
     if ('author' in entry) {
-      const a = validateName(entry.author);
-      if (!a.ok) a.errors.forEach((m) => error(META_FILE, `${slug}.author`, m.replace('Name', 'Author')));
+      // A display name, like an uploader's: shown as @name and linked to
+      // their profile, which also lists their uploads.
+      const a = validateDisplayName(entry.author);
+      if (!a.ok) error(META_FILE, `${slug}.author`, a.error);
       else out.author = a.name;
+    }
+    if ('description' in entry) {
+      const d = validateDescription(entry.description);
+      if (!d.ok) d.errors.forEach((m) => error(META_FILE, `${slug}.description`, m));
+      else if (d.description) out.description = d.description;
+    }
+    if ('added' in entry) {
+      const ok = typeof entry.added === 'string' && DATE_RE.test(entry.added)
+        && !Number.isNaN(Date.parse(`${entry.added}T00:00:00Z`));
+      if (!ok) error(META_FILE, `${slug}.added`, 'Date added must be YYYY-MM-DD.');
+      else out.added = entry.added;
     }
     meta.set(slug, out);
   }

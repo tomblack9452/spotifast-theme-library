@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+{{> head}}
+  <title>Creator — spotifast themes</title>
+  <meta name="description" content="A creator's Spotifast themes, with their likes and downloads.">
+</head>
+<body>
+{{> header}}
+
+  <main class="container">
+    <section class="detail profile" id="profile">
+      <div class="hero detail-hero">
+        <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
+        <h1 class="hero-title" id="p-name">Creator</h1>
+        <p class="hero-desc" id="p-meta">Loading themes…</p>
+        <dl class="p-totals" id="p-totals" hidden>
+          <div><dt>Themes</dt><dd id="p-themes">0</dd></div>
+          <div><dt>Likes</dt><dd id="p-likes">0</dd></div>
+          <div><dt>Downloads</dt><dd id="p-downloads">0</dd></div>
+        </dl>
+        <noscript><p class="noscript-note">This page needs JavaScript. Every theme can still be downloaded from the <a href="./#themes">theme list</a>.</p></noscript>
+      </div>
+    </section>
+
+    <section class="themes-section profile-themes" aria-label="Themes by this creator">
+      <div class="theme-grid" id="theme-grid"></div>
+    </section>
+  </main>
+
+{{> footer}}
+
+  <script type="application/json" id="theme-manifest">{{manifest}}</script>
+  <script type="module" src="js/profile-page.js"></script>
+</body>
+</html>

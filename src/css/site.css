@@ -677,6 +677,111 @@ button {
   }
 }
 
+/* Gallery toolbar: search, Dark/Light filter, sort */
+.gallery-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.toolbar-search {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.toolbar-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.toolbar-input,
+.toolbar-select {
+  height: 36px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-pill);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.toolbar-input {
+  width: 100%;
+  padding: 0 12px 0 34px;
+}
+
+.toolbar-input::placeholder {
+  color: var(--ink-placeholder);
+}
+
+.toolbar-group {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-pill);
+}
+
+.toolbar-chip {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.toolbar-chip:hover {
+  color: var(--ink-primary);
+}
+
+.toolbar-chip[aria-pressed="true"] {
+  background: var(--btn-dark-bg);
+  color: var(--ink-primary);
+}
+
+.toolbar-sort {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.toolbar-select {
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.toolbar-input:focus-visible,
+.toolbar-select:focus-visible,
+.toolbar-chip:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 1px;
+}
+
+@media (max-width: 640px) {
+  .toolbar-search { max-width: none; flex-basis: 100%; }
+  .toolbar-sort { margin-left: 0; }
+}
+
 /* Wide screens: the gallery breaks out of the main column (6 across at 1920px) */
 @media (min-width: 1500px) {
   .themes-section {
@@ -829,11 +934,20 @@ button {
 
 /* ---- theme previews on cards ---- */
 .theme-link{display:block}
-.theme-name-link{display:block;padding-bottom:14px}
-/* creator under the name; Download stays level across a row either way */
-.theme-author{margin-top:-10px;padding-bottom:14px;font-size:13px;line-height:18px;color:var(--ink-muted);text-align:left;overflow-wrap:anywhere}
-.theme-author span{color:var(--ink-primary)}
+/* name + Light/Dark label, creator, counts; Download stays level across a row */
+.theme-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:6px}
+.theme-name-link{display:block;min-width:0}
+.theme-name{overflow-wrap:anywhere}
+.theme-base{flex-shrink:0;margin-top:23px;padding:2px 8px;border:1px solid var(--border-subtle);border-radius:999px;font-size:11px;line-height:15px;color:var(--ink-muted)}
+.theme-author{font-size:13px;line-height:18px;color:var(--ink-muted);text-align:left;overflow-wrap:anywhere}
+.author-link{color:var(--ink-primary);text-decoration:none;border-radius:3px}
+.author-link:hover{text-decoration:underline;text-underline-offset:3px}
+.theme-stats{display:flex;gap:14px;margin-top:6px;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.theme-stats[hidden]{display:none}
+.stat{display:inline-flex;align-items:center;gap:5px}
+.stat-icon{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .theme-card .btn-card-download{margin-top:auto}
+.theme-card-info{padding-bottom:14px}
 .theme-field{background-color:var(--window)}
 .theme-field .theme-swatch{display:flex;overflow:hidden;gap:0;height:32px;border-radius:6px}
 .theme-field .theme-swatch i{flex:1;display:block}
@@ -846,6 +960,22 @@ button {
 .d-back:hover{color:var(--ink-primary)}
 .d-author{margin-top:12px;font-size:15px;line-height:22px;color:var(--ink-muted);overflow-wrap:anywhere}
 .detail .hero-desc{margin-top:22px}
+.d-author .author-link{font-size:15px}
+.p-totals{margin-top:28px;display:flex;gap:40px;justify-content:center}
+.p-totals div{display:flex;flex-direction:column-reverse;align-items:center;gap:2px}
+.p-totals dt{font-size:13px;line-height:18px;color:var(--ink-muted)}
+.p-totals dd{font-size:24px;line-height:30px;font-weight:500;color:var(--ink-primary)}
+.profile-themes{margin-top:64px}
+.d-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.btn-like{height:40px;padding:0 16px;display:inline-flex;align-items:center;gap:8px;border-radius:8px;border:1px solid var(--border-strong);background:transparent;color:var(--ink-primary);font:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:background-color .15s,border-color .15s}
+.btn-like[hidden]{display:none}
+.btn-like:hover{background:var(--bg-hover)}
+.btn-like:disabled{opacity:.6;cursor:progress}
+.like-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+.btn-like[aria-pressed="true"] .like-icon{fill:#e5484d;stroke:#e5484d}
+.d-stats{margin-top:14px;font-size:13px;line-height:20px;color:var(--ink-muted)}
+.d-stats[hidden],.d-desc[hidden]{display:none}
+.d-desc{margin-top:22px;max-width:560px;font-size:15px;line-height:24px;color:var(--ink-primary);white-space:pre-line;overflow-wrap:anywhere}
 .d-stagewrap{margin-top:64px;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--border-subtle)}
 .d-hint{margin-top:18px;font-size:13px;line-height:20px;color:var(--ink-muted);text-align:center}
 .d-heading{margin-top:96px;font-size:34px;line-height:40px;font-weight:500;letter-spacing:-.7px;text-align:center}
@@ -1098,3 +1228,5 @@ button {
 .no-js .theme-switch{display:none}
 @media (prefers-reduced-motion:reduce){.theme-switch-knob{transition:none}}
 :root[data-theme="light"] .signin-tab[aria-selected="true"]{background:var(--bg-page);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.field-optional{font-weight:400;color:var(--ink-muted)}
+.review-desc{margin-top:10px;font-size:14px;line-height:21px;color:var(--ink-primary);white-space:pre-line;overflow-wrap:anywhere}

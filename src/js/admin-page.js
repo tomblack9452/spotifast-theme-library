@@ -25,6 +25,8 @@ const show = (id) => STATES.forEach((s) => { $(s).hidden = s !== id; });
 
 const ROOT = '../';
 const COLUMNS = 'id, slug, name, base, colors, palette, file_size, status, review_note, author_name, created_at, reviewed_at';
+// With the description, once the stats_descriptions migration has run.
+const COLUMNS_FULL = `${COLUMNS}, description`;
 const STATUS_LABEL = { pending: 'Pending review', approved: 'Approved', rejected: 'Not approved' };
 const EMPTY = {
   pending: 'Nothing to review. New uploads will appear here.',
@@ -106,7 +108,10 @@ function setupControls() {
 
 async function load() {
   const client = await getClient();
-  const { data, error } = await client.from('themes').select(COLUMNS).order('created_at', { ascending: true }).limit(1000);
+  // Newest 1000, so a long history never pushes new uploads out of the queue.
+  const query = (columns) => client.from('themes').select(columns).order('created_at', { ascending: false }).limit(1000);
+  let { data, error } = await query(COLUMNS_FULL);
+  if (error) ({ data, error } = await query(COLUMNS));
   if (error) {
     themes = [];
     renderQueue();
@@ -114,7 +119,7 @@ async function load() {
     $('queue-empty').hidden = false;
     return;
   }
-  themes = data || [];
+  themes = (data || []).reverse(); // oldest first in the queue
   const wanted = themes.find((t) => t.id === selectedId);
   if (wanted) filter = wanted.status;
   renderQueue();
@@ -226,6 +231,8 @@ function renderReview(t) {
   $('review-name').textContent = t.name;
   $('review-meta').textContent =
     `By @${t.author_name || 'unknown'} · uploaded ${formatDate(t.created_at)} · ${t.base} base · ${formatSize(t.file_size)} · address theme.html?theme=${t.slug}`;
+  $('review-desc').textContent = t.description || '';
+  $('review-desc').hidden = !t.description;
   const reviewed = $('review-history');
   if (t.status !== 'pending' && t.reviewed_at) {
     reviewed.textContent = `${STATUS_LABEL[t.status]} on ${formatDate(t.reviewed_at)}.`;

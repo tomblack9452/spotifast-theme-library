@@ -14,7 +14,16 @@
         <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
         <h1 class="hero-title" id="d-name">Theme</h1>
         <p class="d-author" id="d-author" hidden></p>
-        <div class="hero-cta-wrap"><a class="btn-hero-dark" id="d-dl" href="#" download>Download</a></div>
+        <div class="hero-cta-wrap d-actions">
+          <a class="btn-hero-dark" id="d-dl" href="#" download>Download</a>
+          <button class="btn-like" id="d-like" type="button" aria-pressed="false" hidden>
+            <svg class="like-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.6 2.9 8.7a3.1 3.1 0 0 1 4.4-4.4l.7.7.7-.7a3.1 3.1 0 0 1 4.4 4.4z"/></svg>
+            <span id="d-like-label">Like</span>
+          </button>
+        </div>
+        <p class="d-stats" id="d-stats" hidden></p>
+        <p class="sr-only" id="d-like-status" role="status" aria-live="polite"></p>
+        <p class="d-desc" id="d-desc" hidden></p>
         <p class="hero-desc" id="d-meta"></p>
         <noscript><p class="noscript-note">The preview and palette need JavaScript. Every theme can still be downloaded from the <a href="./#themes">theme list</a>.</p></noscript>
       </div>

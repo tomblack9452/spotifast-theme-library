@@ -230,5 +230,69 @@ select pg_temp.check(not public.is_username_available('support'), 'reserved name
 select pg_temp.check(not public.is_username_available('bad name'), 'invalid name is not available');
 reset role;
 
+-- ---- likes, downloads, descriptions ----
+reset role;
+update public.themes set description = 'A calm light theme.' where slug = 'pending-one';
+do $$ begin
+  update public.themes set description = repeat('x', 501) where slug = 'pending-one';
+  raise exception 'RLS TEST FAILED: description over 500 characters';
+exception when check_violation then null; end $$;
+
+select pg_temp.as_user(null);
+select pg_temp.check((select description from public.themes where slug = 'pending-one') = 'A calm light theme.', 'anon reads descriptions');
+select pg_temp.check((select count(*) from public.themes_by_author('UP-LOADER_2')) = 1, 'themes_by_author: approved only, any case');
+select pg_temp.check((select count(*) from public.themes_by_author('up-loader-2')) = 0, 'themes_by_author: _ is not a wildcard');
+select pg_temp.check(public.record_download('pending-one') = 1, 'anon records a download');
+select pg_temp.check(public.record_download('pending-one') is null, 'same address counts once a day');
+select pg_temp.check(public.record_download('Bad Slug') is null, 'invalid slug is ignored');
+select pg_temp.check((select downloads from public.theme_stats where slug = 'pending-one') = 1, 'anon reads stats');
+do $$ begin
+  update public.theme_stats set downloads = 999;
+  raise exception 'RLS TEST FAILED: anon changed stats';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  perform 1 from public.download_counts;
+  raise exception 'RLS TEST FAILED: anon read download_counts';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  insert into public.theme_likes (slug) values ('pending-one');
+  raise exception 'RLS TEST FAILED: anon liked a theme';
+exception when insufficient_privilege then null; end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+insert into public.theme_likes (slug) values ('pending-one');
+select pg_temp.check((select likes from public.theme_stats where slug = 'pending-one') = 1, 'like counted');
+do $$ begin
+  insert into public.theme_likes (slug) values ('pending-one');
+  raise exception 'RLS TEST FAILED: liked twice';
+exception when unique_violation then null; end $$;
+do $$ begin
+  insert into public.theme_likes (slug, user_id) values ('blood-slab', '00000000-0000-0000-0000-00000000000b');
+  raise exception 'RLS TEST FAILED: liked as someone else';
+exception when insufficient_privilege then null; end $$;
+insert into public.theme_likes (slug) values ('blood-slab');
+select pg_temp.check((select count(*) from public.theme_likes) = 2, 'user sees own likes');
+do $$ begin
+  update public.theme_stats set likes = 999;
+  raise exception 'RLS TEST FAILED: user changed stats';
+exception when insufficient_privilege then null; end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) from public.theme_likes) = 0, 'user does not see others'' likes');
+delete from public.theme_likes where slug = 'pending-one';
+select pg_temp.as_user(null);
+select pg_temp.check((select likes from public.theme_stats where slug = 'pending-one') = 1, 'deleting others'' likes does nothing');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+delete from public.theme_likes where slug = 'blood-slab';
+select pg_temp.as_user(null);
+select pg_temp.check((select likes from public.theme_stats where slug = 'blood-slab') = 0, 'unlike counted');
+
+-- Deleting an upload removes its counts and likes.
+reset role;
+delete from public.themes where slug = 'pending-one';
+select pg_temp.check(not exists (select 1 from public.theme_stats where slug = 'pending-one'), 'stats removed with the theme');
+select pg_temp.check(not exists (select 1 from public.theme_likes where slug = 'pending-one'), 'likes removed with the theme');
+
 select 'All RLS tests passed' as result;
 rollback;

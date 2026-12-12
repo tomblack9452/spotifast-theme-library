@@ -6,7 +6,7 @@
 // `store` object (see store.js) so the tests can swap it for a fake.
 
 import {
-  MAX_BYTES, resolvePalette, serializeTheme, validateName, validateThemeBytes,
+  MAX_BYTES, resolvePalette, serializeTheme, validateDescription, validateName, validateThemeBytes,
 } from './theme-format.js';
 
 export const MAX_PENDING = 10;
@@ -58,7 +58,7 @@ function endpoint(run) {
 }
 
 /**
- * POST multipart/form-data { name, file } with the user's access token.
+ * POST multipart/form-data { name, file, description? } with the user's access token.
  * Validates with the same rules as the build, then stores the theme as
  * pending: a row in public.themes and the file in the private bucket.
  */
@@ -80,6 +80,12 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
   const rawName = form.get('name');
   const name = validateName(typeof rawName === 'string' ? rawName : '');
   for (const message of name.errors) errors.push({ field: 'name', path: '', message });
+
+  const rawDescription = form.get('description');
+  const description = rawDescription == null || typeof rawDescription === 'string'
+    ? validateDescription(rawDescription || '')
+    : { ok: false, description: '', errors: ['Description must be text.'] };
+  for (const message of description.errors) errors.push({ field: 'description', path: '', message });
 
   const file = form.get('file');
   let result = null;
@@ -115,6 +121,7 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
     row = await store.insertTheme({
       slug: name.slug,
       name: name.name,
+      description: description.description || null,
       base: theme.base,
       colors: theme.colors,
       palette: resolvePalette(theme),

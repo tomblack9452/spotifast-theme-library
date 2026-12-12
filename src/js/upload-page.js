@@ -158,7 +158,13 @@ function setupForm() {
   const zone = $('dropzone');
 
   name.addEventListener('input', () => { updateName(); updateSubmit(); });
-  name.addEventListener('blur', () => { nameTouched = true; updateName(); });
+  name.addEventListener('blur', () => {
+    // Switching to another tab or window also blurs the field: not a sign the
+    // visitor is done with it.
+    if (!document.hasFocus()) return;
+    nameTouched = true;
+    updateName();
+  });
   file.addEventListener('change', () => handleFile(file.files[0]));
 
   zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('is-over'); });

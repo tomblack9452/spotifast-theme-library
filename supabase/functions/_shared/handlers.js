@@ -1,0 +1,189 @@
+// Request handlers for the upload-theme and manage-theme edge functions.
+//
+// Plain JavaScript using only web-standard APIs (Request, Response,
+// FormData), so it runs in Deno on Supabase and in Node for the tests in
+// test/functions.test.js. All database and storage access goes through the
+// `store` object (see store.js) so the tests can swap it for a fake.
+
+import {
+  MAX_BYTES, resolvePalette, serializeTheme, validateName, validateThemeBytes,
+} from './theme-format.js';
+
+export const MAX_PENDING = 10;
+export const PRIVATE_BUCKET = 'theme-uploads';
+export const PUBLIC_BUCKET = 'themes';
+const MAX_UPLOAD_BODY = 256 * 1024; // the 64 KiB file plus multipart overhead
+const MAX_JSON_BODY = 4 * 1024;
+const NOTE_MAX = 500;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** CORS headers. `allowedOrigins` empty means any origin. */
+export function corsHeaders(req, allowedOrigins = []) {
+  const origin = req.headers.get('origin') || '';
+  const allow = allowedOrigins.length === 0 ? '*' : (allowedOrigins.includes(origin) ? origin : allowedOrigins[0]);
+  return {
+    'access-control-allow-origin': allow,
+    'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type',
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-max-age': '86400',
+    vary: 'origin',
+  };
+}
+
+const json = (status, body, headers) =>
+  new Response(JSON.stringify(body), { status, headers: { ...headers, 'content-type': 'application/json; charset=utf-8' } });
+
+const bearer = (req) => {
+  const m = (req.headers.get('authorization') || '').match(/^Bearer\s+(\S+)$/i);
+  return m ? m[1] : null;
+};
+
+/** Shared request plumbing: CORS, method, auth, and a catch-all for errors. */
+function endpoint(run) {
+  return async (req, store, options = {}) => {
+    const cors = corsHeaders(req, options.allowedOrigins);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (req.method !== 'POST') return json(405, { ok: false, error: 'Use POST.' }, cors);
+    try {
+      const token = bearer(req);
+      const user = token ? await store.getUser(token) : null;
+      if (!user) return json(401, { ok: false, error: 'Sign in with GitHub first.' }, cors);
+      const [status, body] = await run(req, store, { token, user });
+      return json(status, body, cors);
+    } catch (e) {
+      console.error(e);
+      return json(500, { ok: false, error: 'Something went wrong on our side. Please try again.' }, cors);
+    }
+  };
+}
+
+/**
+ * POST multipart/form-data { name, file } with the user's access token.
+ * Validates with the same rules as the build, then stores the theme as
+ * pending: a row in public.themes and the file in the private bucket.
+ */
+export const handleUpload = endpoint(async (req, store, { user }) => {
+  if (Number(req.headers.get('content-length') || 0) > MAX_UPLOAD_BODY) {
+    return [413, { ok: false, error: `Upload is too large. Theme files can be at most ${MAX_BYTES} bytes (64 KiB).` }];
+  }
+  let form;
+  try {
+    form = await req.formData();
+  } catch {
+    return [400, { ok: false, error: 'Send the theme as multipart/form-data with "name" and "file".' }];
+  }
+
+  const errors = [];
+  const rawName = form.get('name');
+  const name = validateName(typeof rawName === 'string' ? rawName : '');
+  for (const message of name.errors) errors.push({ field: 'name', path: '', message });
+
+  const file = form.get('file');
+  let result = null;
+  if (!file || typeof file === 'string') {
+    errors.push({ field: 'file', path: '', message: 'Choose a .json theme file.' });
+  } else if (file.size > MAX_BYTES) {
+    errors.push({ field: 'file', path: '', message: `File is ${file.size} bytes; the limit is ${MAX_BYTES} bytes (64 KiB).` });
+  } else {
+    result = validateThemeBytes(new Uint8Array(await file.arrayBuffer()));
+    for (const e of result.errors) errors.push({ field: 'file', ...e });
+  }
+
+  const warnings = result ? result.warnings : [];
+  if (errors.length) return [422, { ok: false, error: 'The theme did not pass validation.', errors, warnings }];
+
+  const taken = [409, {
+    ok: false,
+    error: `There is already a theme called “${name.name}”. Choose another name.`,
+    errors: [{ field: 'name', path: '', message: 'Name already taken.' }],
+  }];
+  if (await store.isReservedSlug(name.slug) || await store.slugTaken(name.slug)) return taken;
+
+  if (await store.countPending(user.id) >= MAX_PENDING) {
+    return [429, { ok: false, error: `You have ${MAX_PENDING} themes waiting for review. Wait for those to be reviewed first.` }];
+  }
+
+  // Store the canonical file (validated object, re-serialised): drops
+  // duplicate keys and odd formatting so every download is clean.
+  const theme = result.theme;
+  const bytes = new TextEncoder().encode(serializeTheme(theme));
+  let row;
+  try {
+    row = await store.insertTheme({
+      slug: name.slug,
+      name: name.name,
+      base: theme.base,
+      colors: theme.colors,
+      palette: resolvePalette(theme),
+      file_size: bytes.byteLength,
+      validation: { warnings },
+      owner_id: user.id,
+      author_name: user.username,
+    });
+  } catch (e) {
+    if (e && e.code === '23505') return taken; // unique slug, lost a race
+    if (e && e.code === 'P0001') return [429, { ok: false, error: `You have ${MAX_PENDING} themes waiting for review.` }];
+    throw e;
+  }
+
+  try {
+    await store.uploadFile(PRIVATE_BUCKET, `${row.id}.json`, bytes, { upsert: false });
+  } catch (e) {
+    console.error(e);
+    await store.deleteThemeAsService(row.id).catch((err) => console.error(err));
+    return [500, { ok: false, error: 'Could not store the file. Nothing was saved; please try again.' }];
+  }
+
+  return [201, { ok: true, theme: { id: row.id, slug: name.slug, name: name.name, status: 'pending' }, warnings }];
+});
+
+/**
+ * POST JSON { id, action: "approve" | "reject" | "delete", note? } with the
+ * user's access token. The database change runs as the user, so row-level
+ * security decides who may do it (admins review; owners and admins delete).
+ * Only after that succeeds does the service role move or remove files.
+ */
+export const handleManage = endpoint(async (req, store, { token }) => {
+  if (Number(req.headers.get('content-length') || 0) > MAX_JSON_BODY) {
+    return [413, { ok: false, error: 'Request too large.' }];
+  }
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return [400, { ok: false, error: 'Send JSON: { "id": "...", "action": "approve" | "reject" | "delete" }.' }];
+  }
+  const { id, action } = body || {};
+  const note = body && body.note != null ? String(body.note).trim() : null;
+  if (typeof id !== 'string' || !UUID_RE.test(id)) return [400, { ok: false, error: 'Missing or invalid theme id.' }];
+  if (!['approve', 'reject', 'delete'].includes(action)) return [400, { ok: false, error: 'action must be approve, reject or delete.' }];
+  if (note && note.length > NOTE_MAX) return [400, { ok: false, error: `Review note can be at most ${NOTE_MAX} characters.` }];
+
+  const asUser = store.asUser(token);
+
+  if (action === 'delete') {
+    const row = await asUser.deleteTheme(id);
+    if (!row) return [404, { ok: false, error: 'Theme not found, or you are not allowed to delete it.' }];
+    await store.removeFile(PRIVATE_BUCKET, `${row.id}.json`).catch((e) => console.error(e));
+    if (row.status === 'approved') await store.removeFile(PUBLIC_BUCKET, `${row.slug}.json`).catch((e) => console.error(e));
+    return [200, { ok: true, deleted: row.id }];
+  }
+
+  const status = action === 'approve' ? 'approved' : 'rejected';
+  const row = await asUser.setStatus(id, status, note || null);
+  if (!row) return [404, { ok: false, error: 'Theme not found, or you are not allowed to review it.' }];
+
+  if (status === 'approved') {
+    try {
+      const bytes = await store.downloadFile(PRIVATE_BUCKET, `${row.id}.json`);
+      await store.uploadFile(PUBLIC_BUCKET, `${row.slug}.json`, bytes, { upsert: true });
+    } catch (e) {
+      console.error(e);
+      await store.setStatusAsService(row.id, 'pending').catch((err) => console.error(err));
+      return [500, { ok: false, error: 'Could not publish the file, so the theme is still pending. Try again.' }];
+    }
+  } else {
+    await store.removeFile(PUBLIC_BUCKET, `${row.slug}.json`).catch(() => {});
+  }
+  return [200, { ok: true, theme: row }];
+});

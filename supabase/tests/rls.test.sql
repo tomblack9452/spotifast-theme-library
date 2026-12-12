@@ -1,0 +1,139 @@
+-- Row-level security tests. Runs inside a transaction and rolls back, so it
+-- leaves no data behind. Works on a local Supabase stack
+-- (psql "$DB_URL" -f supabase/tests/rls.test.sql) and on the plain-Postgres
+-- stand-in used by `npm run test:db`. Any failed check raises an error.
+
+begin;
+set local client_min_messages = warning;
+
+-- Three users: an admin, an uploader and someone else.
+insert into auth.users (id, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', '{"user_name":"admin-user"}'),
+  ('00000000-0000-0000-0000-00000000000b', '{"user_name":"uploader"}'),
+  ('00000000-0000-0000-0000-00000000000c', '{"user_name":"someone-else"}');
+update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
+
+-- Themes as the upload function would insert them (service role).
+insert into public.themes (id, slug, name, base, colors, palette, file_size, owner_id, author_name, status) values
+  ('10000000-0000-0000-0000-000000000001', 'pending-one', 'Pending One', 'dark', '{"accent":"#ff0000"}', '{}', 30, '00000000-0000-0000-0000-00000000000b', 'uploader', 'pending'),
+  ('10000000-0000-0000-0000-000000000002', 'approved-one', 'Approved One', 'light', '{}', '{}', 30, '00000000-0000-0000-0000-00000000000b', 'uploader', 'approved'),
+  ('10000000-0000-0000-0000-000000000003', 'other-pending', 'Other Pending', 'dark', '{}', '{}', 30, '00000000-0000-0000-0000-00000000000c', 'someone-else', 'pending');
+
+create function pg_temp.check(ok boolean, label text) returns void language plpgsql as $$
+begin
+  if ok is not true then raise exception 'RLS TEST FAILED: %', label; end if;
+end $$;
+
+create function pg_temp.as_user(uid text) returns void language plpgsql as $$
+begin
+  if uid is null then
+    perform set_config('role', 'anon', true);
+    perform set_config('request.jwt.claims', '', true);
+  else
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  end if;
+end $$;
+
+-- Profiles are created by the trigger, as 'user'.
+select pg_temp.check((select count(*) from public.profiles where role = 'user') = 2, 'new profiles default to role user');
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 'uploader', 'profile takes GitHub username');
+
+-- ---- anonymous visitor ----
+select pg_temp.as_user(null);
+select pg_temp.check((select count(*) from public.themes) = 1, 'anon sees only approved themes');
+select pg_temp.check((select slug from public.themes) = 'approved-one', 'anon sees the approved theme');
+do $$ begin
+  perform owner_id from public.themes;
+  raise exception 'RLS TEST FAILED: anon read owner_id';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  insert into public.themes (slug, name, base, palette, file_size, owner_id) values ('x', 'x', 'dark', '{}', 1, '00000000-0000-0000-0000-00000000000b');
+  raise exception 'RLS TEST FAILED: anon inserted a theme';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  perform 1 from public.profiles;
+  raise exception 'RLS TEST FAILED: anon read profiles';
+exception when insufficient_privilege then null; end $$;
+
+-- ---- uploader ----
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) from public.themes) = 2, 'uploader sees own pending + approved');
+select pg_temp.check(not exists (select 1 from public.themes where slug = 'other-pending'), 'uploader cannot see others'' pending');
+select pg_temp.check((select count(*) from public.profiles) = 1, 'uploader sees only own profile');
+select pg_temp.check(not public.is_admin(), 'uploader is not admin');
+do $$ begin
+  insert into public.themes (slug, name, base, palette, file_size, owner_id) values ('sneaky', 'Sneaky', 'dark', '{}', 1, '00000000-0000-0000-0000-00000000000b');
+  raise exception 'RLS TEST FAILED: user inserted a theme directly';
+exception when insufficient_privilege then null; end $$;
+update public.themes set status = 'approved' where id = '10000000-0000-0000-0000-000000000001';
+do $$ begin
+  update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000b';
+  raise exception 'RLS TEST FAILED: user changed own role';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  update public.themes set owner_id = '00000000-0000-0000-0000-00000000000c' where id = '10000000-0000-0000-0000-000000000001';
+  raise exception 'RLS TEST FAILED: user changed owner_id';
+exception when insufficient_privilege then null; end $$;
+delete from public.themes where id = '10000000-0000-0000-0000-000000000003'; -- someone else's: no effect
+reset role;
+select pg_temp.check((select status from public.themes where id = '10000000-0000-0000-0000-000000000001') = 'pending', 'user cannot approve own theme');
+select pg_temp.check((select role from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 'user', 'role unchanged');
+select pg_temp.check(exists (select 1 from public.themes where id = '10000000-0000-0000-0000-000000000003'), 'user cannot delete others'' themes');
+
+-- ---- admin ----
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check(public.is_admin(), 'admin is admin');
+select pg_temp.check((select count(*) from public.themes) = 3, 'admin sees all themes');
+select pg_temp.check((select count(*) from public.profiles) = 3, 'admin sees all profiles');
+update public.themes set status = 'approved', review_note = 'Nice' where id = '10000000-0000-0000-0000-000000000001';
+update public.themes set status = 'rejected' where id = '10000000-0000-0000-0000-000000000003';
+do $$ begin
+  update public.themes set name = 'Renamed' where id = '10000000-0000-0000-0000-000000000001';
+  raise exception 'RLS TEST FAILED: admin edited a column other than status/review_note';
+exception when insufficient_privilege then null; end $$;
+reset role;
+select pg_temp.check((select status from public.themes where id = '10000000-0000-0000-0000-000000000001') = 'approved', 'admin approved');
+select pg_temp.check((select reviewed_by from public.themes where id = '10000000-0000-0000-0000-000000000001') = '00000000-0000-0000-0000-00000000000a', 'reviewed_by recorded');
+select pg_temp.check((select reviewed_at from public.themes where id = '10000000-0000-0000-0000-000000000003') is not null, 'reviewed_at recorded');
+
+-- ---- owner deletes own theme; admin deletes any ----
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+delete from public.themes where id = '10000000-0000-0000-0000-000000000002';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+delete from public.themes where id = '10000000-0000-0000-0000-000000000003';
+reset role;
+select pg_temp.check((select count(*) from public.themes) = 1, 'owner and admin deletes worked');
+
+-- ---- data rules hold even for the service role ----
+do $$ begin
+  insert into public.themes (slug, name, base, colors, palette, file_size, owner_id) values ('bad-key', 'Bad', 'dark', '{"background":"#000000"}', '{}', 1, '00000000-0000-0000-0000-00000000000b');
+  raise exception 'RLS TEST FAILED: unknown colour key stored';
+exception when check_violation then null; end $$;
+do $$ begin
+  insert into public.themes (slug, name, base, colors, palette, file_size, owner_id) values ('bad-hex', 'Bad', 'dark', '{"text":"#fff"}', '{}', 1, '00000000-0000-0000-0000-00000000000b');
+  raise exception 'RLS TEST FAILED: invalid hex stored';
+exception when check_violation then null; end $$;
+do $$ begin
+  insert into public.themes (slug, name, base, colors, palette, file_size, owner_id) values ('see-through', 'Bad', 'dark', '{"overlay":"#22272ecc"}', '{}', 1, '00000000-0000-0000-0000-00000000000b');
+  raise exception 'RLS TEST FAILED: translucent overlay stored';
+exception when check_violation then null; end $$;
+do $$ begin
+  insert into public.themes (slug, name, base, palette, file_size, owner_id) values ('Bad Slug', 'Bad', 'dark', '{}', 1, '00000000-0000-0000-0000-00000000000b');
+  raise exception 'RLS TEST FAILED: bad slug stored';
+exception when check_violation then null; end $$;
+do $$ begin
+  insert into public.themes (slug, name, base, palette, file_size, owner_id) values ('too-big', 'Bad', 'dark', '{}', 70000, '00000000-0000-0000-0000-00000000000b');
+  raise exception 'RLS TEST FAILED: oversize file stored';
+exception when check_violation then null; end $$;
+do $$ begin
+  for i in 1..11 loop
+    insert into public.themes (slug, name, base, palette, file_size, owner_id) values ('flood-' || i, 'Flood ' || i, 'dark', '{}', 1, '00000000-0000-0000-0000-00000000000c');
+  end loop;
+  raise exception 'RLS TEST FAILED: pending limit not enforced';
+exception when raise_exception then
+  if sqlerrm like 'RLS TEST FAILED%' then raise; end if;
+end $$;
+
+select 'All RLS tests passed' as result;
+rollback;

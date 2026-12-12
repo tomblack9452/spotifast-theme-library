@@ -1,0 +1,124 @@
+// Database and storage access for the edge functions, using supabase-js.
+// Two kinds of client:
+//   service  uses the service-role key; bypasses RLS. Only for work that
+//            has already been authorised (inserting a validated upload,
+//            moving files after an RLS-checked change).
+//   asUser   uses the caller's access token, so every query is subject to
+//            row-level security exactly as if the browser had made it.
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { PUBLIC_BUCKET } from './handlers.js';
+
+const env = (name) => {
+  const v = Deno.env.get(name);
+  if (!v) throw new Error(`Missing environment variable ${name}`);
+  return v;
+};
+
+const RESERVED_TTL_MS = 10 * 60 * 1000;
+
+export function createStore() {
+  const url = env('SUPABASE_URL');
+  const anonKey = env('SUPABASE_ANON_KEY');
+  const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
+  const siteUrl = (Deno.env.get('SITE_URL') || '').replace(/\/+$/, '');
+  const noSession = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false };
+  const service = createClient(url, serviceKey, { auth: noSession });
+
+  const check = ({ data, error }) => {
+    if (error) throw error;
+    return data;
+  };
+
+  let reserved = { at: 0, slugs: new Set() };
+
+  return {
+    async getUser(token) {
+      const { data, error } = await service.auth.getUser(token);
+      if (error || !data || !data.user) return null;
+      const meta = data.user.user_metadata || {};
+      return { id: data.user.id, username: meta.user_name ? String(meta.user_name).slice(0, 39) : null };
+    },
+
+    /** Slugs of the themes in the repo (from the deployed site's manifest). */
+    async isReservedSlug(slug) {
+      if (!siteUrl) return false;
+      if (Date.now() - reserved.at > RESERVED_TTL_MS) {
+        try {
+          const res = await fetch(`${siteUrl}/data/themes.json`);
+          if (res.ok) {
+            const manifest = await res.json();
+            reserved = { at: Date.now(), slugs: new Set((manifest.themes || []).map((t) => t.slug)) };
+          }
+        } catch (e) {
+          console.error('Could not load site manifest', e);
+        }
+      }
+      return reserved.slugs.has(slug);
+    },
+
+    async slugTaken(slug) {
+      const { count, error } = await service.from('themes').select('id', { count: 'exact', head: true }).eq('slug', slug);
+      if (error) throw error;
+      return count > 0;
+    },
+
+    async countPending(userId) {
+      const { count, error } = await service.from('themes').select('id', { count: 'exact', head: true })
+        .eq('owner_id', userId).eq('status', 'pending');
+      if (error) throw error;
+      return count || 0;
+    },
+
+    async insertTheme(row) {
+      return check(await service.from('themes').insert(row).select('id, slug').single());
+    },
+
+    async deleteThemeAsService(id) {
+      check(await service.from('themes').delete().eq('id', id));
+    },
+
+    async setStatusAsService(id, status) {
+      check(await service.from('themes').update({ status }).eq('id', id));
+    },
+
+    async uploadFile(bucket, path, bytes, { upsert = false } = {}) {
+      check(await service.storage.from(bucket).upload(path, new Blob([bytes], { type: 'application/json' }), {
+        contentType: 'application/json',
+        upsert,
+        cacheControl: bucket === PUBLIC_BUCKET ? '300' : '0',
+      }));
+    },
+
+    async downloadFile(bucket, path) {
+      const blob = check(await service.storage.from(bucket).download(path));
+      return new Uint8Array(await blob.arrayBuffer());
+    },
+
+    async removeFile(bucket, path) {
+      check(await service.storage.from(bucket).remove([path]));
+    },
+
+    asUser(token) {
+      const client = createClient(url, anonKey, {
+        auth: noSession,
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      return {
+        async deleteTheme(id) {
+          const rows = check(await client.from('themes').delete().eq('id', id).select('id, slug, status'));
+          return rows[0] || null;
+        },
+        async setStatus(id, status, note) {
+          const rows = check(await client.from('themes').update({ status, review_note: note }).eq('id', id)
+            .select('id, slug, name, status, review_note, reviewed_at'));
+          return rows[0] || null;
+        },
+      };
+    },
+  };
+}
+
+/** Allowed browser origins from ALLOWED_ORIGINS (comma-separated). */
+export const allowedOrigins = () =>
+  (Deno.env.get('ALLOWED_ORIGINS') || '').split(',').map((s) => s.trim()).filter(Boolean);

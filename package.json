@@ -11,6 +11,8 @@
     "build": "node scripts/build.js",
     "serve": "node scripts/serve.js",
     "dev": "node scripts/build.js && node scripts/serve.js",
-    "test": "node --test test/*.test.js"
+    "sync": "node scripts/sync-shared.js",
+    "test": "node --test test/*.test.js",
+    "test:db": "bash scripts/test-db.sh"
   }
 }

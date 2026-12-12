@@ -1,0 +1,261 @@
+// Tests for the edge function handlers, with an in-memory stand-in for
+// Supabase. Who may review/delete is decided by the fake's asUser() the same
+// way RLS decides it in the database (see supabase/tests/rls.test.sql for the
+// real policies).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import {
+  MAX_PENDING, PRIVATE_BUCKET, PUBLIC_BUCKET, corsHeaders, handleManage, handleUpload,
+} from '../supabase/functions/_shared/handlers.js';
+
+const USERS = {
+  'tok-admin': { id: 'aaaaaaaa-0000-0000-0000-000000000001', username: 'boss', admin: true },
+  'tok-alice': { id: 'aaaaaaaa-0000-0000-0000-000000000002', username: 'alice' },
+  'tok-bob': { id: 'aaaaaaaa-0000-0000-0000-000000000003', username: 'bob' },
+};
+
+function fakeStore({ reserved = [], failUpload = false } = {}) {
+  const themes = new Map();
+  const files = new Map(); // "bucket/path" -> Uint8Array
+  let n = 0;
+  const userOf = (token) => USERS[token] || null;
+  return {
+    themes, files,
+    async getUser(token) { const u = userOf(token); return u && { id: u.id, username: u.username }; },
+    async isReservedSlug(slug) { return reserved.includes(slug); },
+    async slugTaken(slug) { return [...themes.values()].some((t) => t.slug === slug); },
+    async countPending(owner) { return [...themes.values()].filter((t) => t.owner_id === owner && t.status === 'pending').length; },
+    async insertTheme(row) {
+      const id = `bbbbbbbb-0000-0000-0000-${String(++n).padStart(12, '0')}`;
+      themes.set(id, { ...row, id, status: 'pending' });
+      return { id, slug: row.slug };
+    },
+    async deleteThemeAsService(id) { themes.delete(id); },
+    async setStatusAsService(id, status) { themes.get(id).status = status; },
+    async uploadFile(bucket, path, bytes, { upsert }) {
+      if (failUpload) throw new Error('storage down');
+      const key = `${bucket}/${path}`;
+      if (files.has(key) && !upsert) throw new Error('exists');
+      files.set(key, bytes);
+    },
+    async downloadFile(bucket, path) {
+      const f = files.get(`${bucket}/${path}`);
+      if (!f) throw new Error('missing');
+      return f;
+    },
+    async removeFile(bucket, path) { files.delete(`${bucket}/${path}`); },
+    asUser(token) {
+      const u = userOf(token);
+      return {
+        async deleteTheme(id) {
+          const t = themes.get(id);
+          if (!t || !(u.admin || t.owner_id === u.id)) return null; // RLS: owner or admin
+          themes.delete(id);
+          return { id, slug: t.slug, status: t.status };
+        },
+        async setStatus(id, status, note) {
+          const t = themes.get(id);
+          if (!t || !u.admin) return null; // RLS: admin only
+          Object.assign(t, { status, review_note: note });
+          return { id, slug: t.slug, name: t.name, status };
+        },
+      };
+    },
+  };
+}
+
+const GOOD = JSON.stringify({ base: 'dark', colors: { accent: '#FF0000', text: '#111111', window: '#121212' }, extra: undefined });
+
+function uploadReq({ token = 'tok-alice', name = 'My Theme', file = GOOD, headers = {} } = {}) {
+  const form = new FormData();
+  if (name !== null) form.set('name', name);
+  if (file !== null) form.set('file', new Blob([file], { type: 'application/json' }), 'theme.json');
+  const h = new Headers(headers);
+  if (token) h.set('authorization', `Bearer ${token}`);
+  return new Request('https://fn.test/upload-theme', { method: 'POST', body: form, headers: h });
+}
+
+function manageReq(body, token = 'tok-admin') {
+  return new Request('https://fn.test/manage-theme', {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+  });
+}
+
+const call = async (handler, req, store, opts) => {
+  const res = await handler(req, store, opts);
+  return { status: res.status, body: res.status === 204 ? null : await res.json(), headers: res.headers };
+};
+
+async function uploaded(store, opts) {
+  const r = await call(handleUpload, uploadReq(opts), store);
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  return r.body.theme.id;
+}
+
+/* ---------- upload-theme ---------- */
+
+test('upload: preflight, method and auth', async () => {
+  const store = fakeStore();
+  const pre = await handleUpload(new Request('https://fn.test', { method: 'OPTIONS', headers: { origin: 'https://x.github.io' } }), store);
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get('access-control-allow-origin'), '*');
+  assert.equal((await call(handleUpload, new Request('https://fn.test'), store)).status, 405);
+  assert.equal((await call(handleUpload, uploadReq({ token: null }), store)).status, 401);
+  assert.equal((await call(handleUpload, uploadReq({ token: 'forged' }), store)).status, 401);
+  assert.equal(store.themes.size, 0);
+});
+
+test('upload: valid theme is stored as pending with a canonical file', async () => {
+  const store = fakeStore();
+  const r = await call(handleUpload, uploadReq({ name: '  Café   Noir ' }), store);
+  assert.equal(r.status, 201);
+  assert.deepEqual(r.body.theme, { id: r.body.theme.id, slug: 'cafe-noir', name: 'Café Noir', status: 'pending' });
+  assert.ok(r.body.warnings.some((w) => /Low contrast/.test(w.message)));
+  const row = store.themes.get(r.body.theme.id);
+  assert.equal(row.owner_id, USERS['tok-alice'].id);
+  assert.equal(row.author_name, 'alice');
+  assert.equal(Object.keys(row.palette).length, 17);
+  assert.equal(row.palette.accent, '#ff0000');
+  const file = new TextDecoder().decode(store.files.get(`${PRIVATE_BUCKET}/${row.id}.json`));
+  assert.deepEqual(JSON.parse(file), { base: 'dark', colors: { accent: '#FF0000', text: '#111111', window: '#121212' } });
+  assert.equal(row.file_size, new TextEncoder().encode(file).byteLength);
+  assert.ok(![...store.files.keys()].some((k) => k.startsWith(`${PUBLIC_BUCKET}/`)), 'nothing public before approval');
+});
+
+test('upload: invalid file or name is rejected with field errors and nothing stored', async () => {
+  const store = fakeStore();
+  const cases = [
+    [{ file: '{"colors":{"background":"#000000"}}' }, 'file', /Unknown colour key/],
+    [{ file: '{"colors":{"text":"#fff"}}' }, 'file', /not a valid colour/],
+    [{ file: '{"base":"dim"}' }, 'file', /"base" must be/],
+    [{ file: '{"name":"x"}' }, 'file', /Unknown key "name"/],
+    [{ file: '{"colors":{"overlay":"#00000080"}}' }, 'file', /must be solid/],
+    [{ file: 'not json' }, 'file', /Not valid JSON/],
+    [{ file: '{}' + ' '.repeat(64 * 1024) }, 'file', /limit is 65536 bytes/],
+    [{ file: null }, 'file', /Choose a \.json/],
+    [{ name: '' }, 'name', /Name is required/],
+    [{ name: 'x'.repeat(49) }, 'name', /at most 48/],
+    [{ name: null }, 'name', /Name is required/],
+  ];
+  for (const [opts, field, re] of cases) {
+    const r = await call(handleUpload, uploadReq(opts), store);
+    assert.equal(r.status, 422, JSON.stringify(opts).slice(0, 60));
+    assert.ok(r.body.errors.some((e) => e.field === field && re.test(e.message)), JSON.stringify(r.body.errors));
+  }
+  assert.equal(store.themes.size, 0);
+  assert.equal(store.files.size, 0);
+});
+
+test('upload: oversized request body is refused before parsing', async () => {
+  const r = await call(handleUpload, uploadReq({ headers: { 'content-length': String(300 * 1024) } }), fakeStore());
+  assert.equal(r.status, 413);
+});
+
+test('upload: names already used in the repo or the database are refused', async () => {
+  const store = fakeStore({ reserved: ['gore-red'] });
+  assert.equal((await call(handleUpload, uploadReq({ name: 'Gore Red' }), store)).status, 409);
+  await uploaded(store, { name: 'Fresh' });
+  const dup = await call(handleUpload, uploadReq({ name: 'FRESH', token: 'tok-bob' }), store);
+  assert.equal(dup.status, 409);
+  assert.equal(dup.body.errors[0].field, 'name');
+});
+
+test('upload: pending limit per user', async () => {
+  const store = fakeStore();
+  for (let i = 0; i < MAX_PENDING; i++) await uploaded(store, { name: `Theme ${i}` });
+  assert.equal((await call(handleUpload, uploadReq({ name: 'One more' }), store)).status, 429);
+  assert.equal((await call(handleUpload, uploadReq({ name: 'Bob is fine', token: 'tok-bob' }), store)).status, 201);
+});
+
+test('upload: storage failure leaves no row behind', async () => {
+  const store = fakeStore({ failUpload: true });
+  const r = await call(handleUpload, uploadReq(), store);
+  assert.equal(r.status, 500);
+  assert.equal(store.themes.size, 0);
+});
+
+/* ---------- manage-theme ---------- */
+
+test('manage: only admins can approve; approval publishes the file', async () => {
+  const store = fakeStore();
+  const id = await uploaded(store, { name: 'Neon' });
+  for (const token of ['tok-alice', 'tok-bob']) {
+    const r = await call(handleManage, manageReq({ id, action: 'approve' }, token), store);
+    assert.equal(r.status, 404);
+  }
+  assert.equal(store.themes.get(id).status, 'pending');
+  assert.ok(!store.files.has(`${PUBLIC_BUCKET}/neon.json`));
+
+  const ok = await call(handleManage, manageReq({ id, action: 'approve', note: 'Lovely' }), store);
+  assert.equal(ok.status, 200);
+  assert.equal(store.themes.get(id).status, 'approved');
+  assert.equal(store.themes.get(id).review_note, 'Lovely');
+  assert.deepEqual(store.files.get(`${PUBLIC_BUCKET}/neon.json`), store.files.get(`${PRIVATE_BUCKET}/${id}.json`));
+});
+
+test('manage: rejecting takes a published file down', async () => {
+  const store = fakeStore();
+  const id = await uploaded(store, { name: 'Neon' });
+  await call(handleManage, manageReq({ id, action: 'approve' }), store);
+  const r = await call(handleManage, manageReq({ id, action: 'reject' }), store);
+  assert.equal(r.status, 200);
+  assert.equal(store.themes.get(id).status, 'rejected');
+  assert.ok(!store.files.has(`${PUBLIC_BUCKET}/neon.json`));
+  assert.ok(store.files.has(`${PRIVATE_BUCKET}/${id}.json`));
+});
+
+test('manage: a failed publish returns the theme to pending', async () => {
+  const store = fakeStore();
+  const id = await uploaded(store, { name: 'Neon' });
+  store.files.delete(`${PRIVATE_BUCKET}/${id}.json`);
+  const r = await call(handleManage, manageReq({ id, action: 'approve' }), store);
+  assert.equal(r.status, 500);
+  assert.equal(store.themes.get(id).status, 'pending');
+});
+
+test('manage: owners delete their own, admins delete any, others cannot', async () => {
+  const store = fakeStore();
+  const a = await uploaded(store, { name: 'Alice One' });
+  const b = await uploaded(store, { name: 'Alice Two' });
+  await call(handleManage, manageReq({ id: b, action: 'approve' }), store);
+
+  assert.equal((await call(handleManage, manageReq({ id: a, action: 'delete' }, 'tok-bob'), store)).status, 404);
+  assert.ok(store.themes.has(a));
+
+  assert.equal((await call(handleManage, manageReq({ id: a, action: 'delete' }, 'tok-alice'), store)).status, 200);
+  assert.ok(!store.themes.has(a));
+  assert.ok(!store.files.has(`${PRIVATE_BUCKET}/${a}.json`));
+
+  assert.equal((await call(handleManage, manageReq({ id: b, action: 'delete' }, 'tok-admin'), store)).status, 200);
+  assert.ok(!store.files.has(`${PUBLIC_BUCKET}/alice-two.json`));
+  assert.equal(store.files.size, 0);
+});
+
+test('manage: input checks', async () => {
+  const store = fakeStore();
+  assert.equal((await call(handleManage, manageReq({ id: 'nope', action: 'approve' }), store)).status, 400);
+  assert.equal((await call(handleManage, manageReq({ id: 'bbbbbbbb-0000-0000-0000-000000000001', action: 'publish' }), store)).status, 400);
+  assert.equal((await call(handleManage, manageReq({ id: 'bbbbbbbb-0000-0000-0000-000000000001', action: 'approve', note: 'x'.repeat(501) }), store)).status, 400);
+  assert.equal((await call(handleManage, manageReq({ id: 'bbbbbbbb-0000-0000-0000-000000000001', action: 'approve' }, null), store)).status, 401);
+  const bad = new Request('https://fn.test', { method: 'POST', body: '{', headers: { authorization: 'Bearer tok-admin' } });
+  assert.equal((await call(handleManage, bad, store)).status, 400);
+});
+
+test('CORS: restricted to configured origins when set', () => {
+  const req = (origin) => new Request('https://fn.test', { headers: { origin } });
+  const allowed = ['https://tomblack9452.github.io', 'http://127.0.0.1:8080'];
+  assert.equal(corsHeaders(req('http://127.0.0.1:8080'), allowed)['access-control-allow-origin'], 'http://127.0.0.1:8080');
+  assert.equal(corsHeaders(req('https://evil.example'), allowed)['access-control-allow-origin'], 'https://tomblack9452.github.io');
+});
+
+test('edge functions use the same format rules as the site', async () => {
+  const [a, b] = await Promise.all([
+    readFile(new URL('../src/js/theme-format.js', import.meta.url), 'utf8'),
+    readFile(new URL('../supabase/functions/_shared/theme-format.js', import.meta.url), 'utf8'),
+  ]);
+  assert.equal(b, a, 'supabase/functions/_shared/theme-format.js is stale: run npm run sync');
+});

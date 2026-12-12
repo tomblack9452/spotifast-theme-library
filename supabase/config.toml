@@ -1,0 +1,22 @@
+# Supabase CLI settings for this project. Run `supabase link` to connect it to
+# your hosted project; see README.md.
+project_id = "spotifast-theme-library"
+
+# The functions check the caller's access token themselves (getUser), so the
+# gateway check is off. This keeps them working with the new publishable and
+# secret API keys as well as the legacy anon key.
+[functions.upload-theme]
+verify_jwt = false
+
+[functions.manage-theme]
+verify_jwt = false
+
+# Local development only (supabase start). Hosted settings are in the dashboard.
+[auth]
+site_url = "http://127.0.0.1:8080"
+additional_redirect_urls = ["http://localhost:8080"]
+
+[auth.external.github]
+enabled = true
+client_id = "env(SUPABASE_AUTH_GITHUB_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_GITHUB_SECRET)"

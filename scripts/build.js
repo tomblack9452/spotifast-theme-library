@@ -6,6 +6,7 @@
 // 3. Copy the theme files to dist/themes/ for the Download links.
 // 4. Render src/pages/*.html: partials, theme cards and the inlined manifest.
 // 5. Copy static assets (src/js, src/css, favicon).
+// 6. Sync src/js/theme-format.js into supabase/functions/_shared/.
 
 import { cp, copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -80,6 +81,9 @@ async function main() {
   }
   await copyFile(path.join(SRC, 'favicon.svg'), path.join(DIST, 'favicon.svg'));
   await writeFile(path.join(DIST, '.nojekyll'), ''); // serve files as-is on GitHub Pages
+
+  // Keep the edge functions' copy of the format rules identical to the site's.
+  await copyFile(path.join(SRC, 'js', 'theme-format.js'), path.join(ROOT, 'supabase', 'functions', '_shared', 'theme-format.js'));
 
   console.log(`✓ Built ${themes.length} theme(s) into ${path.relative(process.cwd(), DIST) || DIST}/`);
 }

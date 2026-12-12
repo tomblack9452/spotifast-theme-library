@@ -197,5 +197,38 @@ do $$ begin
 exception when insufficient_privilege then null; end $$;
 reset role;
 
+-- ---- email and password accounts ----
+-- The username chosen at sign-up is claimed only when the email is confirmed.
+insert into auth.users (id, raw_app_meta_data, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e1', '{"provider":"email"}', '{"username":"Fresh_Name"}'),
+  ('00000000-0000-0000-0000-0000000000e2', '{"provider":"email"}', '{"username":"fresh_name"}'),
+  ('00000000-0000-0000-0000-0000000000e3', '{"provider":"email"}', '{"username":"admin"}');
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000e1') is null, 'unconfirmed sign-up holds no name');
+select pg_temp.as_user(null);
+select pg_temp.check(public.is_username_available('fresh_name'), 'name of an unconfirmed sign-up is still available');
+reset role;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000e1';
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000e1') = 'Fresh_Name', 'confirming the email claims the chosen name');
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000e2';
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000e2') is null, 'name taken before confirming -> no name, confirmation still works');
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000e3';
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000e3') is null, 'reserved name not claimed on confirmation');
+-- Confirming again (e.g. an email change) does not rename anyone.
+update public.profiles set username = 'renamed-later' where id = '00000000-0000-0000-0000-0000000000e1';
+update auth.users set email_confirmed_at = now() + interval '1 minute' where id = '00000000-0000-0000-0000-0000000000e1';
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000e1') = 'renamed-later', 'later confirmations keep the current name');
+-- Sign-up without confirmation (if Supabase is set that way) takes the name at once.
+insert into auth.users (id, raw_app_meta_data, raw_user_meta_data, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000e4', '{"provider":"email"}', '{"username":"instant-name"}', now());
+select pg_temp.check((select username from public.profiles where id = '00000000-0000-0000-0000-0000000000e4') = 'instant-name', 'confirmed-at-sign-up takes the name');
+
+-- Availability check, callable by visitors.
+select pg_temp.as_user(null);
+select pg_temp.check(public.is_username_available('free-name'), 'free name is available');
+select pg_temp.check(not public.is_username_available('Instant-Name'), 'taken name (any case) is not available');
+select pg_temp.check(not public.is_username_available('support'), 'reserved name is not available');
+select pg_temp.check(not public.is_username_available('bad name'), 'invalid name is not available');
+reset role;
+
 select 'All RLS tests passed' as result;
 rollback;

@@ -13,7 +13,7 @@ const STORAGE_KEY = backendConfigured ? `sb-${new URL(SUPABASE_URL).hostname.spl
 
 // Query parameters a sign-in can come back with; removed from the address bar.
 const RETURN_PARAMS = ['code', 'token_hash', 'type', 'error', 'error_code', 'error_description'];
-const OTP_TYPES = ['email', 'magiclink', 'signup'];
+const OTP_TYPES = ['email', 'signup', 'recovery'];
 
 let clientPromise = null;
 
@@ -49,23 +49,59 @@ export async function signInWith(provider, page) {
   if (error) throw error;
 }
 
+/** Captcha token for a request, when the Turnstile widget gave one. */
+const captcha = (token) => (token ? { captchaToken: token } : {});
+
 /**
- * Email a sign-in link (and code). `captchaToken` comes from the Turnstile
- * widget and is required once CAPTCHA protection is on in Supabase.
+ * Create an email and password account. Supabase emails a confirmation link
+ * back to `page`; the chosen username is claimed when the email is confirmed.
+ * Resolves to true when the account is signed in straight away (only if
+ * Supabase does not require confirmation), false when the email was sent.
  */
-export async function sendEmailSignIn(email, page, captchaToken) {
+export async function signUpWithEmail({ email, password, username, page, captchaToken }) {
   const client = await getClient();
-  const options = { emailRedirectTo: returnUrl(page), shouldCreateUser: true };
-  if (captchaToken) options.captchaToken = captchaToken;
-  const { error } = await client.auth.signInWithOtp({ email, options });
+  const { data, error } = await client.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: returnUrl(page), data: { username }, ...captcha(captchaToken) },
+  });
+  if (error) throw error;
+  return Boolean(data.session);
+}
+
+export async function signInWithPassword({ email, password, captchaToken }) {
+  const client = await getClient();
+  const { error } = await client.auth.signInWithPassword({ email, password, options: captcha(captchaToken) });
   if (error) throw error;
 }
 
-/** Sign in with the code from the email. */
-export async function verifyEmailCode(email, code) {
+/** Email a link to set a new password; it comes back to `page`. */
+export async function sendPasswordReset({ email, page, captchaToken }) {
   const client = await getClient();
-  const { error } = await client.auth.verifyOtp({ email, token: code, type: 'email' });
+  const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: returnUrl(page), ...captcha(captchaToken) });
   if (error) throw error;
+}
+
+/** Send the confirmation email again. */
+export async function resendConfirmation({ email, page, captchaToken }) {
+  const client = await getClient();
+  const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: returnUrl(page), ...captcha(captchaToken) } });
+  if (error) throw error;
+}
+
+/** Set a new password for the signed-in user (after following a reset link). */
+export async function updatePassword(password) {
+  const client = await getClient();
+  const { error } = await client.auth.updateUser({ password });
+  if (error) throw error;
+}
+
+/** True when a username is valid and nobody has it (asked of the database). */
+export async function isUsernameAvailable(name) {
+  const client = await getClient();
+  const { data, error } = await client.rpc('is_username_available', { name });
+  if (error) throw error;
+  return data === true;
 }
 
 export async function signOut() {
@@ -74,27 +110,34 @@ export async function signOut() {
 }
 
 /**
- * The current session, checked with the server, as { session, error }.
+ * The current session, checked with the server, as { session, error, recovery }.
  * Also completes a sign-in when the page was opened from one:
- *   ?code=...                     GitHub or Google (supabase-js exchanges it)
- *   ?token_hash=...&type=email    the link in a sign-in email
- *   ?error=...                    a cancelled or failed sign-in
+ *   ?code=...                        GitHub or Google (supabase-js exchanges it)
+ *   ?token_hash=...&type=email       the link in a "confirm your email" message
+ *   ?token_hash=...&type=recovery    the link in a "reset your password" message;
+ *                                    `recovery` is true and the page should ask
+ *                                    for a new password
+ *   ?error=...                       a cancelled or failed sign-in
  * and then tidies the address bar. `error` is a message for the user, or null.
  */
 export async function currentSession() {
   const params = new URLSearchParams(location.search);
   const client = await getClient();
   let error = null;
+  let recovery = false;
 
   if (params.has('error') || params.has('error_description')) {
     error = 'Sign-in did not complete. Please try again.';
   } else if (params.has('token_hash')) {
-    const type = params.get('type');
-    const { error: e } = await client.auth.verifyOtp({
-      token_hash: params.get('token_hash'),
-      type: OTP_TYPES.includes(type) ? type : 'email',
-    });
-    if (e) error = 'This sign-in link has expired or was already used. Request a new one below.';
+    const type = OTP_TYPES.includes(params.get('type')) ? params.get('type') : 'email';
+    const { error: e } = await client.auth.verifyOtp({ token_hash: params.get('token_hash'), type });
+    if (e) {
+      error = type === 'recovery'
+        ? 'This password reset link has expired or was already used. Request a new one below.'
+        : 'This confirmation link has expired or was already used. Log in, or create the account again to get a new link.';
+    } else {
+      recovery = type === 'recovery';
+    }
   }
 
   const { data } = await client.auth.getSession();
@@ -103,10 +146,10 @@ export async function currentSession() {
     const query = params.toString();
     history.replaceState(null, '', location.pathname + (query ? `?${query}` : '') + location.hash);
   }
-  if (!data.session) return { session: null, error };
+  if (!data.session) return { session: null, error, recovery: false };
   const { data: u, error: userError } = await client.auth.getUser();
-  if (userError || !u.user) return { session: null, error };
-  return { session: { ...data.session, user: u.user }, error: null };
+  if (userError || !u.user) return { session: null, error, recovery: false };
+  return { session: { ...data.session, user: u.user }, error: null, recovery };
 }
 
 /** The signed-in user's profile: { username, avatar_url, role }. */

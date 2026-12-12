@@ -47,15 +47,17 @@ async function main() {
   if (!backendConfigured) { show('state-off'); return; }
   let session = null;
   let error = null;
+  let recovery = false;
   try {
-    ({ session, error } = await currentSession());
+    ({ session, error, recovery } = await currentSession());
   } catch {
     session = null;
   }
   refreshLogin();
-  if (!session) {
+  if (!session || recovery) {
+    // Signed out, or back from a password reset link: ask for a new password first.
     show('state-signed-out');
-    initSignIn({ page: './', error });
+    initSignIn({ page: './', error, recovery });
     return;
   }
   if (!(await isAdmin())) { show('state-not-admin'); return; }
@@ -82,7 +84,7 @@ function renderAccount(user, profile) {
 }
 
 function setupControls() {
-  for (const tab of document.querySelectorAll('.queue-tab')) {
+  for (const tab of document.querySelectorAll('.queue-tabs [data-filter]')) {
     tab.addEventListener('click', () => {
       filter = tab.dataset.filter;
       renderQueue();
@@ -133,7 +135,7 @@ const counted = (status) => themes.filter((t) => t.status === status).length;
 /* ---------------- queue ---------------- */
 
 function renderQueue() {
-  for (const tab of document.querySelectorAll('.queue-tab')) {
+  for (const tab of document.querySelectorAll('.queue-tabs [data-filter]')) {
     tab.setAttribute('aria-pressed', String(tab.dataset.filter === filter));
     tab.querySelector('[data-count]').textContent = counted(tab.dataset.filter);
   }

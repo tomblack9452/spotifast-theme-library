@@ -72,7 +72,7 @@ button {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 8px;
   font-size: 17px;
   font-weight: 500;
   letter-spacing: -0.34px;
@@ -81,10 +81,9 @@ button {
 }
 
 .brand-mark {
-  width: 17px;
-  height: 17px;
+  width: 22px;
+  height: 22px;
   display: block;
-  color: var(--ink-white);
   flex-shrink: 0;
 }
 
@@ -566,7 +565,7 @@ button {
 .footer-brand {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 7px;
   font-size: 15px;
   font-weight: 500;
   letter-spacing: -0.3px;
@@ -574,10 +573,10 @@ button {
 }
 
 .footer-brand-mark {
-  width: 14px;
-  height: 14px;
-  color: var(--ink-white);
+  width: 18px;
+  height: 18px;
   display: block;
+  flex-shrink: 0;
 }
 
 .footer-links {
@@ -854,7 +853,7 @@ button {
 .account-who img{border-radius:50%;display:block}
 .account-actions{display:flex;align-items:center;gap:20px}
 .form{margin-top:32px;display:grid;gap:28px}
-.field>label[for],.field-label{display:block;margin-bottom:10px;font-size:13px;line-height:18px;font-weight:500;color:var(--ink-primary)}
+.field>label[for],.field-label,.field-row>label{display:block;margin-bottom:10px;font-size:13px;line-height:18px;font-weight:500;color:var(--ink-primary)}
 .field-hint{margin-top:10px;font-size:12px;line-height:18px;color:var(--ink-muted)}
 .field-hint code,.dropzone code,.check code{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ink-primary)}
 .field-error,.form-error{margin-top:10px;font-size:12px;line-height:18px;color:var(--ink-error)}
@@ -918,6 +917,14 @@ button {
 /* sign-in choices (partials/signin.html) */
 .signin{width:100%;max-width:360px;margin:28px auto 0;display:grid;gap:20px}
 .signin-error{margin:0;text-align:center}
+.signin-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--bg-pill);border:1px solid var(--border-subtle)}
+.signin-tab{height:36px;border-radius:8px;font-size:13px;line-height:18px;font-weight:500;color:var(--ink-muted);transition:color 150ms ease,background-color 150ms ease}
+.signin-tab:hover{color:var(--ink-primary)}
+.signin-tab[aria-selected="true"]{color:var(--ink-primary);background:var(--btn-dark-bg)}
+.signin-panel{display:grid;gap:20px}
+.signin-switch{margin:0;text-align:center;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.signin-switch .text-btn{color:var(--ink-primary);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ink-inactive)}
+.signin-switch .text-btn:hover{text-decoration-color:currentColor}
 .signin-providers{display:grid;gap:10px}
 .btn-provider{height:44px;padding:0 18px;border-radius:10px;background:var(--bg-pill);border:1px solid var(--border-subtle);color:var(--ink-primary);font-size:13px;line-height:18px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:10px;transition:border-color 150ms ease,transform 120ms ease,opacity 150ms ease}
 .btn-provider:hover{border-color:var(--ink-muted)}
@@ -927,13 +934,20 @@ button {
 .signin-or{display:flex;align-items:center;gap:12px;font-size:12px;line-height:16px;color:var(--ink-muted)}
 .signin-or::before,.signin-or::after{content:"";flex:1;height:1px;background:var(--border-subtle)}
 .signin-form{display:grid;gap:16px}
-.signin-form .field-hint{margin-top:0}
 .signin-captcha{min-height:65px}
 .signin-submit{width:100%;height:44px}
-.signin-hint,.signin-sent{text-align:center}
-.signin-sent{outline:none}
-.signin-code{font-variant-numeric:tabular-nums;letter-spacing:.2em;font-size:16px;text-align:center}
-.signin-restart{justify-self:center}
+.signin-heading{text-align:center}
+.signin-title{font-size:18px;line-height:26px;font-weight:600;color:var(--ink-primary);outline:none}
+.signin-heading .field-hint{margin-top:6px}
+.field-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.field-row>label{margin-bottom:0!important}
+.field-row .text-btn{font-size:12px;line-height:18px}
+.password-wrap{position:relative}
+.password-wrap .input{padding-right:64px}
+.password-toggle{position:absolute;top:4px;right:4px;bottom:4px;padding:0 10px;border-radius:7px;font-size:12px;line-height:16px;color:var(--ink-muted);transition:color 150ms ease,background-color 150ms ease}
+.password-toggle:hover{color:var(--ink-primary);background:#141414}
+.signin-link{justify-self:center}
+.signin-sent{display:grid;gap:12px;text-align:center}
 /* display name step on the upload page */
 .name-form{gap:20px}
 .name-intro{text-align:center}

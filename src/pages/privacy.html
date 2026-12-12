@@ -21,11 +21,12 @@
       <p>Spotifast Themes is a small community site for sharing themes for the Spotifast desktop client. It is run by one person as a hobby project and is not affiliated with Spotify or with the Spotifast project. You can browse and download themes without an account, and nothing about you is stored when you do.</p>
 
       <h2>When you sign in</h2>
-      <p>Signing in is only needed to upload themes. You can sign in with GitHub, Google or a sign-in link or code sent to your email. The site then stores:</p>
+      <p>Signing in is only needed to upload themes. You can sign in with GitHub or Google, or create an account with your email address and a password. The site then stores:</p>
       <ul>
         <li>your email address,</li>
         <li>your name or username and profile picture link, as provided by GitHub or Google,</li>
         <li>the display name you choose for the site,</li>
+        <li>if you use a password, a secure hash of it (never the password itself),</li>
         <li>an account ID, and the times you signed in.</li>
       </ul>
       <p>These are used only to let you sign in, show who uploaded a theme, and contact you about your uploads if needed. They are never sold, shared for advertising, or used to send newsletters.</p>
@@ -41,8 +42,8 @@
         <li><strong>Supabase</strong>: accounts, sign-in, the theme database and file storage.</li>
         <li><strong>GitHub</strong>: hosts this website (GitHub Pages) and provides GitHub sign-in.</li>
         <li><strong>Google</strong>: provides Google sign-in, and serves the fonts this site uses, which means your browser's IP address is sent to Google when pages load.</li>
-        <li><strong>Resend</strong>: sends sign-in emails.</li>
-        <li><strong>Cloudflare Turnstile</strong>: checks that email sign-ins come from a person, not a bot.</li>
+        <li><strong>Resend</strong>: sends account confirmation and password reset emails.</li>
+        <li><strong>Cloudflare Turnstile</strong>: checks that email sign-ups and sign-ins come from a person, not a bot.</li>
       </ul>
       <p>Each of these processes data under its own privacy policy, and some are based outside the UK and EU.</p>
 

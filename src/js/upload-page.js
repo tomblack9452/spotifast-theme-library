@@ -39,15 +39,17 @@ main();
 async function main() {
   if (!backendConfigured) { show('state-off'); return; }
   let error = null;
+  let recovery = false;
   try {
-    ({ session, error } = await currentSession());
+    ({ session, error, recovery } = await currentSession());
   } catch {
     session = null;
   }
   refreshLogin();
-  if (!session) {
+  if (!session || recovery) {
+    // Signed out, or back from a password reset link: ask for a new password first.
     show('state-signed-out');
-    initSignIn({ page: 'upload.html', error });
+    initSignIn({ page: 'upload.html', error, recovery });
     return;
   }
 

@@ -1,12 +1,27 @@
-// The sign-in choices (src/partials/signin.html): GitHub, Google, or a link
-// and code sent by email. The email option is protected by a Cloudflare
-// Turnstile CAPTCHA when a site key is configured; Supabase checks the token.
+// The sign-in block (src/partials/signin.html): two tabs, Log in and Create
+// account, each offering GitHub, Google, or an email and password account.
+//
+// The email form has four modes:
+//   signin        the Log in tab: email + password
+//   signup        the Create account tab: email + username + password;
+//                 Supabase emails a link to confirm the address, and the
+//                 username is claimed then
+//   forgot        email; Supabase emails a link to set a new password
+//   newpassword   shown after following that link: choose a new password
+// The first three are protected by a Cloudflare Turnstile CAPTCHA when a site
+// key is configured; Supabase checks the token once CAPTCHA protection is on.
 
 import { TURNSTILE_SITE_KEY } from './config.js';
-import { sendEmailSignIn, signInWith, verifyEmailCode } from './backend.js';
+import {
+  isUsernameAvailable, resendConfirmation, sendPasswordReset, signInWith, signInWithPassword, signUpWithEmail,
+  updatePassword,
+} from './backend.js';
+import { validateDisplayName } from './theme-format.js';
 
 const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 72; // Supabase's limit
 const PROVIDER_NAMES = { github: 'GitHub', google: 'Google' };
 
 // Real site keys only work on the hostnames registered for the widget, so on
@@ -17,23 +32,139 @@ const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 const TEST_SITE_KEY = '1x00000000000000000000AA';
 const SITE_KEY = TURNSTILE_SITE_KEY && (LOCAL_HOSTS.includes(location.hostname) ? TEST_SITE_KEY : TURNSTILE_SITE_KEY);
 
+const MODES = {
+  signin: {
+    submit: 'Log in', busy: 'Logging in…', fields: ['email', 'password'], tab: true, captcha: true,
+    provider: 'Log in with', or: 'or log in with email', switchText: 'New here?', switchTo: 'signup', switchLabel: 'Create an account',
+  },
+  signup: {
+    submit: 'Create account', busy: 'Creating your account…', fields: ['email', 'username', 'password'], tab: true, captcha: true,
+    provider: 'Sign up with', or: 'or sign up with email', switchText: 'Already have an account?', switchTo: 'signin', switchLabel: 'Log in',
+  },
+  forgot: {
+    submit: 'Email me a reset link', busy: 'Sending…', fields: ['email'], captcha: true,
+    title: 'Reset your password', intro: 'Enter the email address of your account and we will send you a link to set a new password.',
+  },
+  newpassword: {
+    submit: 'Save password', busy: 'Saving…', fields: ['password'],
+    title: 'Set a new password', intro: 'Choose a new password for your account.',
+  },
+};
+
 /**
  * Wire up the sign-in block. `page` is where every method returns to,
  * relative to the current page. `error` is a message from a failed return
- * (an expired link, a cancelled login), shown above the choices.
+ * (an expired link, a cancelled login). With `recovery`, the user followed a
+ * password reset link and is asked for a new password first.
  */
-export function initSignIn({ page, error = null }) {
+export function initSignIn({ page, error = null, recovery = false }) {
   const $ = (id) => document.getElementById(id);
-  const showError = (text) => {
+  const form = $('signin-form');
+  const submit = $('signin-submit');
+  let mode = 'signin';
+
+  const message = (text) => {
     $('signin-error').textContent = text || '';
     $('signin-error').hidden = !text;
   };
-  const fieldError = (id, text) => {
-    $(`${id}-error`).textContent = text || '';
-    $(`${id}-error`).hidden = !text;
-    $(id).setAttribute('aria-invalid', String(Boolean(text)));
+  const fieldError = (name, text) => {
+    $(`signin-${name}-error`).textContent = text || '';
+    $(`signin-${name}-error`).hidden = !text;
+    $(`signin-${name}`).setAttribute('aria-invalid', String(Boolean(text)));
   };
-  showError(error);
+  const clearErrors = () => {
+    message('');
+    for (const f of ['email', 'username', 'password']) fieldError(f, '');
+    $('signin-resend').hidden = true;
+  };
+
+  /* ---- modes ---- */
+  function setMode(next, { focus = true } = {}) {
+    mode = next;
+    const m = MODES[mode];
+    clearErrors();
+    for (const f of ['email', 'username', 'password']) $(`signin-${f}-field`).hidden = !m.fields.includes(f);
+    showChoices(m.tab);
+    if (m.tab) {
+      for (const t of tabs) {
+        const on = t.dataset.mode === mode;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+      }
+      $('signin-panel').setAttribute('aria-labelledby', `signin-tab-${mode}`);
+      for (const label of document.querySelectorAll('[data-provider] [data-label]')) label.textContent = `${m.provider} ${label.dataset.label}`;
+      $('signin-or-text').textContent = m.or;
+      $('signin-switch-text').textContent = m.switchText;
+      $('signin-switch-btn').textContent = m.switchLabel;
+    }
+    $('signin-heading').hidden = !m.title;
+    $('signin-title').textContent = m.title || '';
+    $('signin-intro').textContent = m.intro || '';
+    $('signin-forgot').hidden = mode !== 'signin';
+    $('signin-back').hidden = mode !== 'forgot';
+    $('signin-password-label').textContent = mode === 'newpassword' ? 'New password' : 'Password';
+    $('signin-password-hint').hidden = !['signup', 'newpassword'].includes(mode);
+    $('signin-password').autocomplete = ['signup', 'newpassword'].includes(mode) ? 'new-password' : 'current-password';
+    $('signin-email').autocomplete = mode === 'signup' ? 'email' : 'username';
+    $('signin-captcha').hidden = !(m.captcha && captcha);
+    submit.textContent = m.submit;
+    form.hidden = false;
+    $('signin-sent').hidden = true;
+    if (!focus) return;
+    if (m.title) $('signin-title').focus();
+    else $(`signin-${m.fields[0]}`).focus();
+  }
+
+  /** The tabs, provider buttons and "or" line belong to Log in and Create account only. */
+  function showChoices(show) {
+    for (const id of ['signin-tabs', 'signin-providers', 'signin-or', 'signin-switch']) $(id).hidden = !show;
+    if (show) $('signin-panel').setAttribute('role', 'tabpanel');
+    else $('signin-panel').removeAttribute('role');
+  }
+
+  function showSent(text) {
+    form.hidden = true;
+    showChoices(false);
+    $('signin-sent-text').textContent = text;
+    $('signin-sent').hidden = false;
+    $('signin-sent-title').focus();
+  }
+
+  /* ---- tabs: click, or arrow keys / Home / End when one has focus ---- */
+  const tabs = [...document.querySelectorAll('#signin-tabs [role="tab"]')];
+  const openTab = (next, { focusTab = false } = {}) => {
+    if (next !== mode) setMode(next, { focus: false });
+    if (focusTab) $(`signin-tab-${next}`).focus();
+    if (location.hash === '#create-account' && next !== 'signup') history.replaceState(null, '', location.pathname + location.search);
+  };
+  for (const t of tabs) {
+    t.addEventListener('click', () => openTab(t.dataset.mode));
+    t.addEventListener('keydown', (e) => {
+      const i = tabs.indexOf(t);
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      openTab(tabs[(to + tabs.length) % tabs.length].dataset.mode, { focusTab: true });
+    });
+  }
+  $('signin-switch-btn').addEventListener('click', () => {
+    const next = MODES[mode].switchTo;
+    setMode(next, { focus: false });
+    $(`signin-tab-${next}`).focus();
+  });
+  $('signin-forgot').addEventListener('click', () => setMode('forgot'));
+  $('signin-back').addEventListener('click', () => setMode('signin'));
+  $('signin-sent-back').addEventListener('click', () => setMode('signin'));
+  for (const f of ['email', 'username', 'password']) $(`signin-${f}`).addEventListener('input', () => fieldError(f, ''));
+
+  $('signin-password-toggle').addEventListener('click', () => {
+    const input = $('signin-password');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    $('signin-password-toggle').textContent = show ? 'Hide' : 'Show';
+    $('signin-password-toggle').setAttribute('aria-pressed', String(show));
+    $('signin-password-toggle').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
 
   /* ---- GitHub and Google ---- */
   for (const btn of document.querySelectorAll('[data-provider]')) {
@@ -48,19 +179,17 @@ export function initSignIn({ page, error = null }) {
       } catch {
         btn.disabled = false;
         label.textContent = original;
-        showError(`Could not start ${PROVIDER_NAMES[provider]} sign-in. Please try again.`);
+        message(`Could not start ${PROVIDER_NAMES[provider]} sign-in. Please try again.`);
       }
     });
   }
 
-  /* ---- email: CAPTCHA ---- */
-  let captcha = null; // { token, reset() } once the widget is up
+  /* ---- CAPTCHA ---- */
+  let captcha = null; // { token, error, reset() } when a site key is set
   if (SITE_KEY) {
     captcha = { token: null, error: null, reset() {} };
     loadTurnstile().then((turnstile) => {
-      const box = $('signin-captcha');
-      box.hidden = false;
-      const id = turnstile.render(box, {
+      const id = turnstile.render($('signin-captcha'), {
         sitekey: SITE_KEY,
         action: 'email-sign-in',
         theme: 'dark',
@@ -70,91 +199,145 @@ export function initSignIn({ page, error = null }) {
         'error-callback': (code) => { captcha.token = null; captcha.error = String(code || 'unknown'); },
       });
       captcha.reset = () => { captcha.token = null; captcha.error = null; turnstile.reset(id); };
-    }).catch(() => {
-      captcha.failed = true;
-    });
+    }).catch(() => { captcha.error = 'load'; });
   }
 
-  /* ---- email: send link ---- */
-  let sentTo = '';
-  const emailForm = $('signin-email-form');
-  const codeForm = $('signin-code-form');
-  const emailBtn = $('signin-email-submit');
-  $('signin-email').addEventListener('input', () => fieldError('signin-email', ''));
+  /** The CAPTCHA token, or null after showing why there is none. */
+  function captchaToken() {
+    if (!captcha) return undefined;
+    if (captcha.token) return captcha.token;
+    if (captcha.error === 'load') message('The spam check could not load. Check your connection or ad blocker, then reload the page.');
+    else if (captcha.error) message(`The spam check could not run (Cloudflare error ${captcha.error}). Reload the page and try again, or use GitHub or Google.`);
+    else message('Complete the check above the button first.');
+    return null;
+  }
 
-  emailForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    showError('');
-    const email = $('signin-email').value.trim();
-    if (!EMAIL_RE.test(email)) { fieldError('signin-email', 'Enter a valid email address.'); $('signin-email').focus(); return; }
-    if (captcha && captcha.failed) { showError('The spam check could not load. Check your connection or ad blocker, then reload the page.'); return; }
-    if (captcha && !captcha.token && captcha.error) {
-      showError(`The spam check could not run (Cloudflare error ${captcha.error}). Reload the page and try again, or use GitHub or Google.`);
-      return;
+  /* ---- validation ---- */
+  function checkFields() {
+    const m = MODES[mode];
+    const values = {
+      email: $('signin-email').value.trim(),
+      username: $('signin-username').value.trim(),
+      password: $('signin-password').value,
+    };
+    let first = null;
+    const fail = (f, text) => { fieldError(f, text); first ??= f; };
+    if (m.fields.includes('email') && !EMAIL_RE.test(values.email)) fail('email', 'Enter a valid email address.');
+    if (m.fields.includes('username')) {
+      const v = validateDisplayName(values.username);
+      if (!v.ok) fail('username', v.error);
+      values.username = v.name;
     }
-    if (captcha && !captcha.token) { showError('Complete the check above the button first.'); return; }
+    if (m.fields.includes('password')) {
+      if (!values.password) fail('password', 'Enter your password.');
+      else if (mode !== 'signin' && values.password.length < PASSWORD_MIN) fail('password', `Use at least ${PASSWORD_MIN} characters.`);
+      else if (values.password.length > PASSWORD_MAX) fail('password', `Use at most ${PASSWORD_MAX} characters.`);
+    }
+    if (first) { $(`signin-${first}`).focus(); return null; }
+    return values;
+  }
 
-    emailBtn.disabled = true;
-    emailBtn.textContent = 'Sending…';
+  /* ---- submit ---- */
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearErrors();
+    const values = checkFields();
+    if (!values) return;
+    const m = MODES[mode];
+    const token = m.captcha ? captchaToken() : undefined;
+    if (token === null) return;
+
+    submit.disabled = true;
+    submit.textContent = m.busy;
+    let done = false;
     try {
-      await sendEmailSignIn(email, page, captcha && captcha.token);
-      sentTo = email;
-      emailForm.hidden = true;
-      $('signin-providers').hidden = true;
-      $('signin-or').hidden = true;
-      codeForm.hidden = false;
-      $('signin-sent').textContent = `We sent a sign-in link to ${email}. Open it on this device, or enter the code from the email here.`;
-      $('signin-code').focus();
+      if (mode === 'signin') {
+        await signInWithPassword({ email: values.email, password: values.password, captchaToken: token });
+        done = true;
+        location.reload();
+      } else if (mode === 'signup') {
+        if (!(await isUsernameAvailable(values.username).catch(() => true))) {
+          fieldError('username', 'That username is taken. Choose another.');
+          $('signin-username').focus();
+          return;
+        }
+        const signedIn = await signUpWithEmail({ email: values.email, password: values.password, username: values.username, page, captchaToken: token });
+        if (signedIn) { done = true; location.reload(); return; }
+        showSent(`We sent a link to ${values.email}. Open it to confirm your email address and finish creating your account. Check your spam folder if it has not arrived in a few minutes.`);
+        $('signin-password').value = '';
+      } else if (mode === 'forgot') {
+        await sendPasswordReset({ email: values.email, page, captchaToken: token });
+        showSent(`If there is an account for ${values.email}, we sent it a link to set a new password.`);
+      } else if (mode === 'newpassword') {
+        await updatePassword(values.password);
+        done = true;
+        location.reload();
+      }
     } catch (err) {
-      showError(sendErrorMessage(err));
+      handleError(err);
     } finally {
-      emailBtn.disabled = false;
-      emailBtn.textContent = 'Email me a sign-in link';
-      if (captcha) captcha.reset(); // tokens work once
+      if (!done) {
+        submit.disabled = false;
+        submit.textContent = m.submit;
+      }
+      if (m.captcha && captcha) captcha.reset(); // tokens work once
     }
   });
 
-  /* ---- email: enter code ---- */
-  $('signin-code').addEventListener('input', () => fieldError('signin-code', ''));
-  codeForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const code = $('signin-code').value.replace(/\s+/g, '');
-    if (!/^\d{6,10}$/.test(code)) { fieldError('signin-code', 'Enter the code from the email: digits only.'); $('signin-code').focus(); return; }
-    const btn = $('signin-code-submit');
-    btn.disabled = true;
-    btn.textContent = 'Signing in…';
-    try {
-      await verifyEmailCode(sentTo, code);
-      location.reload();
-    } catch {
-      btn.disabled = false;
-      btn.textContent = 'Sign in';
-      fieldError('signin-code', 'That code is wrong or has expired. Check the email, or request a new one.');
-      $('signin-code').focus();
+  function handleError(err) {
+    const code = String((err && err.code) || '');
+    const msg = String((err && err.message) || '');
+    if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) {
+      fieldError('password', 'Wrong email or password.');
+      $('signin-password').focus();
+    } else if (code === 'email_not_confirmed' || /email not confirmed/i.test(msg)) {
+      message('Confirm your email address first: open the link we sent you when you created your account.');
+      $('signin-resend').hidden = false;
+    } else if (code === 'user_already_exists' || /already registered/i.test(msg)) {
+      message('There is already an account with this email. Log in instead, or reset your password.');
+    } else if (code === 'weak_password' || /password/i.test(msg) && /(characters|weak|should)/i.test(msg)) {
+      fieldError('password', msg || 'Choose a stronger password.');
+      $('signin-password').focus();
+    } else if (code === 'same_password') {
+      fieldError('password', 'Choose a different password from your current one.');
+    } else if (/captcha/i.test(msg)) {
+      message(LOCAL_HOSTS.includes(location.hostname)
+        ? 'Supabase rejected the local test check: its CAPTCHA protection is on. Turn it off in Supabase (Authentication, Attack Protection) to test email sign-in locally.'
+        : 'The spam check failed or expired. Complete it again, then retry.');
+    } else if ((err && err.status === 429) || /rate limit|only request this after/i.test(msg)) {
+      message('Too many attempts. Wait a minute, then try again.');
+    } else if (code === 'signup_disabled' || /signups not allowed/i.test(msg)) {
+      message('Creating accounts with email is turned off right now. Use GitHub or Google instead.');
+    } else {
+      message('Something went wrong. Please try again.');
     }
-  });
-
-  $('signin-restart').addEventListener('click', () => {
-    codeForm.hidden = true;
-    $('signin-code').value = '';
-    fieldError('signin-code', '');
-    emailForm.hidden = false;
-    $('signin-providers').hidden = false;
-    $('signin-or').hidden = false;
-    $('signin-email').focus();
-  });
-}
-
-function sendErrorMessage(err) {
-  const msg = String((err && err.message) || '');
-  if (err && err.status === 429) return 'Too many sign-in emails. Wait a minute, then try again.';
-  if (/captcha/i.test(msg) && LOCAL_HOSTS.includes(location.hostname)) {
-    return 'Supabase rejected the local test check: its CAPTCHA protection is on. Turn it off in Supabase (Authentication, Attack Protection) to test email sign-in locally.';
   }
-  if (/captcha/i.test(msg)) return 'The spam check failed or expired. Complete it again, then retry.';
-  if (/only request this after|rate limit/i.test(msg)) return 'Please wait a minute before requesting another email.';
-  if (/signups not allowed|disabled/i.test(msg)) return 'Email sign-in is not available right now. Use GitHub or Google instead.';
-  return 'Could not send the email. Check the address and try again.';
+
+  $('signin-resend').addEventListener('click', async () => {
+    const email = $('signin-email').value.trim();
+    if (!EMAIL_RE.test(email)) { fieldError('email', 'Enter a valid email address.'); return; }
+    const token = captchaToken();
+    if (token === null) return;
+    $('signin-resend').disabled = true;
+    try {
+      await resendConfirmation({ email, page, captchaToken: token });
+      showSent(`We sent a new confirmation link to ${email}.`);
+    } catch (err) {
+      handleError(err);
+    } finally {
+      $('signin-resend').disabled = false;
+      if (captcha) captcha.reset();
+    }
+  });
+
+  /* ---- start ---- */
+  if (recovery) {
+    for (const el of document.querySelectorAll('.signin-lead')) el.hidden = true;
+    setMode('newpassword', { focus: true });
+  } else {
+    setMode(location.hash === '#create-account' ? 'signup' : 'signin', { focus: false });
+  }
+  message(error);
 }
 
 let turnstilePromise = null;

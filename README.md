@@ -1,4 +1,4 @@
-# Spotifast Theme Library
+# Spotifast Themes
 
 A community site for custom themes for [Spotifast](https://github.com/crmne/spotifast),
 the desktop Spotify client. Browse themes with a live preview, download the
@@ -23,7 +23,7 @@ scripts/                   build, validate, local server, DB tests
 supabase/
   migrations/              Tables, row-level security, storage buckets
   functions/               upload-theme and manage-theme edge functions
-  templates/sign-in.html   Sign-in email, pasted into Supabase
+  templates/               Confirmation and password reset emails, pasted into Supabase
   tests/                   RLS tests
 test/                      Node tests (npm test)
 dev/preview.html           Preview component playground
@@ -128,11 +128,12 @@ then open **Google Auth Platform** and click **Get started**:
 In Supabase, open **Authentication → Sign In / Providers → Google**, turn it on,
 and paste the client ID and secret.
 
-### 4. Add email sign-in (optional)
+### 4. Add email and password accounts (optional)
 
-Email sign-in sends a link and a code; there are no passwords. Supabase's
-built-in sender only allows a few emails an hour, so send through your own
-domain with an SMTP provider. These steps use Resend.
+People can create an account with an email address, a username and a
+password. Supabase emails a link to confirm the address, and sends password
+reset links. Its built-in sender only allows a few emails an hour, so send
+through your own domain with an SMTP provider. These steps use Resend.
 
 1. In Resend, add and verify your sending domain (for example a subdomain of
    your site's domain), then create an API key with **Sending access** only.
@@ -140,18 +141,28 @@ domain with an SMTP provider. These steps use Resend.
    custom SMTP: host `smtp.resend.com`, port `465`, username `resend`,
    password the API key, plus your sender address and the name
    `Spotifast Themes`.
-3. Under **Authentication → Emails → Templates**, open **Magic link**. Set
-   the subject to `Your Spotifast Themes sign-in link` and replace the body
-   with the whole of [`supabase/templates/sign-in.html`](supabase/templates/sign-in.html).
-   Do the same for **Confirm signup**, which is what new addresses receive the
-   first time. The template's link opens the page the person signed in from,
-   so it works in any browser, and it also shows the code.
-4. Under **Authentication → Rate Limits**, set the email limit to suit your
+3. Under **Authentication → Emails → Templates**, replace two templates. For
+   each, set the subject and replace the whole body with the file:
+
+   | Template | Subject | Body |
+   | --- | --- | --- |
+   | **Confirm signup** | `Confirm your Spotifast Themes account` | [`supabase/templates/confirm-signup.html`](supabase/templates/confirm-signup.html) |
+   | **Reset password** | `Reset your Spotifast Themes password` | [`supabase/templates/reset-password.html`](supabase/templates/reset-password.html) |
+
+   Their links open the page the person was on, which finishes the
+   confirmation or asks for the new password. This works in any browser,
+   unlike Supabase's default links, which only work in the browser that asked.
+4. Under **Authentication → Sign In / Providers → Email**: keep the provider
+   on, turn **Confirm email** on, and set **Minimum password length** to `8`
+   (the site asks for at least 8). **Email OTP Expiration** sets how long the
+   links last; the emails say an hour, the default.
+5. Under **Authentication → Rate Limits**, set the email limit to suit your
    SMTP plan (Resend's free plan sends 100 a day).
-5. Under **Authentication → Sign In / Providers → Email**, leave email sign-in
-   on, with **Confirm email** on.
 
 ### 5. Protect email sign-in from spam (optional)
+
+The check covers creating an account, signing in with a password, and
+password reset emails.
 
 1. In Cloudflare, go to **Turnstile → Add widget**. Add your site's domain as
    a hostname, plus `localhost` for local testing, and choose **Managed** mode.
@@ -245,13 +256,19 @@ goes to `/admin/`.
 
 ## Accounts and display names
 
-People sign in with GitHub, Google, or a link or code sent to their email. The
-theme author shown on the site is their **display name**, stored in
+People sign in with GitHub, Google, or an email and password account. The
+sign-in box on the upload and admin pages has **Log in** and **Create
+account** tabs; link to `upload.html#create-account` to open the second one.
+The theme author shown on the site is their **display name**, stored in
 `public.profiles.username`:
 
 - GitHub users start with their GitHub username, if it is valid and nobody
   has it yet.
-- Everyone else chooses one before their first upload, and anyone can change
+- Email accounts choose one when they sign up. It is claimed when they
+  confirm their email address, so unconfirmed sign-ups cannot reserve names;
+  if someone else took it in the meantime, they choose another after signing
+  in.
+- Google users choose one before their first upload. Anyone can change
   theirs on the upload page. Their uploaded themes follow the change.
 - Names are 2 to 39 letters, numbers, hyphens or underscores, unique ignoring
   case. A few, like `admin` and `spotifast`, are reserved.

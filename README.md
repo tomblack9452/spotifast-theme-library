@@ -165,6 +165,12 @@ domain with an SMTP provider. These steps use Resend.
 Turn the CAPTCHA on in Supabase only after the site sends the token, or email
 sign-in stops working.
 
+On `localhost` and `127.0.0.1` the page uses Cloudflare's testing site key
+instead, because real keys only work on the widget's registered hostnames. The
+testing key always passes, but Supabase rejects its tokens, so test email
+sign-in locally with the CAPTCHA turned off in Supabase. Check the real widget
+on the deployed site.
+
 ### 6. Allow the site's URLs to receive logins
 
 In Supabase, **Authentication → URL Configuration**:

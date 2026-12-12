@@ -9,6 +9,14 @@ const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?ren
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PROVIDER_NAMES = { github: 'GitHub', google: 'Google' };
 
+// Real site keys only work on the hostnames registered for the widget, so on
+// your own machine the page uses Cloudflare's testing key, which always
+// passes. (Supabase rejects its tokens once CAPTCHA protection is on, so test
+// email sign-in locally with the CAPTCHA off.)
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+const TEST_SITE_KEY = '1x00000000000000000000AA';
+const SITE_KEY = TURNSTILE_SITE_KEY && (LOCAL_HOSTS.includes(location.hostname) ? TEST_SITE_KEY : TURNSTILE_SITE_KEY);
+
 /**
  * Wire up the sign-in block. `page` is where every method returns to,
  * relative to the current page. `error` is a message from a failed return
@@ -47,21 +55,21 @@ export function initSignIn({ page, error = null }) {
 
   /* ---- email: CAPTCHA ---- */
   let captcha = null; // { token, reset() } once the widget is up
-  if (TURNSTILE_SITE_KEY) {
-    captcha = { token: null, reset() {} };
+  if (SITE_KEY) {
+    captcha = { token: null, error: null, reset() {} };
     loadTurnstile().then((turnstile) => {
       const box = $('signin-captcha');
       box.hidden = false;
       const id = turnstile.render(box, {
-        sitekey: TURNSTILE_SITE_KEY,
+        sitekey: SITE_KEY,
         action: 'email-sign-in',
         theme: 'dark',
         size: 'flexible',
-        callback: (token) => { captcha.token = token; },
+        callback: (token) => { captcha.token = token; captcha.error = null; },
         'expired-callback': () => { captcha.token = null; },
-        'error-callback': () => { captcha.token = null; },
+        'error-callback': (code) => { captcha.token = null; captcha.error = String(code || 'unknown'); },
       });
-      captcha.reset = () => { captcha.token = null; turnstile.reset(id); };
+      captcha.reset = () => { captcha.token = null; captcha.error = null; turnstile.reset(id); };
     }).catch(() => {
       captcha.failed = true;
     });
@@ -80,6 +88,10 @@ export function initSignIn({ page, error = null }) {
     const email = $('signin-email').value.trim();
     if (!EMAIL_RE.test(email)) { fieldError('signin-email', 'Enter a valid email address.'); $('signin-email').focus(); return; }
     if (captcha && captcha.failed) { showError('The spam check could not load. Check your connection or ad blocker, then reload the page.'); return; }
+    if (captcha && !captcha.token && captcha.error) {
+      showError(`The spam check could not run (Cloudflare error ${captcha.error}). Reload the page and try again, or use GitHub or Google.`);
+      return;
+    }
     if (captcha && !captcha.token) { showError('Complete the check above the button first.'); return; }
 
     emailBtn.disabled = true;

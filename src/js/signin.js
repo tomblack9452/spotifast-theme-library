@@ -1,22 +1,25 @@
 // The sign-in block (src/partials/signin.html): two tabs, Log in and Create
 // account, each offering GitHub, Google, or an email and password account.
 //
-// The email form has four modes:
+// The email form has five modes:
 //   signin        the Log in tab: email + password
 //   signup        the Create account tab: email + username + password;
 //                 Supabase emails a link to confirm the address, and the
 //                 username is claimed then
 //   forgot        email; Supabase emails a link to set a new password
 //   newpassword   shown after following that link: choose a new password
+//   pending       logged in to an account whose email is not confirmed yet:
+//                 Supabase gives it no session, so it can do nothing until
+//                 the link in the email is followed; it can resend the email
 // The first three are protected by a Cloudflare Turnstile CAPTCHA when a site
 // key is configured; Supabase checks the token once CAPTCHA protection is on.
 
 import { TURNSTILE_SITE_KEY } from './config.js';
 import {
-  isUsernameAvailable, resendConfirmation, sendPasswordReset, signInWith, signInWithPassword, signUpWithEmail,
-  updatePassword,
+  isUsernameAvailable, pendingEmail, resendConfirmation, sendPasswordReset, setPendingEmail, signInWith,
+  signInWithPassword, signUpWithEmail, storedUser, updatePassword,
 } from './backend.js';
-import { colorMode } from './site.js';
+import { colorMode, refreshLogin } from './site.js';
 import { validateDisplayName } from './theme-format.js';
 
 const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -50,6 +53,11 @@ const MODES = {
     submit: 'Save password', busy: 'Saving…', fields: ['password'],
     title: 'Set a new password', intro: 'Choose a new password for your account.',
   },
+  pending: {
+    submit: 'Resend the email', busy: 'Sending…', fields: [], captcha: true, secondary: true,
+    title: 'Confirm your email address',
+    intro: (email) => `You are logged in as ${email}. Before you can upload or manage themes, confirm your email address: open the link we sent you. Check your spam folder if it has not arrived.`,
+  },
 };
 
 /**
@@ -73,10 +81,14 @@ export function initSignIn({ page, error = null, recovery = false }) {
     $(`signin-${name}-error`).hidden = !text;
     $(`signin-${name}`).setAttribute('aria-invalid', String(Boolean(text)));
   };
+  const note = (text) => {
+    $('signin-note').textContent = text || '';
+    $('signin-note').hidden = !text;
+  };
   const clearErrors = () => {
     message('');
+    note('');
     for (const f of ['email', 'username', 'password']) fieldError(f, '');
-    $('signin-resend').hidden = true;
   };
 
   /* ---- modes ---- */
@@ -100,7 +112,13 @@ export function initSignIn({ page, error = null, recovery = false }) {
     }
     $('signin-heading').hidden = !m.title;
     $('signin-title').textContent = m.title || '';
-    $('signin-intro').textContent = m.intro || '';
+    $('signin-intro').textContent = typeof m.intro === 'function' ? m.intro(pendingEmail()) : m.intro || '';
+    $('signin-pending-actions').hidden = mode !== 'pending';
+    submit.classList.toggle('btn-white', !m.secondary);
+    submit.classList.toggle('btn-outline', Boolean(m.secondary));
+    // "Log in to upload themes…" does not apply once logged in, or while
+    // choosing a new password.
+    for (const el of document.querySelectorAll('.signin-lead')) el.hidden = mode === 'pending' || mode === 'newpassword';
     $('signin-forgot').hidden = mode !== 'signin';
     $('signin-back').hidden = mode !== 'forgot';
     $('signin-password-label').textContent = mode === 'newpassword' ? 'New password' : 'Password';
@@ -153,6 +171,33 @@ export function initSignIn({ page, error = null, recovery = false }) {
     setMode(next, { focus: false });
     $(`signin-tab-${next}`).focus();
   });
+  /* ---- waiting for email confirmation ---- */
+  function enterPending(email) {
+    setPendingEmail(email);
+    refreshLogin();
+    $('signin-password').value = '';
+    setMode('pending');
+  }
+  $('signin-logout').addEventListener('click', () => {
+    setPendingEmail(null);
+    refreshLogin();
+    $('signin-email').value = '';
+    setMode('signin');
+  });
+  // Once confirmed in this browser, the link signs in (in another tab, too).
+  // Otherwise, for example after confirming on a phone, log in again here.
+  $('signin-confirmed').addEventListener('click', () => {
+    if (storedUser()) { location.reload(); return; }
+    $('signin-email').value = pendingEmail() || '';
+    setMode('signin', { focus: false });
+    note('Enter your password to continue.');
+    $('signin-password').focus();
+  });
+  const signedInElsewhere = () => { if (mode === 'pending' && storedUser()) location.reload(); };
+  window.addEventListener('storage', signedInElsewhere);
+  window.addEventListener('focus', signedInElsewhere);
+  document.addEventListener('visibilitychange', signedInElsewhere);
+
   $('signin-forgot').addEventListener('click', () => setMode('forgot'));
   $('signin-back').addEventListener('click', () => setMode('signin'));
   $('signin-sent-back').addEventListener('click', () => setMode('signin'));
@@ -264,11 +309,14 @@ export function initSignIn({ page, error = null, recovery = false }) {
         }
         const signedIn = await signUpWithEmail({ email: values.email, password: values.password, username: values.username, page, captchaToken: token });
         if (signedIn) { done = true; location.reload(); return; }
-        showSent(`We sent a link to ${values.email}. Open it to confirm your email address and finish creating your account. Check your spam folder if it has not arrived in a few minutes.`);
-        $('signin-password').value = '';
+        enterPending(values.email);
       } else if (mode === 'forgot') {
         await sendPasswordReset({ email: values.email, page, captchaToken: token });
         showSent(`If there is an account for ${values.email}, we sent it a link to set a new password.`);
+      } else if (mode === 'pending') {
+        const email = pendingEmail();
+        await resendConfirmation({ email, page, captchaToken: token });
+        note(`We sent a new link to ${email}. It can take a few minutes to arrive.`);
       } else if (mode === 'newpassword') {
         await updatePassword(values.password);
         done = true;
@@ -279,7 +327,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     } finally {
       if (!done) {
         submit.disabled = false;
-        submit.textContent = m.submit;
+        submit.textContent = MODES[mode].submit; // the mode may have changed (to pending)
       }
       if (m.captcha && captcha) captcha.reset(); // tokens work once
     }
@@ -292,8 +340,8 @@ export function initSignIn({ page, error = null, recovery = false }) {
       fieldError('password', 'Wrong email or password.');
       $('signin-password').focus();
     } else if (code === 'email_not_confirmed' || /email not confirmed/i.test(msg)) {
-      message('Confirm your email address first: open the link we sent you when you created your account.');
-      $('signin-resend').hidden = false;
+      // Supabase checks the password first, so this means it was right.
+      enterPending($('signin-email').value.trim());
     } else if (code === 'user_already_exists' || /already registered/i.test(msg)) {
       message('There is already an account with this email. Log in instead, or reset your password.');
     } else if (code === 'weak_password' || /password/i.test(msg) && /(characters|weak|should)/i.test(msg)) {
@@ -314,27 +362,11 @@ export function initSignIn({ page, error = null, recovery = false }) {
     }
   }
 
-  $('signin-resend').addEventListener('click', async () => {
-    const email = $('signin-email').value.trim();
-    if (!EMAIL_RE.test(email)) { fieldError('email', 'Enter a valid email address.'); return; }
-    const token = captchaToken();
-    if (token === null) return;
-    $('signin-resend').disabled = true;
-    try {
-      await resendConfirmation({ email, page, captchaToken: token });
-      showSent(`We sent a new confirmation link to ${email}.`);
-    } catch (err) {
-      handleError(err);
-    } finally {
-      $('signin-resend').disabled = false;
-      if (captcha) captcha.reset();
-    }
-  });
-
   /* ---- start ---- */
   if (recovery) {
-    for (const el of document.querySelectorAll('.signin-lead')) el.hidden = true;
     setMode('newpassword', { focus: true });
+  } else if (pendingEmail()) {
+    setMode('pending', { focus: false });
   } else {
     setMode(location.hash === '#create-account' ? 'signup' : 'signin', { focus: false });
   }

@@ -259,6 +259,10 @@ goes to `/admin/`.
 People sign in with GitHub, Google, or an email and password account. The
 sign-in box on the upload and admin pages has **Log in** and **Create
 account** tabs; link to `upload.html#create-account` to open the second one.
+Email accounts can log in before confirming their address: the site shows
+them as logged in, waiting for confirmation, with a button to resend the
+email. Supabase gives them no session until they follow the link, so they
+cannot upload or change anything before then.
 The theme author shown on the site is their **display name**, stored in
 `public.profiles.username`:
 

@@ -38,6 +38,28 @@ export function storedUser() {
   }
 }
 
+// An email account that logged in with the right password but has not
+// confirmed its address yet. Supabase gives it no session, so it can do
+// nothing; the site remembers the address to show it as logged in, waiting
+// for confirmation.
+const PENDING_KEY = 'sf-pending-email';
+
+/** The address of a logged-in account waiting for email confirmation, or null. */
+export function pendingEmail() {
+  try {
+    return localStorage.getItem(PENDING_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setPendingEmail(email) {
+  try {
+    if (email) localStorage.setItem(PENDING_KEY, email);
+    else localStorage.removeItem(PENDING_KEY);
+  } catch { /* private mode: the waiting state lasts until the page closes */ }
+}
+
 /** Absolute URL of `page`, resolved against the current page, without query or hash. */
 const returnUrl = (page) => new URL(page, location.href).href.replace(/[?#].*$/, '');
 
@@ -105,6 +127,7 @@ export async function isUsernameAvailable(name) {
 }
 
 export async function signOut() {
+  setPendingEmail(null);
   const client = await getClient();
   await client.auth.signOut();
 }
@@ -134,7 +157,7 @@ export async function currentSession() {
     if (e) {
       error = type === 'recovery'
         ? 'This password reset link has expired or was already used. Request a new one below.'
-        : 'This confirmation link has expired or was already used. Log in, or create the account again to get a new link.';
+        : 'This confirmation link has expired or was already used. Log in to get a new one.';
     } else {
       recovery = type === 'recovery';
     }
@@ -149,6 +172,7 @@ export async function currentSession() {
   if (!data.session) return { session: null, error, recovery: false };
   const { data: u, error: userError } = await client.auth.getUser();
   if (userError || !u.user) return { session: null, error, recovery: false };
+  setPendingEmail(null);
   return { session: { ...data.session, user: u.user }, error: null, recovery };
 }
 

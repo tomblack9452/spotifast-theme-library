@@ -54,7 +54,11 @@
 
             <div class="signin-captcha" id="signin-captcha" hidden></div>
             <button type="submit" class="btn-white signin-submit" id="signin-submit">Log in</button>
-            <button type="button" class="text-btn signin-link" id="signin-resend" hidden>Resend the confirmation email</button>
+            <p class="field-hint signin-note" id="signin-note" role="status" hidden></p>
+            <div class="signin-pending-actions" id="signin-pending-actions" hidden>
+              <button type="button" class="text-btn" id="signin-confirmed">I have confirmed it</button>
+              <button type="button" class="text-btn" id="signin-logout">Log out</button>
+            </div>
             <button type="button" class="text-btn signin-link" id="signin-back" hidden>Back to log in</button>
           </form>
 

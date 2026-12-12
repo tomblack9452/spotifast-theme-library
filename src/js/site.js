@@ -1,7 +1,7 @@
 // Behaviour shared by every page: header search pill and Login button,
 // scroll reveals, and reading the theme manifest the build inlines into pages.
 
-import { backendConfigured, storedUser } from './backend.js';
+import { backendConfigured, pendingEmail, storedUser } from './backend.js';
 
 export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const canReveal = !reducedMotion && 'IntersectionObserver' in window;
@@ -45,7 +45,8 @@ export function initHeader() {
 
 /**
  * Header Login button: a link to the upload page, which offers the sign-in
- * choices (GitHub, Google, email). Signed in, it reads "My themes".
+ * choices (GitHub, Google, email). Signed in, it reads "My themes"; logged in
+ * to an email account that is not confirmed yet, "Confirm email".
  */
 function initLogin() {
   const link = document.querySelector('[data-login]');
@@ -69,7 +70,9 @@ function initLogin() {
 export function refreshLogin() {
   const link = document.querySelector('[data-login]');
   if (!link || !backendConfigured) return;
-  link.querySelector('.link-underline').textContent = storedUser() ? 'My themes' : 'Login';
+  // An email account waiting for confirmation counts as logged in, with
+  // nothing to do until the address is confirmed.
+  link.querySelector('.link-underline').textContent = storedUser() ? 'My themes' : pendingEmail() ? 'Confirm email' : 'Login';
 }
 
 /* ---------- light and dark mode ---------- */

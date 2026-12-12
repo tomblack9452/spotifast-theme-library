@@ -926,6 +926,8 @@ button {
 .password-toggle:hover{color:var(--ink-primary);background:var(--bg-hover)}
 .signin-link{justify-self:center}
 .signin-sent{display:grid;gap:12px;text-align:center}
+.signin-note{margin:0;text-align:center}
+.signin-pending-actions{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
 /* display name step on the upload page */
 .name-form{gap:20px}
 .name-intro{text-align:center}

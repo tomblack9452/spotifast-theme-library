@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+{{> head}}
+  <title>spotifast — Custom Themes</title>
+  <meta name="description" content="Browse community-made themes for Spotifast. Download, install, and make your desktop client uniquely yours.">
+</head>
+<body>
+{{> header}}
+
+  <main class="container">
+    <section class="hero">
+      <h1 class="hero-title">
+        <span class="hero-line-mask"><span class="hero-line hero-line-1">Explore custom themes</span></span>
+        <span class="hero-line-mask"><span class="hero-line hero-line-2">for Spotifast</span></span>
+      </h1>
+      <div class="hero-cta-wrap">
+        <a href="{{appDownloadUrl}}" class="btn-hero-dark">Download latest version</a>
+      </div>
+      <p class="hero-desc">Browse community-made themes for Spotifast. Download, install, and make your desktop client uniquely yours.</p>
+    </section>
+
+    <section class="themes-section" id="themes" aria-label="Theme gallery">
+      <div class="theme-grid" id="theme-grid">
+{{cards}}
+        <p class="empty-search" id="empty-search">No themes match your search.</p>
+      </div>
+      <p class="sr-only" id="search-status" role="status" aria-live="polite"></p>
+
+      <div class="view-all-wrap">
+        <a href="#themes" class="view-all-link" id="view-all-link">
+          <span>View all themes</span>
+          <span class="view-all-chevrons" aria-hidden="true">
+            <svg class="chevron-prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+            <svg class="chevron-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </span>
+        </a>
+      </div>
+    </section>
+
+    <section class="install-section" id="install" aria-labelledby="install-heading">
+      <h2 class="install-heading" id="install-heading">How to install</h2>
+      <ol class="install-steps">
+        <li class="install-step">
+          <div class="step-badge">
+            <svg class="step-ring" viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="13.5"></circle>
+            </svg>
+            <span class="step-number">1</span>
+          </div>
+          <p class="step-text">Download the .json file<br>of your chosen theme</p>
+        </li>
+        <li class="install-step">
+          <div class="step-badge">
+            <svg class="step-ring" viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="13.5"></circle>
+            </svg>
+            <span class="step-number">2</span>
+          </div>
+          <p class="step-text">Place it in the themes folder<br>next to settings.json</p>
+        </li>
+        <li class="install-step">
+          <div class="step-badge">
+            <svg class="step-ring" viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="13.5"></circle>
+            </svg>
+            <span class="step-number">3</span>
+          </div>
+          <p class="step-text">Run <code>spotifast reload-themes</code><br>or restart the app</p>
+        </li>
+        <li class="install-step">
+          <div class="step-badge">
+            <svg class="step-ring" viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="13.5"></circle>
+            </svg>
+            <span class="step-number">4</span>
+          </div>
+          <p class="step-text">Select your theme in<br>Settings → Appearance → Theme</p>
+        </li>
+      </ol>
+    </section>
+  </main>
+
+{{> footer}}
+
+  <script type="application/json" id="theme-manifest">{{manifest}}</script>
+  <script type="module" src="js/home.js"></script>
+</body>
+</html>

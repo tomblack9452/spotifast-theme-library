@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+{{> head}}
+  <title>Theme — spotifast themes</title>
+  <meta name="description" content="Preview, palette and download for a community Spotifast theme.">
+</head>
+<body>
+{{> header}}
+
+  <main class="container">
+    <section class="detail" id="view-theme">
+      <div class="hero detail-hero">
+        <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
+        <h1 class="hero-title" id="d-name">Theme</h1>
+        <div class="hero-cta-wrap"><a class="btn-hero-dark" id="d-dl" href="#" download>Download</a></div>
+        <p class="hero-desc" id="d-meta"></p>
+        <noscript><p class="noscript-note">The preview and palette need JavaScript. Every theme can still be downloaded from the <a href="./#themes">theme list</a>.</p></noscript>
+      </div>
+      <div class="d-stagewrap" id="d-wrap"></div>
+      <p class="d-hint">Scroll the preview, hover over tiles and cards, and right-click a card for the menu. Artwork and names are placeholders.</p>
+      <h2 class="d-heading">Palette</h2>
+      <div class="d-palette" id="d-palette"></div>
+      <p class="sr-only" id="d-copy-status" role="status" aria-live="polite"></p>
+      <nav class="d-nav" id="d-nav" aria-label="Other themes"></nav>
+    </section>
+  </main>
+
+{{> footer}}
+
+  <script type="application/json" id="theme-manifest">{{manifest}}</script>
+  <script type="module" src="js/theme-page.js"></script>
+</body>
+</html>

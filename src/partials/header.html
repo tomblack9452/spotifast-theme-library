@@ -1,0 +1,36 @@
+  <header class="site-header">
+    <a href="{{home}}" class="brand" aria-label="spotifast themes home">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <line x1="12" y1="3" x2="12" y2="21"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="5.64" y1="5.64" x2="18.36" y2="18.36"></line>
+        <line x1="18.36" y1="5.64" x2="5.64" y2="18.36"></line>
+      </svg>
+      <span>spotifast</span>
+    </a>
+
+    <form class="search-pill" role="search" aria-label="Search themes" action="{{home}}#themes" method="get" data-search-form>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="16.65" y1="16.65" x2="21" y2="21"></line>
+      </svg>
+      <input type="search" id="theme-search" name="q" class="search-input" placeholder="Search themes..." autocomplete="off" aria-label="Search themes">
+    </form>
+
+    <div class="header-actions">
+      <a href="#login" class="btn-login" data-login><span class="link-underline">Login</span></a>
+      <button type="button" class="lang-btn" aria-label="Language: English">
+        <svg class="globe-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <path d="M12 3a14 14 0 0 1 0 18"></path>
+          <path d="M12 3a14 14 0 0 0 0 18"></path>
+        </svg>
+        <span class="link-underline">English</span>
+        <svg class="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      <a href="{{appDownloadUrl}}" class="btn-header-download">Download</a>
+    </div>
+  </header>

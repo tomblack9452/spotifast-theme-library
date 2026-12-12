@@ -77,8 +77,9 @@ const captcha = (token) => (token ? { captchaToken: token } : {});
 /**
  * Create an email and password account. Supabase emails a confirmation link
  * back to `page`; the chosen username is claimed when the email is confirmed.
- * Resolves to true when the account is signed in straight away (only if
- * Supabase does not require confirmation), false when the email was sent.
+ * Resolves to 'confirm' when the email was sent, 'exists' when the address
+ * already has an account (nothing is sent), or 'signed-in' when Supabase does
+ * not require confirmation.
  */
 export async function signUpWithEmail({ email, password, username, page, captchaToken }) {
   const client = await getClient();
@@ -88,7 +89,11 @@ export async function signUpWithEmail({ email, password, username, page, captcha
     options: { emailRedirectTo: returnUrl(page), data: { username }, ...captcha(captchaToken) },
   });
   if (error) throw error;
-  return Boolean(data.session);
+  if (data.session) return 'signed-in';
+  // For an address that already has a confirmed account, Supabase sends no
+  // email and answers with a stand-in user that has no identities.
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return 'exists';
+  return 'confirm';
 }
 
 export async function signInWithPassword({ email, password, captchaToken }) {

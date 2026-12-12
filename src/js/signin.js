@@ -193,7 +193,12 @@ export function initSignIn({ page, error = null, recovery = false }) {
     note('Enter your password to continue.');
     $('signin-password').focus();
   });
-  const signedInElsewhere = () => { if (mode === 'pending' && storedUser()) location.reload(); };
+  let reloading = false;
+  const signedInElsewhere = () => {
+    if (reloading || mode !== 'pending' || !storedUser()) return;
+    reloading = true; // signing in writes storage more than once
+    location.reload();
+  };
   window.addEventListener('storage', signedInElsewhere);
   window.addEventListener('focus', signedInElsewhere);
   document.addEventListener('visibilitychange', signedInElsewhere);
@@ -307,8 +312,15 @@ export function initSignIn({ page, error = null, recovery = false }) {
           $('signin-username').focus();
           return;
         }
-        const signedIn = await signUpWithEmail({ email: values.email, password: values.password, username: values.username, page, captchaToken: token });
-        if (signedIn) { done = true; location.reload(); return; }
+        const result = await signUpWithEmail({ email: values.email, password: values.password, username: values.username, page, captchaToken: token });
+        if (result === 'signed-in') { done = true; location.reload(); return; }
+        if (result === 'exists') {
+          $('signin-password').value = '';
+          setMode('signin', { focus: false });
+          message('There is already an account with this email address. Log in instead. If it has no password yet (for example, you used GitHub or Google), choose “Forgot password?” to set one.');
+          $('signin-password').focus();
+          return;
+        }
         enterPending(values.email);
       } else if (mode === 'forgot') {
         await sendPasswordReset({ email: values.email, page, captchaToken: token });
@@ -337,7 +349,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     const code = String((err && err.code) || '');
     const msg = String((err && err.message) || '');
     if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) {
-      fieldError('password', 'Wrong email or password.');
+      fieldError('password', 'Wrong email or password. No password yet? Use “Forgot password?” to set one.');
       $('signin-password').focus();
     } else if (code === 'email_not_confirmed' || /email not confirmed/i.test(msg)) {
       // Supabase checks the password first, so this means it was right.

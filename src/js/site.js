@@ -1,5 +1,7 @@
-// Behaviour shared by every page: header search pill, scroll reveals, and
-// reading the theme manifest that the build inlines into each page.
+// Behaviour shared by every page: header search pill and Login button,
+// scroll reveals, and reading the theme manifest the build inlines into pages.
+
+import { backendConfigured, signIn, storedUser } from './backend.js';
 
 export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const canReveal = !reducedMotion && 'IntersectionObserver' in window;
@@ -36,5 +38,27 @@ export function initHeader() {
     // "click anywhere on the pill to type" behaviour.
     form.addEventListener('click', (e) => { if (e.target !== input) input.focus(); });
   }
+  initLogin();
   onceVisible(document.getElementById('site-footer'), (el) => el.classList.add('is-visible'), 0.1);
+}
+
+/**
+ * Header Login button. Signed out: starts GitHub login and returns to the
+ * upload page. Signed in: becomes a "My themes" link to the upload page.
+ * Without JavaScript it is a plain link to the upload page.
+ */
+function initLogin() {
+  const link = document.querySelector('[data-login]');
+  if (!link) return;
+  if (!backendConfigured) { link.hidden = true; return; }
+  const label = link.querySelector('.link-underline');
+  if (storedUser()) {
+    label.textContent = 'My themes';
+    return;
+  }
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    label.textContent = 'Opening GitHub…';
+    signIn(link.getAttribute('href')).catch(() => { location.href = link.href; });
+  });
 }

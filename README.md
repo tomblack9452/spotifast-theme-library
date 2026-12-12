@@ -30,7 +30,8 @@ dev/preview.html           Preview component playground
 
 ## Local development
 
-Needs Node.js 20 or newer. There are no dependencies to install.
+Needs Node.js 20 or newer. Building, serving and testing need no `npm install`;
+the two dev dependencies are only for `npm run vendor`.
 
 ```bash
 npm run dev
@@ -46,6 +47,23 @@ Then open <http://127.0.0.1:8080/>. The preview playground is at
 | `npm run dev` | Build, then serve `dist/` on port 8080 |
 | `npm test` | Unit tests: format rules, cards, preview, edge function logic |
 | `npm run test:db` | Migration and RLS tests against a local PostgreSQL (see below) |
+| `npm run vendor` | Re-bundle supabase-js into `src/js/vendor/supabase.js` (after `npm install`) |
+
+## Site settings
+
+Public settings live in `site.config.json`. Each can be overridden with an
+environment variable at build time:
+
+| `site.config.json` | Environment variable | Purpose |
+| --- | --- | --- |
+| `supabaseUrl` | `SUPABASE_URL` | Supabase project URL |
+| `supabasePublishableKey` | `SUPABASE_PUBLISHABLE_KEY` | Publishable (anon) key |
+| `appDownloadUrl` | `APP_DOWNLOAD_URL` | Where the "Download" buttons for the Spotifast app point |
+
+The project URL and publishable key are public by design: they are shipped to
+every visitor, and row-level security protects the data. The build refuses a
+secret or service-role key. Leave both empty to build the site without logins
+and uploads.
 
 ## Adding a theme to the library
 
@@ -106,7 +124,7 @@ npx supabase link --project-ref <project-ref>
 ```
 
 ```bash
-npx supabase db push
+npx supabase db push --remote
 ```
 
 ```bash
@@ -129,7 +147,12 @@ Function settings (`supabase secrets set`):
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are
 provided to the functions by Supabase automatically.
 
-### 5. Make yourself admin
+### 5. Point the site at your project
+
+Put your Project URL and publishable key in `site.config.json` (or set the
+environment variables above), then rebuild.
+
+### 6. Make yourself admin
 
 Sign in to the site once with GitHub, so your profile exists. Then in Supabase's
 **SQL Editor**, run this with your numeric GitHub user ID (shown at

@@ -15,12 +15,27 @@ const env = (name) => {
   return v;
 };
 
+/**
+ * First key found among: a custom secret, the legacy variable, or the JSON
+ * map of new-style keys ({"default": "sb_..."}) that Supabase provides.
+ */
+function apiKey(custom, legacy, jsonMap) {
+  const direct = Deno.env.get(custom) || Deno.env.get(legacy);
+  if (direct) return direct;
+  try {
+    const map = JSON.parse(Deno.env.get(jsonMap) || '{}');
+    const v = map.default || Object.values(map)[0];
+    if (v) return v;
+  } catch { /* not set */ }
+  throw new Error(`Missing API key: set ${custom}, or make sure ${legacy} or ${jsonMap} is available`);
+}
+
 const RESERVED_TTL_MS = 10 * 60 * 1000;
 
 export function createStore() {
   const url = env('SUPABASE_URL');
-  const anonKey = env('SUPABASE_ANON_KEY');
-  const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
+  const anonKey = apiKey('PUBLISHABLE_KEY', 'SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEYS');
+  const serviceKey = apiKey('SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS');
   const siteUrl = (Deno.env.get('SITE_URL') || '').replace(/\/+$/, '');
   const noSession = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false };
   const service = createClient(url, serviceKey, { auth: noSession });

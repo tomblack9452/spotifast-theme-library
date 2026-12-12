@@ -14,5 +14,9 @@
     "sync": "node scripts/sync-shared.js",
     "test": "node --test test/*.test.js",
     "test:db": "bash scripts/test-db.sh"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "esbuild": "0.25.12"
   }
 }

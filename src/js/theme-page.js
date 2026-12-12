@@ -4,7 +4,7 @@
 
 import { initHeader, readManifest } from './site.js';
 import { createPreview } from './preview.js';
-import { THEME_KEYS } from './theme-format.js';
+import { renderPalette } from './palette.js';
 import { downloadName, themeUrl } from './cards.js';
 
 initHeader();
@@ -39,42 +39,7 @@ function render(t) {
 
   createPreview($('d-wrap'), { palette: p, base: t.base, label: `Interactive preview of ${t.name}` });
 
-  /* palette: 17 swatches, click to copy */
-  const pal = $('d-palette');
-  const status = $('d-copy-status');
-  pal.replaceChildren(...THEME_KEYS.map((k) => {
-    const hex = p[k].toUpperCase();
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'd-sw';
-    b.setAttribute('aria-label', `Copy ${k} colour ${hex}`);
-    const chip = document.createElement('div');
-    chip.className = 'chip';
-    const fill = document.createElement('b');
-    fill.style.background = p[k];
-    chip.appendChild(fill);
-    const box = document.createElement('div');
-    const nm = document.createElement('strong');
-    nm.textContent = k;
-    const code = document.createElement('code');
-    code.textContent = hex;
-    box.append(nm, code);
-    b.append(chip, box);
-    let timer;
-    b.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(hex);
-        nm.textContent = 'Copied';
-        status.textContent = `Copied ${k} ${hex}`;
-      } catch {
-        nm.textContent = 'Copy failed';
-        status.textContent = `Could not copy ${hex}`;
-      }
-      clearTimeout(timer);
-      timer = setTimeout(() => { nm.textContent = k; }, 900);
-    });
-    return b;
-  }));
+  renderPalette($('d-palette'), p, $('d-copy-status'));
 
   /* previous / next (wraps around) */
   const i = themes.indexOf(t);

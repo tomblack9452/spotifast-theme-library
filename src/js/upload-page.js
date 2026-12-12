@@ -1,0 +1,349 @@
+// Upload page: GitHub sign-in, theme upload with instant validation and a live
+// preview, and the signed-in user's own themes (status, review note, delete).
+//
+// The checks here are for quick feedback only; the upload-theme function runs
+// the same rules again on the server, and the database enforces them too.
+// All user-provided text is set with textContent.
+
+import { initHeader, readManifest } from './site.js';
+import {
+  backendConfigured, callFunction, currentSession, getClient, isAdmin, signIn, signOut, usernameOf,
+} from './backend.js';
+import {
+  MAX_BYTES, SWATCH_KEYS, isHex, nameFromSlug, resolvePalette, slugify, validateName, validateThemeBytes,
+} from './theme-format.js';
+import { createPreview } from './preview.js';
+import { renderPalette } from './palette.js';
+import { themeUrl } from './cards.js';
+
+initHeader();
+
+const $ = (id) => document.getElementById(id);
+const STATES = ['state-loading', 'state-off', 'state-signed-out', 'state-signed-in'];
+const show = (id) => STATES.forEach((s) => { $(s).hidden = s !== id; });
+
+const repoSlugs = new Set(readManifest().map((t) => t.slug));
+let session = null;
+let mine = [];
+let fileCheck = null; // { ok, theme, errors, warnings } for the chosen file
+let nameTouched = false;
+let preview = null;
+
+main();
+
+async function main() {
+  if (!backendConfigured) { show('state-off'); return; }
+  try {
+    session = await currentSession();
+  } catch {
+    session = null;
+  }
+  if (!session) { showSignedOut(); return; }
+
+  show('state-signed-in');
+  renderAccount();
+  setupForm();
+  loadMine();
+  isAdmin().then((admin) => { $('admin-link').hidden = !admin; }).catch(() => {});
+}
+
+function showSignedOut() {
+  show('state-signed-out');
+  const btn = $('sign-in');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = 'Opening GitHub…';
+    try {
+      await signIn('upload.html');
+    } catch {
+      btn.disabled = false;
+      btn.textContent = 'Sign in with GitHub';
+      const err = $('sign-in-error');
+      err.textContent = 'Could not start GitHub sign-in. Please try again.';
+      err.hidden = false;
+    }
+  });
+}
+
+/** A fresh access token (supabase-js refreshes it when needed). */
+async function accessToken() {
+  const client = await getClient();
+  const { data } = await client.auth.getSession();
+  return data.session ? data.session.access_token : null;
+}
+
+/* ---------------- account ---------------- */
+
+function renderAccount() {
+  const meta = session.user.user_metadata || {};
+  $('me-name').textContent = `@${usernameOf(session.user)}`;
+  const avatar = typeof meta.avatar_url === 'string' ? meta.avatar_url : '';
+  if (avatar.startsWith('https://avatars.githubusercontent.com/')) {
+    $('me-avatar').src = avatar;
+    $('me-avatar').hidden = false;
+  }
+  $('sign-out').addEventListener('click', async () => {
+    await signOut().catch(() => {});
+    location.reload();
+  });
+}
+
+/* ---------------- upload form ---------------- */
+
+function setupForm() {
+  const name = $('theme-name');
+  const file = $('theme-file');
+  const zone = $('dropzone');
+
+  name.addEventListener('input', () => { updateName(); updateSubmit(); });
+  name.addEventListener('blur', () => { nameTouched = true; updateName(); });
+  file.addEventListener('change', () => handleFile(file.files[0]));
+
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('is-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('is-over'));
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zone.classList.remove('is-over');
+    const f = e.dataTransfer && e.dataTransfer.files[0];
+    if (!f) return;
+    file.files = e.dataTransfer.files;
+    handleFile(f);
+  });
+
+  $('upload-form').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  updateName();
+}
+
+function nameProblems() {
+  const n = validateName($('theme-name').value);
+  const errors = [...n.errors];
+  if (n.ok && (repoSlugs.has(n.slug) || mine.some((t) => t.slug === n.slug))) {
+    errors.push('There is already a theme with this name. Choose another.');
+  }
+  return { ...n, errors };
+}
+
+function updateName() {
+  const n = nameProblems();
+  $('slug-preview').textContent = n.slug ? themeUrl(n.slug) : 'theme.html?theme=…';
+  const err = $('name-error');
+  const showErr = (nameTouched || $('theme-name').value) && n.errors.length > 0;
+  err.textContent = showErr ? n.errors[0] : '';
+  err.hidden = !showErr;
+  $('theme-name').setAttribute('aria-invalid', String(Boolean(showErr)));
+}
+
+function updateSubmit() {
+  $('submit').disabled = !(nameProblems().errors.length === 0 && fileCheck && fileCheck.ok);
+}
+
+async function handleFile(f) {
+  setStatus('');
+  if (!f) { fileCheck = null; renderChecks(); updateSubmit(); return; }
+  $('file-chosen').textContent = f.name;
+  if (f.size > MAX_BYTES) {
+    fileCheck = { ok: false, errors: [{ path: '', message: `File is ${f.size} bytes; the limit is ${MAX_BYTES} bytes (64 KiB).` }], warnings: [] };
+  } else {
+    fileCheck = validateThemeBytes(new Uint8Array(await f.arrayBuffer()));
+  }
+
+  // Suggest a name from the file name when none is typed yet.
+  if (fileCheck.ok && !$('theme-name').value.trim()) {
+    const suggested = nameFromSlug(slugify(f.name.replace(/\.json$/i, '')));
+    if (suggested) $('theme-name').value = suggested.slice(0, 48);
+    updateName();
+  }
+
+  renderChecks();
+  renderPreview();
+  updateSubmit();
+}
+
+function renderChecks(serverErrors) {
+  const list = $('check-list');
+  const items = [];
+  const add = (kind, text) => {
+    const li = document.createElement('li');
+    li.className = `check check-${kind}`;
+    const mark = document.createElement('span');
+    mark.className = 'check-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = kind === 'ok' ? '✓' : kind === 'warn' ? '!' : '✕';
+    const label = document.createElement('span');
+    label.className = 'sr-only';
+    label.textContent = kind === 'ok' ? 'Passed: ' : kind === 'warn' ? 'Warning: ' : 'Error: ';
+    const body = document.createElement('span');
+    body.textContent = text;
+    li.append(mark, label, body);
+    items.push(li);
+  };
+  const where = (e) => (e.path ? `${e.path}: ` : '');
+
+  const errors = serverErrors || (fileCheck ? fileCheck.errors : []);
+  for (const e of errors) add('error', where(e) + e.message);
+  if (fileCheck && fileCheck.ok && !serverErrors) {
+    const set = Object.keys(fileCheck.theme.colors).length;
+    add('ok', `Valid theme file: ${fileCheck.theme.base} base, ${set} of 17 colours set${set < 17 ? `; the other ${17 - set} come from the ${fileCheck.theme.base} defaults` : ''}.`);
+  }
+  for (const w of (fileCheck && fileCheck.warnings) || []) add('warn', where(w) + w.message);
+
+  list.replaceChildren(...items);
+  $('checks').hidden = items.length === 0;
+  $('checks-title').textContent = errors.length ? 'This file needs fixing' : 'Checks';
+}
+
+function renderPreview() {
+  const section = $('upload-preview');
+  if (!fileCheck || !fileCheck.ok) { section.hidden = true; return; }
+  const palette = resolvePalette(fileCheck.theme);
+  section.hidden = false;
+  if (!preview) preview = createPreview($('d-wrap'), { palette, base: fileCheck.theme.base, label: 'Preview of your theme' });
+  else preview.setPalette(palette, fileCheck.theme.base);
+  renderPalette($('d-palette'), palette, $('d-copy-status'));
+}
+
+function setStatus(text, kind = '') {
+  const el = $('form-status');
+  el.textContent = text;
+  el.dataset.kind = kind;
+}
+
+async function submit() {
+  nameTouched = true;
+  updateName();
+  updateSubmit();
+  if ($('submit').disabled) return;
+
+  const btn = $('submit');
+  btn.disabled = true;
+  btn.textContent = 'Uploading…';
+  setStatus('Uploading and checking your theme…');
+
+  const token = await accessToken();
+  if (!token) { location.reload(); return; }
+  const form = new FormData();
+  form.set('name', $('theme-name').value);
+  form.set('file', $('theme-file').files[0]);
+  const res = await callFunction('upload-theme', form, token);
+
+  btn.textContent = 'Submit for review';
+  if (res.ok) {
+    const t = res.data.theme;
+    setStatus(`Submitted. “${t.name}” is waiting for review.`, 'ok');
+    $('upload-form').reset();
+    $('file-chosen').textContent = 'Choose a .json file';
+    fileCheck = null;
+    nameTouched = false;
+    renderChecks();
+    $('upload-preview').hidden = true;
+    updateName();
+    await loadMine();
+    updateSubmit();
+    return;
+  }
+
+  if (res.status === 401) { setStatus('Your sign-in has expired. Please sign in again.', 'error'); setTimeout(() => location.reload(), 1500); return; }
+  const errs = (res.data && res.data.errors) || [];
+  const nameErr = errs.find((e) => e.field === 'name');
+  if (nameErr) {
+    $('name-error').textContent = res.status === 409 ? res.data.error : nameErr.message;
+    $('name-error').hidden = false;
+  }
+  const fileErrs = errs.filter((e) => e.field === 'file');
+  if (fileErrs.length) renderChecks(fileErrs);
+  setStatus(res.data.error || 'Upload failed.', 'error');
+  updateSubmit();
+}
+
+/* ---------------- your themes ---------------- */
+
+const STATUS_LABEL = { pending: 'Pending review', approved: 'Approved', rejected: 'Not approved' };
+
+async function loadMine() {
+  const client = await getClient();
+  const { data, error } = await client.from('themes')
+    .select('id, slug, name, palette, status, review_note, created_at')
+    .eq('owner_id', session.user.id)
+    .order('created_at', { ascending: false });
+  const list = $('mine-list');
+  if (error) {
+    const li = document.createElement('li');
+    li.className = 'panel-note';
+    li.textContent = 'Could not load your themes. Refresh to try again.';
+    list.replaceChildren(li);
+    return;
+  }
+  mine = data || [];
+  $('mine-empty').hidden = mine.length > 0;
+  list.replaceChildren(...mine.map(mineItem));
+  updateName();
+}
+
+function mineItem(t) {
+  const li = document.createElement('li');
+  li.className = 'mine-item';
+
+  const strip = document.createElement('span');
+  strip.className = 'mine-swatch';
+  strip.setAttribute('aria-hidden', 'true');
+  const palette = t.palette || {};
+  for (const k of SWATCH_KEYS) {
+    const i = document.createElement('i');
+    if (isHex(palette[k])) i.style.background = palette[k];
+    strip.appendChild(i);
+  }
+
+  const text = document.createElement('div');
+  text.className = 'mine-text';
+  const nm = document.createElement('strong');
+  nm.textContent = t.name;
+  const meta = document.createElement('span');
+  meta.textContent = `Uploaded ${new Date(t.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  text.append(nm, meta);
+  if (t.review_note) {
+    const note = document.createElement('span');
+    note.className = 'mine-note';
+    note.textContent = `Reviewer: ${t.review_note}`;
+    text.appendChild(note);
+  }
+
+  const pill = document.createElement('span');
+  pill.className = `status-pill status-${t.status}`;
+  pill.textContent = STATUS_LABEL[t.status] || t.status;
+
+  const actions = document.createElement('div');
+  actions.className = 'mine-actions';
+  if (t.status === 'approved') {
+    const view = document.createElement('a');
+    view.className = 'text-btn';
+    view.href = themeUrl(t.slug);
+    view.textContent = 'View';
+    view.setAttribute('aria-label', `View ${t.name}`);
+    actions.appendChild(view);
+  }
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'text-btn text-btn-danger';
+  del.textContent = 'Delete';
+  del.setAttribute('aria-label', `Delete ${t.name}`);
+  del.addEventListener('click', () => removeTheme(t, del));
+  actions.appendChild(del);
+
+  li.append(strip, text, pill, actions);
+  return li;
+}
+
+async function removeTheme(t, btn) {
+  if (!window.confirm(`Delete “${t.name}”? This cannot be undone.`)) return;
+  btn.disabled = true;
+  btn.textContent = 'Deleting…';
+  const res = await callFunction('manage-theme', { id: t.id, action: 'delete' }, await accessToken());
+  if (res.ok) {
+    setStatus(`Deleted “${t.name}”.`, 'ok');
+    await loadMine();
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Delete';
+    setStatus(res.data.error || 'Could not delete the theme.', 'error');
+  }
+}

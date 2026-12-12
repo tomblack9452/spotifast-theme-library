@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+{{> head}}
+  <title>Upload a theme — spotifast themes</title>
+  <meta name="description" content="Share your Spotifast theme with the community.">
+  <meta name="robots" content="noindex">
+</head>
+<body>
+{{> header}}
+
+  <main class="container">
+    <section class="hero detail-hero">
+      <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
+      <h1 class="hero-title">Upload a theme</h1>
+      <p class="hero-desc">Share your Spotifast theme. Files are checked automatically, then reviewed before they appear in the library.</p>
+    </section>
+
+    <div class="panel" id="state-loading" role="status">
+      <p class="panel-note">Checking your sign-in…</p>
+    </div>
+
+    <noscript><p class="noscript-note">Uploading needs JavaScript.</p></noscript>
+
+    <div class="panel" id="state-off" hidden>
+      <p class="panel-note">Uploads are not set up on this copy of the site.</p>
+    </div>
+
+    <div class="panel" id="state-signed-out" hidden>
+      <p class="panel-note">Sign in with your GitHub account to upload themes and manage the ones you have shared.</p>
+      <div class="panel-actions"><button type="button" class="btn-white" id="sign-in">Sign in with GitHub</button></div>
+      <p class="form-error" id="sign-in-error" role="alert" hidden></p>
+    </div>
+
+    <div id="state-signed-in" hidden>
+      <div class="panel">
+        <div class="account-bar">
+          <div class="account-who"><img id="me-avatar" alt="" width="24" height="24" hidden><span>Signed in as <strong id="me-name"></strong></span></div>
+          <div class="account-actions">
+            <a href="admin/" class="text-btn" id="admin-link" hidden>Review queue</a>
+            <button type="button" class="text-btn" id="sign-out">Sign out</button>
+          </div>
+        </div>
+
+        <form class="form" id="upload-form" novalidate>
+          <div class="field">
+            <label for="theme-name">Theme name</label>
+            <input class="input" id="theme-name" name="name" type="text" maxlength="48" autocomplete="off" required aria-describedby="name-hint name-error">
+            <p class="field-hint" id="name-hint">Shown on the theme card, up to 48 characters. Its web address will be <code id="slug-preview">theme.html?theme=…</code></p>
+            <p class="field-error" id="name-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <span class="field-label" id="file-label">Theme file</span>
+            <label class="dropzone" id="dropzone">
+              <input id="theme-file" name="file" type="file" accept=".json,application/json" aria-labelledby="file-label" aria-describedby="file-hint">
+              <strong id="file-chosen">Choose a .json file</strong>
+              <span id="file-hint">or drop it here. UTF-8, at most 64 KiB, with <code>base</code> and <code>colors</code> keys only.</span>
+            </label>
+          </div>
+
+          <div class="checks" id="checks" hidden>
+            <h2 class="checks-title" id="checks-title">Checks</h2>
+            <ul class="check-list" id="check-list"></ul>
+          </div>
+
+          <div class="panel-actions">
+            <button type="submit" class="btn-white" id="submit" disabled>Submit for review</button>
+          </div>
+          <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <section class="upload-preview" id="upload-preview" hidden aria-labelledby="preview-heading">
+        <h2 class="d-heading" id="preview-heading">Preview</h2>
+        <div class="d-stagewrap" id="d-wrap"></div>
+        <p class="d-hint">This is how your theme looks in Spotifast. Right-click a card to see the menu colours.</p>
+        <h2 class="d-heading">Palette</h2>
+        <div class="d-palette" id="d-palette"></div>
+        <p class="sr-only" id="d-copy-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel mine" aria-labelledby="mine-heading">
+        <h2 class="mine-heading" id="mine-heading">Your themes</h2>
+        <p class="panel-note" id="mine-empty" hidden>You have not uploaded any themes yet.</p>
+        <ul class="mine-list" id="mine-list"></ul>
+      </section>
+    </div>
+  </main>
+
+{{> footer}}
+
+  <script type="application/json" id="theme-manifest">{{manifest}}</script>
+  <script type="module" src="js/upload-page.js"></script>
+</body>
+</html>

@@ -44,6 +44,7 @@
 
     <section class="install-section" id="install" aria-labelledby="install-heading">
       <h2 class="install-heading" id="install-heading">How to install</h2>
+      <p class="install-lead">A theme is one small file. Installing it takes about a minute and never interrupts the music.</p>
       <ol class="install-steps">
         <li class="install-step">
           <div class="step-badge">
@@ -52,7 +53,10 @@
             </svg>
             <span class="step-number">1</span>
           </div>
-          <p class="step-text">Download the .json file<br>of your chosen theme</p>
+          <div class="step-text">
+            <h3 class="step-title">Download a theme</h3>
+            <p>Choose a theme above and press <b>Download</b>. You get one small <code>.json</code> file.</p>
+          </div>
         </li>
         <li class="install-step">
           <div class="step-badge">
@@ -61,7 +65,10 @@
             </svg>
             <span class="step-number">2</span>
           </div>
-          <p class="step-text">Place it in the themes folder<br>next to settings.json</p>
+          <div class="step-text">
+            <h3 class="step-title">Open the themes folder</h3>
+            <p>In Spotifast, go to <b>Settings → Appearance</b> and press <b>Open themes folder</b> beside the Theme picker. It creates the folder if needed.</p>
+          </div>
         </li>
         <li class="install-step">
           <div class="step-badge">
@@ -70,7 +77,10 @@
             </svg>
             <span class="step-number">3</span>
           </div>
-          <p class="step-text">Run <code>spotifast reload-themes</code><br>or restart the app</p>
+          <div class="step-text">
+            <h3 class="step-title">Add the file</h3>
+            <p>Move the <code>.json</code> file into that folder, beside the palettes Spotifast already put there. Don’t put it in a subfolder.</p>
+          </div>
         </li>
         <li class="install-step">
           <div class="step-badge">
@@ -79,9 +89,53 @@
             </svg>
             <span class="step-number">4</span>
           </div>
-          <p class="step-text">Select your theme in<br>Settings → Appearance → Theme</p>
+          <div class="step-text">
+            <h3 class="step-title">Reload the list</h3>
+            <p>On macOS or Windows, run <code>spotifast reload-themes</code> in a terminal, or restart Spotifast. On Linux it notices the new file by itself.</p>
+          </div>
+        </li>
+        <li class="install-step">
+          <div class="step-badge">
+            <svg class="step-ring" viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="13.5"></circle>
+            </svg>
+            <span class="step-number">5</span>
+          </div>
+          <div class="step-text">
+            <h3 class="step-title">Pick your theme</h3>
+            <p>Choose it under <b>Settings → Appearance → Theme</b>. It is listed by its file name, without <code>.json</code>.</p>
+          </div>
         </li>
       </ol>
+
+      <div class="install-notes">
+        <div class="install-note">
+          <h3>Where the themes folder is</h3>
+          <p>It sits beside <code>settings.json</code>. The <b>Open themes folder</b> button always opens the right one, but you can also go there yourself:</p>
+          <dl class="install-paths">
+            <dt>Linux</dt><dd><code>~/.config/spotifast/themes/</code></dd>
+            <dt>macOS</dt><dd><code>~/Library/Application Support/me.paolino.spotifast/themes/</code></dd>
+            <dt>Windows</dt><dd><code>%APPDATA%\paolino\spotifast\config\themes\</code></dd>
+          </dl>
+        </div>
+        <div class="install-note">
+          <h3>One theme for light, one for dark</h3>
+          <p>Set <b>Theme</b> to <b>Follow system</b> and two more pickers appear: <b>Light mode theme</b> and <b>Dark mode theme</b>. Each lists only the themes made for it, so look for the Light or Dark label on a theme here. Spotifast switches between them as your computer does.</p>
+        </div>
+        <div class="install-note">
+          <h3>If a theme doesn’t show up</h3>
+          <ul>
+            <li>Check the file ends in <code>.json</code> and sits directly in the themes folder, not in a subfolder or as a shortcut.</li>
+            <li>Run <code>spotifast reload-themes</code> again while the app is open, or restart it.</li>
+            <li>Invalid files are skipped with a warning in Spotifast’s log. Download the theme again if it was edited.</li>
+            <li>Colours still shifting with each song? Album-art tinting is on. Turn it off for fixed colours.</li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="install-more">More in the official Spotifast guides:
+        <a href="https://spotifast.rocks/getting-started/#match-your-desktop-theme" rel="noopener">Match your desktop theme</a> and
+        <a href="https://spotifast.rocks/settings-and-files/#custom-themes" rel="noopener">Custom themes</a>.</p>
     </section>
   </main>
 

@@ -447,14 +447,100 @@ button {
   text-align: center;
 }
 
+.install-lead {
+  margin-top: 12px;
+  max-width: 520px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
 .install-steps {
-  margin-top: 18px;
+  margin-top: 40px;
   width: 100%;
-  max-width: 720px;
+  max-width: 1080px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 44px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 36px;
   list-style: none;
+}
+
+.step-title {
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  margin-bottom: 4px;
+}
+
+.step-text b, .install-note b {
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.install-notes {
+  margin-top: 64px;
+  width: 100%;
+  max-width: 1080px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.install-note {
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 22px 22px 24px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--ink-muted);
+}
+
+.install-note h3 {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  margin-bottom: 8px;
+}
+
+.install-note ul {
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+.install-note code, .install-more code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.install-paths {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+}
+
+.install-paths dt {
+  color: var(--ink-primary);
+}
+
+.install-more {
+  margin-top: 32px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.install-more a {
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .install-step {
@@ -591,8 +677,24 @@ button {
   }
 }
 
+/* Wide screens: the gallery breaks out of the main column (6 across at 1920px) */
+@media (min-width: 1500px) {
+  .themes-section {
+    width: min(1840px, calc(100vw - 80px));
+    margin-left: calc(50% - min(920px, calc(50vw - 40px)));
+  }
+  .theme-grid { grid-template-columns: repeat(5, 1fr); }
+}
+@media (min-width: 1700px) {
+  .theme-grid { grid-template-columns: repeat(6, 1fr); }
+}
+
 /* Responsive */
 @media (max-width: 1180px) {
+  .install-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
   .site-header {
     padding: 16px 20px 53px;
   }
@@ -650,6 +752,11 @@ button {
   .install-steps {
     grid-template-columns: repeat(2, 1fr);
     gap: 32px;
+    max-width: 560px;
+  }
+
+  .install-notes {
+    grid-template-columns: 1fr;
     max-width: 560px;
   }
 

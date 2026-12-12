@@ -5,20 +5,20 @@
   "touge-night": {
     "name": "Touge Night"
   },
-  "gauge-cluster": {
-    "name": "Gauge Cluster"
-  },
-  "valheim-moss": {
-    "name": "Valheim Moss"
+  "sakura-soda": {
+    "name": "Sakura Soda"
   },
   "memory-card": {
     "name": "Memory Card"
   },
-  "xbox-toxic": {
-    "name": "Xbox Toxic"
+  "toxxxic": {
+    "name": "Toxxxic"
   },
-  "ps2-blue-screen": {
-    "name": "PS2 Blue Screen"
+  "newsprint": {
+    "name": "Newsprint"
+  },
+  "blue-screen": {
+    "name": "Blue Screen"
   },
   "gore-red": {
     "name": "Gore Red"
@@ -28,5 +28,11 @@
   },
   "gamecube-indigo": {
     "name": "GameCube Indigo"
+  },
+  "arctic-glass": {
+    "name": "Arctic Glass"
+  },
+  "citrus-grove": {
+    "name": "Citrus Grove"
   }
 }

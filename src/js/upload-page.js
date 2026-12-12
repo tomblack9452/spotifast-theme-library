@@ -5,7 +5,7 @@
 // the same rules again on the server, and the database enforces them too.
 // All user-provided text is set with textContent.
 
-import { initHeader, readManifest } from './site.js';
+import { initHeader, readManifest, refreshLogin } from './site.js';
 import {
   backendConfigured, callFunction, currentSession, getClient, isAdmin, signIn, signOut, usernameOf,
 } from './backend.js';
@@ -38,6 +38,7 @@ async function main() {
   } catch {
     session = null;
   }
+  refreshLogin();
   if (!session) { showSignedOut(); return; }
 
   show('state-signed-in');

@@ -7,7 +7,7 @@
 // user, so the same rules apply there. All user-provided text is set with
 // textContent.
 
-import { initHeader, readManifest, reducedMotion } from './site.js';
+import { initHeader, readManifest, refreshLogin, reducedMotion } from './site.js';
 import {
   backendConfigured, callFunction, currentSession, getClient, isAdmin, signIn, signOut, usernameOf,
 } from './backend.js';
@@ -50,6 +50,7 @@ async function main() {
   } catch {
     session = null;
   }
+  refreshLogin();
   if (!session) { showSignedOut(); return; }
   if (!(await isAdmin())) { show('state-not-admin'); return; }
 

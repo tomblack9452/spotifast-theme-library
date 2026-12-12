@@ -51,14 +51,21 @@ function initLogin() {
   const link = document.querySelector('[data-login]');
   if (!link) return;
   if (!backendConfigured) { link.hidden = true; return; }
-  const label = link.querySelector('.link-underline');
-  if (storedUser()) {
-    label.textContent = 'My themes';
-    return;
-  }
+  refreshLogin();
   link.addEventListener('click', (e) => {
+    if (storedUser()) return; // plain link to "My themes"
     e.preventDefault();
-    label.textContent = 'Opening GitHub…';
+    link.querySelector('.link-underline').textContent = 'Opening GitHub…';
     signIn(link.getAttribute('href')).catch(() => { location.href = link.href; });
   });
+}
+
+/**
+ * Update the header button from the stored session. Pages that finish a
+ * sign-in (the GitHub redirect lands on them) call this once it is saved.
+ */
+export function refreshLogin() {
+  const link = document.querySelector('[data-login]');
+  if (!link || !backendConfigured) return;
+  link.querySelector('.link-underline').textContent = storedUser() ? 'My themes' : 'Login';
 }

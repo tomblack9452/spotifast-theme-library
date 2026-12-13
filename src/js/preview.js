@@ -84,10 +84,12 @@ export function art(seed) {
 const COVERS = new URL('../img/covers/', import.meta.url).href;
 
 /** Paint art into every [data-s] element under root: the real cover named by
- * data-img when there is one, otherwise generated art number data-s. */
+ * data-img layered over generated art number data-s, which shows instead if
+ * the cover file is missing. */
 export function hydrateArt(root) {
   root.querySelectorAll('[data-s]').forEach((el) => {
-    el.style.backgroundImage = el.dataset.img ? `url("${COVERS}${el.dataset.img}.webp")` : art(+el.dataset.s);
+    const gen = art(+el.dataset.s);
+    el.style.backgroundImage = el.dataset.img ? `url("${COVERS}${el.dataset.img}.webp"), ${gen}` : gen;
   });
 }
 
@@ -99,14 +101,15 @@ const coverAttrs = (seed, img) => `data-s="${seed}"${img ? ` data-img="${img}"` 
 // Real albums, podcasts and playlists. Covers live in img/covers (the last
 // field of an entry); an entry without one gets generated art. Crowquill's
 // "Slept with Cannula" is the featured album and what's playing.
-const FEATURED = { album: 'Slept with Cannula', artist: 'Crowquill' };
+// cover: file name in img/covers without .webp; empty uses generated art.
+const FEATURED = { album: 'Slept with Cannula', artist: 'Crowquill', cover: '' };
 // [title, subtitle, art seed, pinned, cover]
-const LIB = [['Liked Songs', 'Playlist · 214 songs', 1, true], [FEATURED.album, `Album · ${FEATURED.artist}`, 2], ['Your Episodes', 'Saved episodes', 3], ['The AutoAlex Podcast', 'Podcast · The AutoAlex Podcast', 4, false, 'autoalex'], ['[id]', 'Album · Veil Of Maya', 5, false, 'id'], ['The WAN Show', 'Podcast · Linus Tech Tips', 6, false, 'wan-show'], ['Cold Visions', 'Album · Bladee', 7, false, 'cold-visions'], ['Beyond Cops. Beyond God.', 'Album · Waking the Cadaver', 8, false, 'beyond-cops'], ['JaackMaate’s Happy Hour', 'Podcast · Spotify Studios', 9, false, 'happy-hour'], ['The Weak’s End', 'Album · Emery', 10, false, 'weaks-end']];
+const LIB = [['Liked Songs', 'Playlist · 214 songs', 1, true], [FEATURED.album, `Album · ${FEATURED.artist}`, 2, false, FEATURED.cover], ['Your Episodes', 'Saved episodes', 3], ['The AutoAlex Podcast', 'Podcast · The AutoAlex Podcast', 4, false, 'autoalex'], ['[id]', 'Album · Veil Of Maya', 5, false, 'id'], ['The WAN Show', 'Podcast · Linus Tech Tips', 6, false, 'wan-show'], ['Cold Visions', 'Album · Bladee', 7, false, 'cold-visions'], ['Beyond Cops. Beyond God.', 'Album · Waking the Cadaver', 8, false, 'beyond-cops'], ['JaackMaate’s Happy Hour', 'Podcast · Spotify Studios', 9, false, 'happy-hour'], ['The Weak’s End', 'Album · Emery', 10, false, 'weaks-end']];
 // [title, cover]
-const QUICK = [[FEATURED.album], ['The Weak’s End', 'weaks-end'], ['Cold Visions', 'cold-visions'], ['[id]', 'id'], ['Sulfur Surfer 3Dlux', 'sulfur-surfer'], ['Beyond Cops. Beyond God.', 'beyond-cops'], ['Foreshadowing Our Demise', 'foreshadowing'], ['PROTOTYPE', 'prototype']];
+const QUICK = [[FEATURED.album, FEATURED.cover], ['The Weak’s End', 'weaks-end'], ['Cold Visions', 'cold-visions'], ['[id]', 'id'], ['Sulfur Surfer 3Dlux', 'sulfur-surfer'], ['Beyond Cops. Beyond God.', 'beyond-cops'], ['Foreshadowing Our Demise', 'foreshadowing'], ['PROTOTYPE', 'prototype']];
 // [title, subtitle, tag, cover]
 const SHELVES = [
-  ['Recents', [[FEATURED.album, `Album · ${FEATURED.artist}`, 'NEW'], ['PROTOTYPE', 'Single · Bring Me The Horizon', '', 'prototype'], ['The Weak’s End', 'Album · Emery', '', 'weaks-end'], ['Cold Visions', 'Album · Bladee', '', 'cold-visions'], ['Is Jensen Going To Jail?', 'Episode · The WAN Show', '', 'wan-show'], ['Sulfur Surfer 3Dlux', 'Album · Bladee', '', 'sulfur-surfer'], ['Beyond Cops. Beyond God.', 'Album · Waking the Cadaver', '', 'beyond-cops'], ['Alan Carr: Castle Life, Chatty Man & a Great Big Bucket List', 'Episode · The Romesh Ranganathan Show', '', 'alan-carr'], ['Foreshadowing Our Demise', 'Album · Skinless', '', 'foreshadowing'], ['Demo 2006', 'Album · Waking the Cadaver', '', 'demo-2006'], ['Authority Through Intimidation', 'Album · Waking the Cadaver', '', 'authority'], ['[id]', 'Album · Veil Of Maya', '', 'id']]],
+  ['Recents', [[FEATURED.album, `Album · ${FEATURED.artist}`, 'NEW', FEATURED.cover], ['PROTOTYPE', 'Single · Bring Me The Horizon', '', 'prototype'], ['The Weak’s End', 'Album · Emery', '', 'weaks-end'], ['Cold Visions', 'Album · Bladee', '', 'cold-visions'], ['Is Jensen Going To Jail?', 'Episode · The WAN Show', '', 'wan-show'], ['Sulfur Surfer 3Dlux', 'Album · Bladee', '', 'sulfur-surfer'], ['Beyond Cops. Beyond God.', 'Album · Waking the Cadaver', '', 'beyond-cops'], ['Alan Carr: Castle Life, Chatty Man & a Great Big Bucket List', 'Episode · The Romesh Ranganathan Show', '', 'alan-carr'], ['Foreshadowing Our Demise', 'Album · Skinless', '', 'foreshadowing'], ['Demo 2006', 'Album · Waking the Cadaver', '', 'demo-2006'], ['Authority Through Intimidation', 'Album · Waking the Cadaver', '', 'authority'], ['[id]', 'Album · Veil Of Maya', '', 'id']]],
   ['Your shows', [['JaackMaate’s Happy Hour', 'Spotify Studios', '', 'happy-hour'], ['C.R.E.A.M. (The TDC Podcast)', 'Cars Rule Ltd', '', 'cream'], ['The WAN Show', 'Linus Tech Tips', '', 'wan-show'], ['100 Questions with Tom Simons', 'Tom Simons', '', '100-questions'], ['jackass the podcast', 'Headgum', '', 'jackass'], ['The AutoAlex Podcast', 'The AutoAlex Podcast', '', 'autoalex']]],
   ['Made for you', [['Release Radar', 'Catch all the latest music from artists you follow, plus new picks.', 'RADAR'], ['Daily Mix 1', 'Veil Of Maya, Bring Me The Horizon, Emery and more', '01'], ['Daily Mix 2', 'Skinless, Waking the Cadaver, Disengagement and more', '02'], ['Daily Mix 3', 'Kreator, Type O Negative and more', '03'], ['Daily Mix 4', 'Bladee and more', '04'], ['Discover Weekly', 'Your shortcut to hidden gems, deep cuts and new finds.', 'NEW']]],
 ];
@@ -114,7 +117,7 @@ const TRACK_SECONDS = 342; // 5:42
 
 /* ---------- miniature ---------- */
 
-const MINI_TILES = [[11, FEATURED.album], [12, 'The Weak’s End', 'weaks-end'], [13, 'Cold Visions', 'cold-visions'], [14, '[id]', 'id'], [15, 'Sulfur Surfer 3Dlux', 'sulfur-surfer'], [16, 'PROTOTYPE', 'prototype']];
+const MINI_TILES = [[11, FEATURED.album, FEATURED.cover], [12, 'The Weak’s End', 'weaks-end'], [13, 'Cold Visions', 'cold-visions'], [14, '[id]', 'id'], [15, 'Sulfur Surfer 3Dlux', 'sulfur-surfer'], [16, 'PROTOTYPE', 'prototype']];
 
 /**
  * Markup for the card miniature. Colours come from the 17 CSS variables on
@@ -126,7 +129,7 @@ export function miniMarkup() {
     '<div class="m-main"><div class="m-h">Good afternoon</div><div class="m-tiles">' +
     MINI_TILES.map(([s, n, img]) => `<div class="m-tile"><u ${coverAttrs(s, img)}></u><span>${n}</span><em></em></div>`).join('') +
     '</div><div class="m-cards"><div class="m-card"><u data-s="31" data-img="happy-hour"></u><b></b><s></s></div><div class="m-card"><u data-s="32" data-img="wan-show"></u><b></b><s></s></div></div></div></div>' +
-    '<div class="m-player"><u data-s="1"></u><div class="m-meta"><b></b><s></s></div><i class="m-heart"></i><i class="m-play"></i><div class="m-prog"></div></div></div>';
+    '<div class="m-player"><u ' + coverAttrs(1, FEATURED.cover) + '></u><div class="m-meta"><b></b><s></s></div><i class="m-heart"></i><i class="m-play"></i><div class="m-prog"></div></div></div>';
 }
 
 /* ---------- full preview ---------- */
@@ -149,7 +152,7 @@ function appMarkup() {
    <div class="sortrow"><button type="button" class="softbtn">Recently played</button><button type="button" class="softbtn">By You</button></div>
    <div class="rows">${rows}</div>
   </div>
-  <div class="nowart" data-s="1"></div>
+  <div class="nowart" ${coverAttrs(1, FEATURED.cover)}></div>
  </aside>
  <section class="main">
   <div class="wash" data-r="wash"></div>
@@ -166,7 +169,7 @@ function appMarkup() {
  </section>
 </div>
 <footer class="player">
- <div class="np"><div class="cov" data-s="1"></div><div><b>${FEATURED.album}</b><span>${FEATURED.artist}</span></div><button type="button" class="heart" data-r="heart" aria-label="Like" aria-pressed="false">${ic('heart')}</button></div>
+ <div class="np"><div class="cov" ${coverAttrs(1, FEATURED.cover)}></div><div><b>${FEATURED.album}</b><span>${FEATURED.artist}</span></div><button type="button" class="heart" data-r="heart" aria-label="Like" aria-pressed="false">${ic('heart')}</button></div>
  <div class="center">
   <div class="ctrls"><button type="button" data-r="shuffle" aria-label="Shuffle" aria-pressed="false">${ic('shuffle')}</button><button type="button" aria-label="Previous">${ic('prev')}</button><button type="button" class="pbtn" data-r="play" aria-label="Pause">${ic('pause')}</button><button type="button" aria-label="Next">${ic('next')}</button><button type="button" data-r="repeat" aria-label="Repeat" aria-pressed="false">${ic('repeat')}</button></div>
   <div class="seek"><span data-r="elapsed">2:16</span><div class="bar" data-r="seek" style="--p:40%" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><i></i><u></u></div><span>5:42</span></div>

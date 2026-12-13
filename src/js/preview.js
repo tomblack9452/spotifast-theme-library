@@ -146,12 +146,12 @@ const shuffled = (list, rand) => {
 };
 
 // Everything a preview shows, as { title, sub, cover, round, tag }.
-const album = (x) => ({ title: x.title, sub: `${x.kind} · ${x.artist}`, cover: x.cover });
-const artist = (x) => ({ title: x.name, sub: 'Artist', cover: x.cover, round: true });
-const podcast = (x) => ({ title: x.title, sub: `Podcast · ${x.by}`, cover: x.cover });
-const show = (x) => ({ title: x.title, sub: x.by, cover: x.cover });
-const episode = (x) => ({ title: x.title, sub: `Episode · ${x.show}`, cover: x.cover });
-const mix = ([title, sub, tag]) => ({ title, sub, tag });
+const album = (x) => ({ title: x.title, sub: `${x.kind} · ${x.artist}`, cover: x.cover, by: x.artist });
+const artist = (x) => ({ title: x.name, sub: 'Artist', cover: x.cover, round: true, by: 'Artist mix' });
+const podcast = (x) => ({ title: x.title, sub: `Podcast · ${x.by}`, cover: x.cover, by: x.by });
+const show = (x) => ({ title: x.title, sub: x.by, cover: x.cover, by: x.by });
+const episode = (x) => ({ title: x.title, sub: `Episode · ${x.show}`, cover: x.cover, by: x.show });
+const mix = ([title, sub, tag]) => ({ title, sub, tag, by: tag === 'RADAR' || tag === 'NEW' ? 'Made for you' : sub.split(',')[0].replace(/ and more$/, '') });
 
 /**
  * The selection for one preview. The same key always gives the same music,
@@ -210,8 +210,8 @@ function appMarkup(c) {
   const cov = (x, n, extra = '') => `<div class="cov${x.round ? ' round' : ''}" ${coverAttrs(n, x.cover)}>${extra}</div>`;
   const rows = c.lib.map((x, i) => `<div class="row">${cov(x, i + 1)}<div class="t"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>${x.pinned ? ic('pin', 'ic pin') : ''}</div>`).join('');
   const chips = ['Playlists', 'Albums', 'Artists', 'Podcasts'].map((ch, i) => `<button type="button" class="softbtn${i ? '' : ' sel'}" aria-pressed="${!i}">${ch}</button>`).join('');
-  const quick = c.quick.map((x, i) => `<div class="tile">${cov(x, i + 11)}<b>${esc(x.title)}</b><button type="button" class="playbtn" aria-label="Play ${esc(x.title)}">${ic('play')}</button></div>`).join('');
-  const shelves = c.shelves.map(([h, items]) => `<div class="shelf"><h3>${h}</h3><div class="cards">${items.map((x) => `<div class="card">${cov(x, (seed += 1) + 20, `${x.tag ? `<span class="tag">${x.tag}</span>` : ''}<button type="button" class="playbtn" aria-label="Play ${esc(x.title)}">${ic('play')}</button>`)}<b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>`).join('')}</div></div>`).join('');
+  const quick = c.quick.map((x, i) => `<div class="tile" data-by="${esc(x.by || '')}">${cov(x, i + 11)}<b>${esc(x.title)}</b><button type="button" class="playbtn" aria-label="Play ${esc(x.title)}">${ic('play')}</button></div>`).join('');
+  const shelves = c.shelves.map(([h, items]) => `<div class="shelf"><h3>${h}</h3><div class="cards">${items.map((x) => `<div class="card" data-by="${esc(x.by || '')}">${cov(x, (seed += 1) + 20, `${x.tag ? `<span class="tag">${x.tag}</span>` : ''}<button type="button" class="playbtn" aria-label="Play ${esc(x.title)}">${ic('play')}</button>`)}<b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>`).join('')}</div></div>`).join('');
   const t = c.tracks[0];
   return `
 <div class="titlebar"><div class="logo"><i>${ic('play', 'ic', 'width:8px;height:8px')}</i>Spotifast</div><div class="win"><span>${ic('min')}</span><span>${ic('max')}</span><span>${ic('x')}</span></div></div>
@@ -382,7 +382,10 @@ export function createPreview(host, options = {}) {
     $('nptitle').textContent = t.title;
     $('npartist').textContent = t.artist;
     $('total').textContent = fmtTime(t.seconds);
-    for (const el of [$('npcov'), $('nowart')]) { el.dataset.img = t.cover; }
+    for (const el of [$('npcov'), $('nowart')]) {
+      if (t.cover) el.dataset.img = t.cover; else delete el.dataset.img;
+      el.dataset.s = String(t.art || 1);
+    }
     hydrateArt(app.querySelector('.np'));
     hydrateArt($('nowart').parentElement);
     setBar(seek, 0);
@@ -401,10 +404,28 @@ export function createPreview(host, options = {}) {
     else setBar(seek, next);
   }, 1000);
   cleanups.push(() => clearInterval(tick));
-  on(pp, 'click', () => {
-    playing = !playing;
+  const setPlaying = (v) => {
+    playing = v;
     pp.innerHTML = ic(playing ? 'pause' : 'play');
     pp.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  };
+  on(pp, 'click', () => setPlaying(!playing));
+
+  /* play buttons on tiles and cards: that item goes next in the queue and
+     starts, the way the app plays an album, playlist or show */
+  on(app, 'click', (e) => {
+    const btn = e.target.closest('.playbtn');
+    if (!btn || !app.contains(btn)) return;
+    const item = btn.closest('.tile, .card');
+    const cov = item.querySelector('.cov');
+    const title = item.querySelector('b').textContent;
+    const artist = item.dataset.by || 'Spotifast';
+    // A stable, plausible length from the title.
+    let h = 0;
+    for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    content.tracks.splice(trackAt + 1, 0, { title, artist, cover: cov.dataset.img || '', art: Number(cov.dataset.s) || 1, seconds: 150 + (h % 150) });
+    playTrack(trackAt + 1);
+    setPlaying(true);
   });
 
   /* context menu: right-click, the context-menu key or Shift+F10 on a card */

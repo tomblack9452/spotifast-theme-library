@@ -25,13 +25,16 @@ const show = (id) => STATES.forEach((s) => { $(s).hidden = s !== id; });
 
 const ROOT = '../';
 const COLUMNS = 'id, slug, name, base, colors, palette, file_size, status, review_note, author_name, created_at, reviewed_at';
-// With the description, once the stats_descriptions migration has run.
+// With the description, once the stats_descriptions migration has run, and
+// waiting updates once the theme_updates one has.
 const COLUMNS_FULL = `${COLUMNS}, description`;
+const COLUMNS_UPDATES = `${COLUMNS_FULL}, revision, revision_note`;
 const STATUS_LABEL = { pending: 'Pending review', approved: 'Approved', rejected: 'Not approved' };
 const EMPTY = {
   pending: 'Nothing to review. New uploads will appear here.',
   approved: 'No uploaded themes have been approved yet.',
   rejected: 'No uploads have been rejected.',
+  updates: 'No updates to review. When a creator sends a new version of a published theme, it appears here.',
 };
 
 const repoSlugs = new Set(readManifest().map((t) => t.slug));
@@ -110,7 +113,8 @@ async function load() {
   const client = await getClient();
   // Newest 1000, so a long history never pushes new uploads out of the queue.
   const query = (columns) => client.from('themes').select(columns).order('created_at', { ascending: false }).limit(1000);
-  let { data, error } = await query(COLUMNS_FULL);
+  let { data, error } = await query(COLUMNS_UPDATES);
+  if (error) ({ data, error } = await query(COLUMNS_FULL));
   if (error) ({ data, error } = await query(COLUMNS));
   if (error) {
     themes = [];
@@ -121,7 +125,7 @@ async function load() {
   }
   themes = (data || []).reverse(); // oldest first in the queue
   const wanted = themes.find((t) => t.id === selectedId);
-  if (wanted) filter = wanted.status;
+  if (wanted && !(filter === 'updates' && wanted.revision)) filter = wanted.status;
   renderQueue();
   const keep = visible().find((t) => t.id === selectedId);
   select(keep ? keep.id : (visible()[0] || {}).id || null, { focus: false });
@@ -129,13 +133,21 @@ async function load() {
 
 /** Pending oldest first (a queue); reviewed themes most recent first. */
 function visible() {
+  if (filter === 'updates') {
+    // Oldest first, like the pending queue.
+    return themes.filter((t) => t.revision)
+      .sort((a, b) => (a.revision.submitted_at > b.revision.submitted_at ? 1 : -1));
+  }
   const list = themes.filter((t) => t.status === filter);
   if (filter === 'pending') return list;
   const when = (t) => t.reviewed_at || t.created_at;
   return list.sort((a, b) => (when(a) < when(b) ? 1 : -1));
 }
 
-const counted = (status) => themes.filter((t) => t.status === status).length;
+const counted = (status) => (status === 'updates' ? themes.filter((t) => t.revision).length : themes.filter((t) => t.status === status).length);
+
+/** True when the review panel is looking at a theme's waiting update rather than the theme. */
+const reviewingUpdate = (t) => filter === 'updates' && Boolean(t && t.revision);
 
 /* ---------------- queue ---------------- */
 
@@ -174,8 +186,9 @@ function queueItem(t) {
   text.append(nm, meta);
 
   const pill = document.createElement('span');
-  pill.className = `status-pill status-${t.status}`;
-  pill.textContent = STATUS_LABEL[t.status] || t.status;
+  pill.className = `status-pill status-${reviewingUpdate(t) ? 'pending' : t.status}`;
+  pill.textContent = reviewingUpdate(t) ? 'Update' : STATUS_LABEL[t.status] || t.status;
+  if (reviewingUpdate(t)) meta.textContent = `@${t.author_name || 'unknown'} · update sent ${formatDate(t.revision.submitted_at)}`;
 
   const actions = document.createElement('div');
   actions.className = 'mine-actions';
@@ -224,17 +237,31 @@ function select(id, { focus }) {
 }
 
 function renderReview(t) {
-  const theme = { base: t.base, colors: t.colors || {} };
+  const upd = reviewingUpdate(t);
+  const source = upd ? t.revision : t;
+  const theme = { base: source.base, colors: source.colors || {} };
   const check = validateThemeObject(theme);
-  const clash = repoSlugs.has(t.slug);
+  const clash = !upd && repoSlugs.has(t.slug);
 
-  $('review-name').textContent = t.name;
-  $('review-meta').textContent =
-    `By @${t.author_name || 'unknown'} · uploaded ${formatDate(t.created_at)} · ${t.base} base · ${formatSize(t.file_size)} · address theme.html?theme=${t.slug}`;
-  $('review-desc').textContent = t.description || '';
-  $('review-desc').hidden = !t.description;
+  $('review-name').textContent = upd ? `Update to “${t.name}”` : t.name;
+  $('review-meta').textContent = upd
+    ? `By @${t.author_name || 'unknown'} · sent ${formatDate(t.revision.submitted_at)} · ${theme.base} base · ${formatSize(t.revision.file_size)} · stays at theme.html?theme=${t.slug}, with its likes and downloads`
+    : `By @${t.author_name || 'unknown'} · uploaded ${formatDate(t.created_at)} · ${t.base} base · ${formatSize(t.file_size)} · address theme.html?theme=${t.slug}`;
+  const desc = upd ? source.description : t.description;
+  $('review-desc').textContent = desc || '';
+  $('review-desc').hidden = !desc;
+  $('review-compare').hidden = !upd;
+  if (upd) {
+    fillSwatch($('compare-now'), t.palette);
+    fillSwatch($('compare-next'), t.revision.palette);
+  }
   const reviewed = $('review-history');
-  if (t.status !== 'pending' && t.reviewed_at) {
+  if (upd) {
+    reviewed.textContent = (t.description || '') === (desc || '')
+      ? 'The description is unchanged.'
+      : `Description now: ${t.description ? `“${t.description}”` : 'none'}.`;
+    reviewed.hidden = false;
+  } else if (t.status !== 'pending' && t.reviewed_at) {
     reviewed.textContent = `${STATUS_LABEL[t.status]} on ${formatDate(t.reviewed_at)}.`;
     reviewed.hidden = false;
   } else {
@@ -243,21 +270,23 @@ function renderReview(t) {
 
   renderChecks(check, theme, clash ? t.slug : null);
 
-  $('review-note').value = t.review_note || '';
+  $('review-note').value = upd ? '' : t.review_note || '';
   $('review-status').textContent = '';
   $('review-status').dataset.kind = '';
 
   const approve = $('approve');
   const reject = $('reject');
-  approve.hidden = t.status === 'approved';
-  reject.hidden = t.status === 'rejected';
-  reject.textContent = t.status === 'approved' ? 'Unpublish' : 'Reject';
+  approve.hidden = !upd && t.status === 'approved';
+  reject.hidden = !upd && t.status === 'rejected';
+  approve.textContent = upd ? 'Approve update' : 'Approve';
+  reject.textContent = upd ? 'Reject update' : t.status === 'approved' ? 'Unpublish' : 'Reject';
   canApprove = check.ok && !clash;
   setButtons(false);
   approve.title = canApprove ? '' : 'This theme has errors, listed above.';
 
   const view = $('review-view');
   view.hidden = t.status !== 'approved';
+  view.textContent = upd ? 'View the published version' : 'View in library';
   view.href = themeUrl(t.slug, ROOT);
 
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
@@ -275,6 +304,14 @@ function renderReview(t) {
     preview.app.setAttribute('aria-label', label);
   }
   renderPalette($('d-palette'), palette, $('d-copy-status'));
+}
+
+function fillSwatch(el, palette) {
+  el.replaceChildren(...SWATCH_KEYS.map((k) => {
+    const i = document.createElement('i');
+    if (palette && isHex(palette[k])) i.style.background = palette[k];
+    return i;
+  }));
 }
 
 /** The current format rules, run again now (they may be stricter than at upload time). */
@@ -315,21 +352,24 @@ function renderChecks(check, theme, clashSlug) {
 /* ---------------- actions ---------------- */
 
 const DONE = {
+  approve_update: (t) => `Published the update to “${t.name}”.`,
+  reject_update: (t) => `Rejected the update to “${t.name}”. The published version stays.`,
   approve: (t) => `Approved “${t.name}”. It is now in the library.`,
   reject: (t) => (t.status === 'approved' ? `Unpublished “${t.name}”.` : `Rejected “${t.name}”.`),
   delete: (t) => `Deleted “${t.name}”.`,
 };
 
-async function act(action) {
+async function act(kind) {
   if (busy) return;
   const t = themes.find((x) => x.id === selectedId);
   if (!t) return;
+  const action = reviewingUpdate(t) && kind !== 'delete' ? `${kind}_update` : kind;
   if (action === 'delete' && !window.confirm(`Delete “${t.name}” by @${t.author_name || 'unknown'}? This removes the theme and its file, and cannot be undone.`)) return;
   if (action === 'reject' && t.status === 'approved' && !window.confirm(`Unpublish “${t.name}”? It will disappear from the library.`)) return;
 
   busy = true;
   setButtons(true);
-  setReviewStatus(action === 'approve' ? 'Approving…' : action === 'reject' ? 'Saving…' : 'Deleting…');
+  setReviewStatus(kind === 'approve' ? 'Approving…' : kind === 'reject' ? 'Saving…' : 'Deleting…');
 
   const body = { id: t.id, action };
   const note = $('review-note').value.trim();
@@ -351,6 +391,11 @@ async function act(action) {
   const message = DONE[action](t);
   if (action === 'delete') {
     themes = themes.filter((x) => x.id !== t.id);
+  } else if (action === 'approve_update') {
+    const { base, colors, palette, file_size: fileSize, description } = t.revision;
+    Object.assign(t, { base, colors, palette, file_size: fileSize, description, revision: null, revision_note: null });
+  } else if (action === 'reject_update') {
+    Object.assign(t, { revision: null, revision_note: note || null });
   } else {
     const row = res.data.theme || {};
     Object.assign(t, {

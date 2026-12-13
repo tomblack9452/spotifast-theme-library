@@ -8,19 +8,22 @@ import { SWATCH_KEYS, isHex } from './theme-format.js';
 
 export const STATUS_LABEL = { pending: 'Pending review', approved: 'Published', rejected: 'Not approved' };
 
+const COLUMNS = 'id, slug, name, base, colors, palette, status, review_note, created_at';
+// With descriptions and waiting updates, once those migrations have run.
+const COLUMNS_FULL = `${COLUMNS}, description, revision, revision_note, revised_at`;
+
 /** The user's uploads, newest first. Throws on failure. */
 export async function loadMyUploads(userId) {
   const client = await getClient();
-  const { data, error } = await client.from('themes')
-    .select('id, slug, name, palette, status, review_note, created_at')
-    .eq('owner_id', userId)
-    .order('created_at', { ascending: false });
+  const query = (columns) => client.from('themes').select(columns).eq('owner_id', userId).order('created_at', { ascending: false });
+  let { data, error } = await query(COLUMNS_FULL);
+  if (error) ({ data, error } = await query(COLUMNS));
   if (error) throw error;
   return data || [];
 }
 
 /**
- * List `rows` in `list`. `onDeleted(row)` runs after a delete succeeds;
+ * List `rows` in `list`. `onDeleted(row)` runs after a delete or a withdrawn update;
  * `setStatus(text, kind)` reports results.
  */
 export function renderMyUploads(list, rows, { onDeleted, setStatus }) {
@@ -54,10 +57,21 @@ function item(t, { onDeleted, setStatus }) {
     note.textContent = `Reviewer: ${t.review_note}`;
     text.appendChild(note);
   }
+  if (t.revision) {
+    const upd = document.createElement('span');
+    upd.className = 'mine-update';
+    upd.textContent = 'Update waiting for review. The published version stays up until then.';
+    text.appendChild(upd);
+  } else if (t.revision_note) {
+    const upd = document.createElement('span');
+    upd.className = 'mine-note';
+    upd.textContent = `Update not approved: ${t.revision_note}`;
+    text.appendChild(upd);
+  }
 
   const pill = document.createElement('span');
-  pill.className = `status-pill status-${t.status}`;
-  pill.textContent = STATUS_LABEL[t.status] || t.status;
+  pill.className = `status-pill status-${t.revision ? 'pending' : t.status}`;
+  pill.textContent = t.revision ? 'Update pending' : STATUS_LABEL[t.status] || t.status;
 
   const actions = document.createElement('div');
   actions.className = 'mine-actions';
@@ -68,6 +82,31 @@ function item(t, { onDeleted, setStatus }) {
     view.textContent = 'View';
     view.setAttribute('aria-label', `View ${t.name}`);
     actions.appendChild(view);
+  }
+  const edit = document.createElement('a');
+  edit.className = 'text-btn';
+  edit.href = `upload.html?update=${encodeURIComponent(t.id)}`;
+  edit.textContent = 'Update';
+  edit.setAttribute('aria-label', `Send a new version of ${t.name}`);
+  actions.appendChild(edit);
+  if (t.revision) {
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'text-btn';
+    cancel.textContent = 'Withdraw update';
+    cancel.setAttribute('aria-label', `Withdraw the update to ${t.name}`);
+    cancel.addEventListener('click', async () => {
+      cancel.disabled = true;
+      const res = await callFunction('manage-theme', { id: t.id, action: 'cancel_update' }, await accessToken());
+      if (res.ok) {
+        setStatus(`Withdrew the update to “${t.name}”.`, 'ok');
+        onDeleted(t);
+      } else {
+        cancel.disabled = false;
+        setStatus(res.data.error || 'Could not withdraw the update.', 'error');
+      }
+    });
+    actions.appendChild(cancel);
   }
   const del = document.createElement('button');
   del.type = 'button';

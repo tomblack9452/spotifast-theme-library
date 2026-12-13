@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+{{> head}}
+  <title>Theme editor — spotifast themes</title>
+  <meta name="description" content="Make a Spotifast theme in your browser: pick colours, see them live, then download the file or share it.">
+</head>
+<body>
+{{> header}}
+
+  <main class="container">
+    <section class="hero detail-hero">
+      <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
+      <h1 class="hero-title">Theme editor</h1>
+      <p class="hero-desc">Pick colours and watch the preview change as you go. When you like it, download the file for Spotifast or send it to the library.</p>
+    </section>
+
+    <noscript><p class="noscript-note">The theme editor needs JavaScript.</p></noscript>
+
+    <div class="editor" id="editor" hidden>
+      <div class="editor-side">
+        <div class="editor-sticky">
+          <div class="d-stagewrap" id="d-wrap"></div>
+          <div class="editor-actions">
+            <button type="button" class="btn-white" id="ed-download">Download .json</button>
+            <button type="button" class="btn-outline" id="ed-upload">Upload to the library</button>
+            <button type="button" class="text-btn" id="ed-copy">Copy JSON</button>
+          </div>
+          <p class="form-status" id="ed-status" role="status" aria-live="polite"></p>
+          <div class="checks" id="ed-checks">
+            <h2 class="checks-title" id="ed-checks-title">Checks</h2>
+            <ul class="check-list" id="ed-check-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <form class="panel form editor-controls" id="editor-form" novalidate>
+        <div class="field">
+          <label for="ed-name">Theme name</label>
+          <input class="input" id="ed-name" type="text" maxlength="48" autocomplete="off" placeholder="My theme">
+          <p class="field-hint">Used for the file name, and filled in for you if you upload it.</p>
+        </div>
+
+        <div class="field">
+          <label for="ed-start">Start from</label>
+          <select class="input" id="ed-start"></select>
+          <p class="field-hint">Replaces every colour below. Your work is kept in this browser as you go.</p>
+        </div>
+
+        <div class="field">
+          <span class="field-label" id="ed-base-label">Base</span>
+          <div class="toolbar-group" role="group" aria-labelledby="ed-base-label">
+            <button type="button" class="toolbar-chip" data-base="dark" aria-pressed="true">Dark</button>
+            <button type="button" class="toolbar-chip" data-base="light" aria-pressed="false">Light</button>
+          </div>
+          <p class="field-hint">Tells Spotifast whether this is a light or dark theme. Switching it keeps your colours.</p>
+        </div>
+
+        <div id="ed-groups"></div>
+
+        <div class="editor-reset">
+          <button type="button" class="text-btn text-btn-danger" id="ed-reset">Start over</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+{{> footer}}
+
+  <script type="application/json" id="theme-manifest">{{manifest}}</script>
+  <script type="module" src="js/editor-page.js"></script>
+</body>
+</html>

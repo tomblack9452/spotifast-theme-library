@@ -350,6 +350,15 @@ export async function setLiked(slug, liked) {
   }
 }
 
+/** Slugs the signed-in user likes, most recent first. Throws on failure. */
+export async function loadMyLikes() {
+  const client = await getClient();
+  const { data, error } = await client.from('theme_likes').select('slug, created_at')
+    .order('created_at', { ascending: false }).limit(1000);
+  if (error) throw error;
+  return (data || []).map((r) => r.slug);
+}
+
 /* ---------- coming back after logging in ---------- */
 
 const RETURN_KEY = 'sf-return';

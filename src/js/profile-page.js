@@ -13,9 +13,9 @@
 import { initHeader, readManifest, refreshLogin } from './site.js';
 import { hydrateArt } from './preview.js';
 import { createCard, fullCount, setCardStats } from './cards.js';
-import { loadAuthorThemes, loadStats, statsFor } from './library.js';
+import { loadApprovedThemes, loadAuthorThemes, loadStats, statsFor } from './library.js';
 import { showStats, trackDownloads } from './gallery.js';
-import { backendConfigured, currentSession, loadProfile, storedUser, takeReturnTo } from './backend.js';
+import { backendConfigured, currentSession, loadMyLikes, loadProfile, storedUser, takeReturnTo } from './backend.js';
 import { initSignIn } from './signin.js';
 import { initAccount } from './account.js';
 import { loadMyUploads, renderMyUploads } from './my-uploads.js';
@@ -30,6 +30,7 @@ const param = new URLSearchParams(location.search).get('user');
 let stats = null;
 let shown = []; // the themes in the grid
 let loadCount = 0; // guards against an older load finishing after a newer one
+let ownPage = false;
 
 main();
 
@@ -107,7 +108,8 @@ function renderOwn({ session, profile }) {
   $('p-meta').textContent = 'What you have published, how it is doing, and the uploads waiting for review.';
   $('p-own-actions').hidden = false;
   $('p-account').hidden = false;
-  $('p-uploads').hidden = false;
+  ownPage = true;
+  setupTabs();
 
   const account = initAccount({
     session,
@@ -119,7 +121,6 @@ function renderOwn({ session, profile }) {
   });
   if (!profile.username) {
     account.openNameForm({ required: true });
-    $('p-published').hidden = false;
     showEmpty('Choose a display name to start uploading themes. It is shown as their creator.');
     showTotals();
   } else {
@@ -129,6 +130,7 @@ function renderOwn({ session, profile }) {
   const refreshUploads = async () => {
     try {
       const rows = await loadMyUploads(session.user.id);
+      tabCount('uploads', rows.length);
       $('mine-empty').hidden = rows.length > 0;
       renderMyUploads($('mine-list'), rows, {
         setStatus,
@@ -139,7 +141,83 @@ function renderOwn({ session, profile }) {
     }
   };
   refreshUploads();
+  loadLiked();
 }
+
+/* ---------------- tabs: Published, Liked, Uploads ---------------- */
+
+const TABS = { published: 'p-published', liked: 'p-liked', uploads: 'p-uploads' };
+
+function setupTabs() {
+  $('p-tabs').hidden = false;
+  for (const b of document.querySelectorAll('[data-tab]')) {
+    b.addEventListener('click', () => {
+      showTab(b.dataset.tab);
+      history.replaceState(null, '', `${location.pathname}${location.search}#${b.dataset.tab}`);
+    });
+  }
+  const fromHash = () => {
+    const wanted = location.hash.slice(1);
+    showTab(wanted in TABS ? wanted : 'published');
+  };
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+}
+
+function showTab(tab) {
+  for (const [name, id] of Object.entries(TABS)) $(id).hidden = name !== tab;
+  for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+}
+
+function tabCount(tab, n) {
+  const el = document.querySelector(`[data-tab-count="${tab}"]`);
+  if (el) el.textContent = fullCount(n);
+}
+
+/* ---------------- liked themes ---------------- */
+
+const likedGrid = $('liked-grid');
+
+async function loadLiked() {
+  const empty = (text) => {
+    $('liked-empty').replaceChildren(text);
+    $('liked-empty').hidden = false;
+  };
+  let slugs;
+  try {
+    slugs = await loadMyLikes();
+  } catch {
+    empty('Could not load the themes you like. Refresh to try again.');
+    return;
+  }
+  const [uploads, map] = await Promise.all([loadApprovedThemes(builtIn.map((t) => t.slug)), loadStats()]);
+  const bySlug = new Map([...builtIn, ...uploads].map((t) => [t.slug, t]));
+  const liked = slugs.map((s) => bySlug.get(s)).filter(Boolean); // removed themes drop out
+  tabCount('liked', liked.length);
+  likedGrid.replaceChildren(...liked.map((theme) => {
+    const card = createCard(theme);
+    hydrateArt(card);
+    card.classList.add('is-visible', 'is-settled');
+    return card;
+  }));
+  showStats(likedGrid, map);
+  if (liked.length) {
+    $('liked-empty').hidden = true;
+  } else {
+    const link = document.createElement('a');
+    link.href = './#themes';
+    link.textContent = 'Browse the library';
+    empty('Themes you like appear here. ');
+    $('liked-empty').append(link, ' and press Like on any theme page.');
+  }
+}
+
+trackDownloads(likedGrid, (slug, total) => {
+  if (!stats) return;
+  stats.set(slug, { ...statsFor(stats, slug), downloads: total });
+  const card = likedGrid.querySelector(`.theme-card[data-slug="${slug}"]`);
+  if (card) setCardStats(card, stats.get(slug));
+});
 
 function setStatus(text, kind = '') {
   const el = $('form-status');
@@ -174,7 +252,8 @@ async function loadPublished(name, { own }) {
     $('p-meta').textContent = shown.length ? `Themes made by @${display}.` : 'No published themes yet.';
   }
 
-  $('p-published').hidden = false;
+  if (!ownPage) $('p-published').hidden = false;
+  if (own) tabCount('published', shown.length);
   $('p-published-heading').textContent = own ? 'Published' : 'Themes';
   grid.replaceChildren(...shown.map((theme) => {
     const card = createCard(theme);
@@ -191,6 +270,7 @@ async function loadPublished(name, { own }) {
 function showEmpty(text) {
   $('p-empty').textContent = text;
   $('p-empty').hidden = false;
+  if (!ownPage) $('p-published').hidden = false;
 }
 
 /** Totals for the themes shown. Likes and downloads read "–" when counts are unavailable. */

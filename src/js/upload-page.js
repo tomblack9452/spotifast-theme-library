@@ -14,9 +14,10 @@ import { initAccount } from './account.js';
 import { loadMyUploads } from './my-uploads.js';
 import { initSignIn } from './signin.js';
 import {
-  DESCRIPTION_MAX_LENGTH, MAX_BYTES, nameFromSlug, resolvePalette, slugify, validateDescription, validateName,
-  validateThemeBytes,
+  DESCRIPTION_MAX_LENGTH, MAX_BYTES, nameFromSlug, resolvePalette, serializeTheme, slugify, validateDescription,
+  validateName, validateThemeBytes, validateThemeObject,
 } from './theme-format.js';
+import { saveDraft, takeDraft } from './editor-draft.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
 import { themeUrl } from './cards.js';
@@ -34,6 +35,10 @@ let mine = [];
 let fileCheck = null; // { ok, theme, errors, warnings } for the chosen file
 let nameTouched = false;
 let preview = null;
+// Sending a new version of one of your uploads: upload.html?update=<id>.
+const updateId = new URLSearchParams(location.search).get('update');
+let updating = null; // the upload being updated, once loaded
+let draft = null; // a theme handed over from the editor
 
 main();
 
@@ -77,7 +82,10 @@ async function main() {
   });
   setupForm();
   if (!profile.username) account.openNameForm({ required: true });
-  loadMine();
+  draft = takeDraft();
+  await loadMine();
+  if (updateId || (draft && draft.update)) startUpdate(updateId || draft.update);
+  if (draft) useDraft(draft);
 }
 
 /** The user's own uploads, so the name check can warn about a name they already used. */
@@ -88,6 +96,72 @@ async function loadMine() {
     mine = [];
   }
   updateName();
+}
+
+/* ---------------- updating an upload ---------------- */
+
+function startUpdate(id) {
+  const row = mine.find((t) => t.id === id);
+  if (!row) {
+    $('upload-title').textContent = 'Theme not found';
+    $('upload-lead').textContent = 'That upload does not exist, or it is not yours. Your uploads are listed on your profile.';
+    $('upload-form').hidden = true;
+    return;
+  }
+  updating = row;
+  history.replaceState(null, '', `upload.html?update=${encodeURIComponent(row.id)}`);
+  document.title = `Update ${row.name} — spotifast themes`;
+  $('upload-title').textContent = `Update “${row.name}”`;
+  $('upload-lead').textContent = row.status === 'approved'
+    ? 'Send a new file, a new description, or both. The published version stays in the library until the update is approved.'
+    : 'Send a new file, a new description, or both. The upload goes back into the review queue.';
+  const name = $('theme-name');
+  name.value = row.name;
+  name.readOnly = true;
+  $('name-hint').hidden = true;
+  $('name-locked').hidden = false;
+  const current = row.revision || row;
+  $('theme-description').value = current.description || '';
+  updateDescription();
+  $('file-chosen').textContent = 'Keep the current colours';
+  $('file-hint').textContent = 'or choose or drop a new .json file to replace them.';
+  $('submit').textContent = row.status === 'approved' ? 'Submit update for review' : 'Resubmit for review';
+  $('cancel-update').hidden = false;
+  $('editor-aside').replaceChildren('Change the colours in the ', editorLink('theme editor'), '.');
+  // Until a new file is chosen, the preview shows the current colours.
+  const check = validateThemeObject({ base: current.base || row.base, colors: current.colors || row.colors || {} });
+  fileCheck = check.ok ? { ...check, current: true } : null;
+  renderChecks();
+  renderPreview();
+  updateName();
+  updateSubmit();
+}
+
+/** A link to the editor that takes the current colours (and the update in progress) along. */
+function editorLink(text) {
+  const a = document.createElement('a');
+  a.href = 'editor.html';
+  a.className = 'link-underline';
+  a.textContent = text;
+  a.addEventListener('click', () => {
+    if (fileCheck && fileCheck.ok) {
+      saveDraft({ theme: fileCheck.theme, name: $('theme-name').value.trim(), update: updating ? updating.id : null });
+    }
+  });
+  return a;
+}
+
+/** A theme made in the editor: use it as the chosen file. */
+function useDraft(d) {
+  const file = new File([serializeTheme(d.theme)], `${slugify(d.name || 'my-theme') || 'my-theme'}.json`, { type: 'application/json' });
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    $('theme-file').files = dt.files;
+  } catch { /* older browsers: the file is still sent from `chosenFile` */ }
+  chosenFile = file;
+  if (!updating && d.name && !$('theme-name').value.trim()) $('theme-name').value = d.name.slice(0, 48);
+  handleFile(file).then(() => setStatus('Loaded your theme from the editor. Check the details and submit.', 'ok'));
 }
 
 /* ---------------- upload form ---------------- */
@@ -120,12 +194,15 @@ function setupForm() {
   });
 
   $('upload-form').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  // Opening the editor takes a file already chosen along.
+  $('editor-link').replaceWith(editorLink('Make one in the theme editor'));
   updateName();
 }
 
 function nameProblems() {
   const n = validateName($('theme-name').value);
   const errors = [...n.errors];
+  if (updating) return { ...n, errors }; // the name stays as it is
   if (n.ok && (repoSlugs.has(n.slug) || mine.some((t) => t.slug === n.slug))) {
     errors.push('There is already a theme with this name. Choose another.');
   }
@@ -147,8 +224,12 @@ function updateSubmit() {
     && validateDescription($('theme-description').value).ok);
 }
 
+let chosenFile = null;
+
 async function handleFile(f) {
   setStatus('');
+  chosenFile = f || null;
+  if (!f && updating) { startUpdate(updating.id); return; }
   if (!f) { fileCheck = null; renderChecks(); updateSubmit(); return; }
   $('file-chosen').textContent = f.name;
   if (f.size > MAX_BYTES) {
@@ -193,7 +274,8 @@ function renderChecks(serverErrors) {
   for (const e of errors) add('error', where(e) + e.message);
   if (fileCheck && fileCheck.ok && !serverErrors) {
     const set = Object.keys(fileCheck.theme.colors).length;
-    add('ok', `Valid theme file: ${fileCheck.theme.base} base, ${set} of 17 colours set${set < 17 ? `; the other ${17 - set} come from the ${fileCheck.theme.base} defaults` : ''}.`);
+    const what = fileCheck.current ? 'Current colours' : 'Valid theme file';
+    add('ok', `${what}: ${fileCheck.theme.base} base, ${set} of 17 colours set${set < 17 ? `; the other ${17 - set} come from the ${fileCheck.theme.base} defaults` : ''}.`);
   }
   for (const w of (fileCheck && fileCheck.warnings) || []) add('warn', where(w) + w.message);
 
@@ -234,11 +316,30 @@ async function submit() {
   const form = new FormData();
   form.set('name', $('theme-name').value);
   const description = validateDescription($('theme-description').value);
-  if (description.description) form.set('description', description.description);
-  form.set('file', $('theme-file').files[0]);
+  if (updating) {
+    form.set('replace', updating.id);
+    form.set('description', description.description); // empty removes it
+  } else if (description.description) {
+    form.set('description', description.description);
+  }
+  const file = chosenFile || $('theme-file').files[0];
+  if (file && !(updating && fileCheck && fileCheck.current)) form.set('file', file);
   const res = await callFunction('upload-theme', form, token);
 
-  btn.textContent = 'Submit for review';
+  btn.textContent = updating ? (updating.status === 'approved' ? 'Submit update for review' : 'Resubmit for review') : 'Submit for review';
+  if (res.ok && updating) {
+    const live = updating.status === 'approved';
+    setStatus(live
+      ? `Update sent. “${updating.name}” stays as it is in the library until the update is approved. Follow it on `
+      : `Sent. “${updating.name}” is waiting for review again. Follow it on `, 'ok');
+    const link = document.createElement('a');
+    link.href = 'profile.html#uploads';
+    link.textContent = 'your profile';
+    $('form-status').append(link, '.');
+    await loadMine();
+    btn.disabled = true;
+    return;
+  }
   if (res.ok) {
     const t = res.data.theme;
     setStatus(`Submitted. “${t.name}” is waiting for review. Follow it on `, 'ok');
@@ -250,6 +351,7 @@ async function submit() {
     updateDescription();
     $('file-chosen').textContent = 'Choose a .json file';
     fileCheck = null;
+    chosenFile = null;
     nameTouched = false;
     renderChecks();
     $('upload-preview').hidden = true;

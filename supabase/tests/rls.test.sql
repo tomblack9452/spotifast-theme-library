@@ -294,5 +294,39 @@ delete from public.themes where slug = 'pending-one';
 select pg_temp.check(not exists (select 1 from public.theme_stats where slug = 'pending-one'), 'stats removed with the theme');
 select pg_temp.check(not exists (select 1 from public.theme_likes where slug = 'pending-one'), 'likes removed with the theme');
 
+-- ---- theme updates (20261214000000_theme_updates) ----
+reset role;
+insert into public.themes (id, slug, name, base, colors, palette, file_size, owner_id, author_name, status) values
+  ('10000000-0000-0000-0000-000000000009', 'updated-one', 'Updated One', 'dark', '{}', '{}', 30, '00000000-0000-0000-0000-00000000000b', 'uploader', 'approved');
+update public.themes set revision = '{"base":"dark","colors":{"accent":"#00ff88"},"palette":{},"description":"New"}'
+ where slug = 'updated-one';
+do $$ begin
+  update public.themes set revision = '{"base":"dark","colors":{"accent":"red"},"palette":{}}' where slug = 'updated-one';
+  raise exception 'RLS TEST FAILED: stored a revision with a bad colour';
+exception when check_violation then null; end $$;
+do $$ begin
+  update public.themes set revision = '{"base":"dim","colors":{},"palette":{}}' where slug = 'updated-one';
+  raise exception 'RLS TEST FAILED: stored a revision with a bad base';
+exception when check_violation then null; end $$;
+
+select pg_temp.as_user(null);
+do $$ begin
+  perform revision from public.themes;
+  raise exception 'RLS TEST FAILED: anon read a waiting update';
+exception when insufficient_privilege then null; end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select revision ->> 'description' from public.themes where slug = 'updated-one') = 'New', 'owner sees their waiting update');
+do $$ begin
+  update public.themes set revision = null where slug = 'updated-one';
+  raise exception 'RLS TEST FAILED: owner changed revision directly';
+exception when insufficient_privilege then null; end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  update public.themes set revision = null where slug = 'updated-one';
+  raise exception 'RLS TEST FAILED: admin changed revision directly';
+exception when insufficient_privilege then null; end $$;
+
 select 'All RLS tests passed' as result;
 rollback;

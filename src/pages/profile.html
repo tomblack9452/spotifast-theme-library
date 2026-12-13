@@ -16,6 +16,7 @@
         <p class="hero-desc" id="p-meta">Loading…</p>
         <div class="hero-cta-wrap" id="p-own-actions" hidden>
           <a class="btn-hero-dark" href="upload.html">Upload theme</a>
+          <a class="btn-outline" href="editor.html">Open the theme editor</a>
         </div>
         <dl class="p-totals" id="p-totals" hidden>
           <div><dt>Themes</dt><dd id="p-themes">0</dd></div>
@@ -35,10 +36,23 @@
 {{> account}}
     </div>
 
+    <div class="queue-tabs profile-tabs" id="p-tabs" role="group" aria-label="Show" hidden>
+      <button type="button" class="queue-tab" data-tab="published" aria-pressed="true">Published <span data-tab-count="published">0</span></button>
+      <button type="button" class="queue-tab" data-tab="liked" aria-pressed="false">Liked <span data-tab-count="liked">0</span></button>
+      <button type="button" class="queue-tab" data-tab="uploads" aria-pressed="false">Uploads <span data-tab-count="uploads">0</span></button>
+    </div>
+    <p class="form-status profile-status" id="form-status" role="status" aria-live="polite"></p>
+
     <section class="themes-section profile-themes" id="p-published" aria-labelledby="p-published-heading" hidden>
       <h2 class="profile-heading" id="p-published-heading">Published</h2>
       <div class="theme-grid" id="theme-grid"></div>
       <p class="panel-note profile-empty" id="p-empty" hidden></p>
+    </section>
+
+    <section class="themes-section profile-themes" id="p-liked" aria-labelledby="p-liked-heading" hidden>
+      <h2 class="profile-heading" id="p-liked-heading">Liked</h2>
+      <div class="theme-grid" id="liked-grid"></div>
+      <p class="panel-note profile-empty" id="liked-empty" hidden></p>
     </section>
 
     <section class="panel mine" id="p-uploads" aria-labelledby="mine-heading" hidden>
@@ -46,7 +60,6 @@
       <p class="panel-note">Every theme you have uploaded, with its review status. Only you can see uploads that are pending or not approved.</p>
       <p class="panel-note" id="mine-empty" hidden>You have not uploaded any themes yet. <a href="upload.html">Upload one</a>.</p>
       <ul class="mine-list" id="mine-list"></ul>
-      <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
     </section>
   </main>
 

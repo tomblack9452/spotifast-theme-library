@@ -74,6 +74,9 @@ function render(t) {
   dl.setAttribute('href', t.file);
   dl.setAttribute('download', downloadName(t.slug));
   dl.setAttribute('aria-label', `Download ${t.name}`);
+  const remix = $('d-remix');
+  remix.href = `editor.html?from=${encodeURIComponent(t.slug)}`;
+  remix.setAttribute('aria-label', `Open ${t.name} in the theme editor`);
 
   createPreview($('d-wrap'), { palette: p, base: t.base, label: `Interactive preview of ${t.name}` });
 

@@ -93,6 +93,17 @@ export function createStore() {
       return check(await service.from('themes').insert(row).select('id, slug').single());
     },
 
+    /** One theme with everything the update flow needs, or null. */
+    async getTheme(id) {
+      return check(await service.from('themes')
+        .select('id, slug, name, status, owner_id, base, colors, description, revision')
+        .eq('id', id).maybeSingle());
+    },
+
+    async updateThemeAsService(id, fields) {
+      check(await service.from('themes').update(fields).eq('id', id));
+    },
+
     async deleteThemeAsService(id) {
       check(await service.from('themes').delete().eq('id', id));
     },
@@ -127,6 +138,12 @@ export function createStore() {
         async deleteTheme(id) {
           const rows = check(await client.from('themes').delete().eq('id', id).select('id, slug, status'));
           return rows[0] || null;
+        },
+        /** True when the caller is an admin (decided by the database). */
+        async isAdmin() {
+          const { data, error } = await client.rpc('is_admin');
+          if (error) throw error;
+          return data === true;
         },
         async setStatus(id, status, note) {
           const rows = check(await client.from('themes').update({ status, review_note: note }).eq('id', id)

@@ -7,6 +7,7 @@
 
 import {
   MAX_BYTES, resolvePalette, serializeTheme, validateDescription, validateName, validateThemeBytes,
+  validateThemeObject,
 } from './theme-format.js';
 
 export const MAX_PENDING = 10;
@@ -76,27 +77,16 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
     return [400, { ok: false, error: 'Send the theme as multipart/form-data with "name" and "file".' }];
   }
 
+  const replace = form.get('replace');
+  if (replace != null) return replaceTheme(form, store, user, replace);
+
   const errors = [];
   const rawName = form.get('name');
   const name = validateName(typeof rawName === 'string' ? rawName : '');
   for (const message of name.errors) errors.push({ field: 'name', path: '', message });
 
-  const rawDescription = form.get('description');
-  const description = rawDescription == null || typeof rawDescription === 'string'
-    ? validateDescription(rawDescription || '')
-    : { ok: false, description: '', errors: ['Description must be text.'] };
-  for (const message of description.errors) errors.push({ field: 'description', path: '', message });
-
-  const file = form.get('file');
-  let result = null;
-  if (!file || typeof file === 'string') {
-    errors.push({ field: 'file', path: '', message: 'Choose a .json theme file.' });
-  } else if (file.size > MAX_BYTES) {
-    errors.push({ field: 'file', path: '', message: `File is ${file.size} bytes; the limit is ${MAX_BYTES} bytes (64 KiB).` });
-  } else {
-    result = validateThemeBytes(new Uint8Array(await file.arrayBuffer()));
-    for (const e of result.errors) errors.push({ field: 'file', ...e });
-  }
+  const description = readDescription(form, errors);
+  const result = await readFile(form, errors, { required: true });
 
   const warnings = result ? result.warnings : [];
   if (errors.length) return [422, { ok: false, error: 'The theme did not pass validation.', errors, warnings }];
@@ -147,13 +137,103 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
   return [201, { ok: true, theme: { id: row.id, slug: name.slug, name: name.name, status: 'pending' }, warnings }];
 });
 
+/** The form's description, checked; problems go into `errors`. */
+function readDescription(form, errors) {
+  const raw = form.get('description');
+  const description = raw == null || typeof raw === 'string'
+    ? validateDescription(raw || '')
+    : { ok: false, description: '', errors: ['Description must be text.'] };
+  for (const message of description.errors) errors.push({ field: 'description', path: '', message });
+  return description;
+}
+
+/** The form's theme file, validated (null when absent or too big); problems go into `errors`. */
+async function readFile(form, errors, { required }) {
+  const file = form.get('file');
+  if (!file || typeof file === 'string') {
+    if (required || (typeof file === 'string' && file)) errors.push({ field: 'file', path: '', message: 'Choose a .json theme file.' });
+    return null;
+  }
+  if (file.size > MAX_BYTES) {
+    errors.push({ field: 'file', path: '', message: `File is ${file.size} bytes; the limit is ${MAX_BYTES} bytes (64 KiB).` });
+    return null;
+  }
+  const result = validateThemeBytes(new Uint8Array(await file.arrayBuffer()));
+  for (const e of result.errors) errors.push({ field: 'file', ...e });
+  return result;
+}
+
+const sameColors = (a, b) => {
+  const ka = Object.keys(a || {}).sort();
+  const kb = Object.keys(b || {}).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && String(a[k]).toLowerCase() === String(b[k]).toLowerCase());
+};
+
+/**
+ * A new version of one of the caller's own uploads: form { replace: <id>,
+ * description, file? }. Without a file the colours stay as they are, so the
+ * description alone can change. The name, and so the address, stays.
+ *   pending / rejected  replaced in place, back to pending review
+ *   approved            kept live; the new version waits in `revision`
+ */
+async function replaceTheme(form, store, user, id) {
+  if (typeof id !== 'string' || !UUID_RE.test(id)) return [400, { ok: false, error: 'Missing or invalid theme id.' }];
+  const row = await store.getTheme(id);
+  if (!row || row.owner_id !== user.id) return [404, { ok: false, error: 'Theme not found, or it is not yours.' }];
+
+  const errors = [];
+  const description = readDescription(form, errors);
+  const result = await readFile(form, errors, { required: false });
+  const warnings = result ? result.warnings : [];
+  if (errors.length) return [422, { ok: false, error: 'The theme did not pass validation.', errors, warnings }];
+
+  let theme;
+  let checked;
+  if (result) {
+    theme = result.theme;
+    checked = result;
+  } else {
+    // Keep the colours: the current ones, or those of the update already waiting.
+    const from = row.status === 'approved' && row.revision ? row.revision : row;
+    checked = validateThemeObject({ base: from.base, colors: from.colors || {} });
+    if (!checked.ok) return [422, { ok: false, error: 'Choose a new theme file: the current one no longer passes the checks.', errors: checked.errors.map((e) => ({ field: 'file', ...e })), warnings: [] }];
+    theme = checked.theme;
+  }
+  const text = description.description || null;
+  const bytes = new TextEncoder().encode(serializeTheme(theme));
+  const fields = {
+    base: theme.base,
+    colors: theme.colors,
+    palette: resolvePalette(theme),
+    file_size: bytes.byteLength,
+    description: text,
+    validation: { warnings: checked.warnings },
+  };
+
+  if (row.status === 'approved') {
+    if (row.base === theme.base && sameColors(row.colors, theme.colors) && (row.description || null) === text) {
+      return [400, { ok: false, error: 'Nothing has changed. Choose a new file or edit the description.' }];
+    }
+    await store.uploadFile(PRIVATE_BUCKET, `${row.id}.next.json`, bytes, { upsert: true });
+    await store.updateThemeAsService(row.id, { revision: { ...fields, submitted_at: new Date().toISOString() }, revision_note: null });
+    return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: 'approved', update: 'pending' }, warnings: checked.warnings }];
+  }
+
+  if (row.status === 'rejected' && await store.countPending(user.id) >= MAX_PENDING) {
+    return [429, { ok: false, error: `You have ${MAX_PENDING} themes waiting for review. Wait for those to be reviewed first.` }];
+  }
+  await store.uploadFile(PRIVATE_BUCKET, `${row.id}.json`, bytes, { upsert: true });
+  await store.updateThemeAsService(row.id, { ...fields, status: 'pending', review_note: null, revision: null, revision_note: null });
+  return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: 'pending' }, warnings: checked.warnings }];
+}
+
 /**
  * POST JSON { id, action: "approve" | "reject" | "delete", note? } with the
  * user's access token. The database change runs as the user, so row-level
  * security decides who may do it (admins review; owners and admins delete).
  * Only after that succeeds does the service role move or remove files.
  */
-export const handleManage = endpoint(async (req, store, { token }) => {
+export const handleManage = endpoint(async (req, store, { token, user }) => {
   if (Number(req.headers.get('content-length') || 0) > MAX_JSON_BODY) {
     return [413, { ok: false, error: 'Request too large.' }];
   }
@@ -166,15 +246,18 @@ export const handleManage = endpoint(async (req, store, { token }) => {
   const { id, action } = body || {};
   const note = body && body.note != null ? String(body.note).trim() : null;
   if (typeof id !== 'string' || !UUID_RE.test(id)) return [400, { ok: false, error: 'Missing or invalid theme id.' }];
-  if (!['approve', 'reject', 'delete'].includes(action)) return [400, { ok: false, error: 'action must be approve, reject or delete.' }];
+  if (!ACTIONS.includes(action)) return [400, { ok: false, error: `action must be one of ${ACTIONS.join(', ')}.` }];
   if (note && note.length > NOTE_MAX) return [400, { ok: false, error: `Review note can be at most ${NOTE_MAX} characters.` }];
 
   const asUser = store.asUser(token);
+
+  if (UPDATE_ACTIONS.includes(action)) return manageUpdate(store, asUser, user, id, action, note);
 
   if (action === 'delete') {
     const row = await asUser.deleteTheme(id);
     if (!row) return [404, { ok: false, error: 'Theme not found, or you are not allowed to delete it.' }];
     await store.removeFile(PRIVATE_BUCKET, `${row.id}.json`).catch((e) => console.error(e));
+    await store.removeFile(PRIVATE_BUCKET, `${row.id}.next.json`).catch(() => {});
     if (row.status === 'approved') await store.removeFile(PUBLIC_BUCKET, `${row.slug}.json`).catch((e) => console.error(e));
     return [200, { ok: true, deleted: row.id }];
   }
@@ -197,3 +280,38 @@ export const handleManage = endpoint(async (req, store, { token }) => {
   }
   return [200, { ok: true, theme: row }];
 });
+
+const UPDATE_ACTIONS = ['approve_update', 'reject_update', 'cancel_update'];
+const ACTIONS = ['approve', 'reject', 'delete', ...UPDATE_ACTIONS];
+
+/**
+ * An update waiting on an approved theme. Admins approve or reject it; the
+ * owner (or an admin) can withdraw it. Approving publishes the new file under
+ * the same address, so likes and downloads carry over.
+ */
+async function manageUpdate(store, asUser, user, id, action, note) {
+  const row = await store.getTheme(id);
+  const admin = await asUser.isAdmin();
+  const allowed = action === 'cancel_update' ? row && (admin || row.owner_id === user.id) : admin;
+  if (!row || !allowed) return [404, { ok: false, error: 'Theme not found, or you are not allowed to change it.' }];
+  if (!row.revision) return [409, { ok: false, error: 'This theme has no update waiting.' }];
+
+  const next = `${row.id}.next.json`;
+  if (action === 'approve_update') {
+    const bytes = await store.downloadFile(PRIVATE_BUCKET, next);
+    if (row.status === 'approved') await store.uploadFile(PUBLIC_BUCKET, `${row.slug}.json`, bytes, { upsert: true });
+    await store.uploadFile(PRIVATE_BUCKET, `${row.id}.json`, bytes, { upsert: true });
+    const { base, colors, palette, file_size: fileSize, description, validation } = row.revision;
+    const revisedAt = new Date().toISOString();
+    await store.updateThemeAsService(row.id, {
+      base, colors, palette, file_size: fileSize, description: description || null, validation: validation || { warnings: [] },
+      revision: null, revision_note: null, revised_at: revisedAt,
+    });
+    await store.removeFile(PRIVATE_BUCKET, next).catch(() => {});
+    return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: row.status, palette, base, revised_at: revisedAt } }];
+  }
+
+  await store.updateThemeAsService(row.id, { revision: null, revision_note: action === 'reject_update' ? note || null : null });
+  await store.removeFile(PRIVATE_BUCKET, next).catch(() => {});
+  return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: row.status } }];
+}

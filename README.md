@@ -369,13 +369,38 @@ after sign-up, because users can edit that themselves.
    decides whether it is allowed. On approval, the file is copied to the
    public `themes` bucket.
 4. Owners can delete their own themes; admins can delete any.
-5. Approved themes appear on the site straight away, with no rebuild: the home
+5. Owners can send a **new version** from their profile (**Update** on an
+   upload: `upload.html?update=<id>`): a new file, a new description, or
+   both. The name and address stay the same, so likes and downloads carry
+   over.
+   - A pending or not approved upload is replaced and goes back into the
+     review queue.
+   - An approved theme stays live as it is. The new version waits in
+     `themes.revision` (file: `theme-uploads/<id>.next.json`) and shows in the
+     review queue's **Updates** tab. Approving it publishes the new file under
+     the same address; rejecting it keeps the published version and shows the
+     note to the owner. The owner can withdraw it until then.
+6. Approved themes appear on the site straight away, with no rebuild: the home
    page and theme pages load them from Supabase (`src/js/library.js`) and add
    them after the built-in themes in `themes/`, showing the creator's display
    name. Visitors can read only approved rows and their public columns, and
    the page checks every row again before showing it. If a slug matches a
    built-in theme, the built-in one wins. Unpublishing or deleting a theme
    removes it from the site on the next page load.
+
+## Theme editor
+
+`editor.html` makes a theme in the browser: 17 colour pickers grouped by
+what they colour (with hex fields, and opacity sliders for `shadow` and
+`tint`), the live preview, and the same checks as uploads, contrast included.
+It can start from the dark or light defaults or from any theme in the library
+(**Open in editor** on a theme page links to `editor.html?from=<slug>`).
+Work is kept in the browser's local storage as you go.
+
+When it looks right, **Download .json** saves the file for Spotifast, and
+**Upload to the library** opens the upload page with the theme already
+chosen. From the upload page (including when updating a theme), the editor
+link takes the current colours along and brings them back.
 
 ## Likes, downloads and profiles
 
@@ -396,6 +421,10 @@ and the home page can sort by them.
   their built-in themes (by `author` in `_meta.json`) and approved uploads
   (`public.themes_by_author`, matched ignoring case), with total likes and
   downloads.
+- **Your own profile** (`profile.html`) has three tabs: **Published**,
+  **Liked** (the themes you like, newest like first; only you can see it) and
+  **Uploads** (every upload with its review status, and Update, Withdraw
+  update and Delete). Link to a tab with `#published`, `#liked` or `#uploads`.
 - Deleting an upload deletes its likes and counts too, so a later theme with
   the same name starts from zero.
 
@@ -409,7 +438,9 @@ hides the counts and the Like button and reads uploads without descriptions.
 ### Reviewing uploads
 
 The review queue (`/admin/`) lists uploads by status: pending (oldest first),
-approved and not approved. Selecting one shows:
+approved, not approved, and **Updates** (new versions of published themes,
+oldest first; each shows the published and new colours side by side).
+Selecting one shows:
 
 - the uploader's description, if any;
 - the full interactive preview and the 17-colour palette;

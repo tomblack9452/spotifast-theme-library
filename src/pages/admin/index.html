@@ -12,7 +12,7 @@
   <main class="container">
     <section class="detail">
       <div class="hero detail-hero">
-        <a href="{{root}}upload.html" class="d-back"><span class="link-underline">Upload page</span></a>
+        <a href="{{root}}profile.html" class="d-back"><span class="link-underline">Your profile</span></a>
         <h1 class="hero-title">Review queue</h1>
         <p class="hero-desc">Check uploaded themes, then approve or reject them. Only approved themes appear in the library.</p>
       </div>
@@ -53,6 +53,7 @@
           <button type="button" class="queue-tab" data-filter="pending" aria-pressed="true">Pending <span data-count="pending">0</span></button>
           <button type="button" class="queue-tab" data-filter="approved" aria-pressed="false">Approved <span data-count="approved">0</span></button>
           <button type="button" class="queue-tab" data-filter="rejected" aria-pressed="false">Not approved <span data-count="rejected">0</span></button>
+          <button type="button" class="queue-tab" data-filter="updates" aria-pressed="false">Updates <span data-count="updates">0</span></button>
         </div>
         <p class="panel-note queue-empty" id="queue-empty" hidden></p>
         <ul class="mine-list" id="queue-list" aria-labelledby="queue-heading"></ul>
@@ -65,6 +66,10 @@
           <p class="panel-note" id="review-meta"></p>
           <p class="review-desc" id="review-desc" hidden></p>
           <p class="panel-note" id="review-history" hidden></p>
+          <div class="review-compare" id="review-compare" hidden>
+            <span>Published now</span><span class="mine-swatch" id="compare-now" aria-hidden="true"></span>
+            <span>Update</span><span class="mine-swatch" id="compare-next" aria-hidden="true"></span>
+          </div>
 
           <div class="checks review-checks">
             <h3 class="checks-title" id="review-checks-title">Checks</h3>

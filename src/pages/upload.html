@@ -12,8 +12,9 @@
   <main class="container">
     <section class="hero detail-hero">
       <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
-      <h1 class="hero-title">Upload a theme</h1>
-      <p class="hero-desc">Share your Spotifast theme. Files are checked automatically, then reviewed before they appear in the library.</p>
+      <h1 class="hero-title" id="upload-title">Upload a theme</h1>
+      <p class="hero-desc" id="upload-lead">Share your Spotifast theme. Files are checked automatically, then reviewed before they appear in the library.</p>
+      <p class="hero-aside" id="editor-aside">No file yet? <a href="editor.html" id="editor-link" class="link-underline">Make one in the theme editor</a>.</p>
     </section>
 
     <div class="panel" id="state-loading" role="status">
@@ -38,6 +39,7 @@
           <div class="field">
             <label for="theme-name">Theme name</label>
             <input class="input" id="theme-name" name="name" type="text" maxlength="48" autocomplete="off" required aria-describedby="name-hint name-error">
+            <p class="field-hint" id="name-locked" hidden>The name and address stay the same, so likes and downloads carry over.</p>
             <p class="field-hint" id="name-hint">Shown on the theme card, up to 48 characters. Its web address will be <code id="slug-preview">theme.html?theme=…</code></p>
             <p class="field-error" id="name-error" hidden></p>
           </div>
@@ -65,6 +67,7 @@
 
           <div class="panel-actions">
             <button type="submit" class="btn-white" id="submit" disabled>Submit for review</button>
+            <a class="text-btn" id="cancel-update" href="profile.html#uploads" hidden>Cancel</a>
           </div>
           <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
         </form>

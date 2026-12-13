@@ -33,6 +33,8 @@ function fakeStore({ reserved = [], failUpload = false } = {}) {
       themes.set(id, { ...row, id, status: 'pending' });
       return { id, slug: row.slug };
     },
+    async getTheme(id) { const t = themes.get(id); return t ? structuredClone(t) : null; },
+    async updateThemeAsService(id, fields) { Object.assign(themes.get(id), fields); },
     async deleteThemeAsService(id) { themes.delete(id); },
     async setStatusAsService(id, status) { themes.get(id).status = status; },
     async uploadFile(bucket, path, bytes, { upsert }) {
@@ -50,6 +52,7 @@ function fakeStore({ reserved = [], failUpload = false } = {}) {
     asUser(token) {
       const u = userOf(token);
       return {
+        async isAdmin() { return Boolean(u && u.admin); },
         async deleteTheme(id) {
           const t = themes.get(id);
           if (!t || !(u.admin || t.owner_id === u.id)) return null; // RLS: owner or admin
@@ -69,8 +72,9 @@ function fakeStore({ reserved = [], failUpload = false } = {}) {
 
 const GOOD = JSON.stringify({ base: 'dark', colors: { accent: '#FF0000', text: '#111111', window: '#121212' }, extra: undefined });
 
-function uploadReq({ token = 'tok-alice', name = 'My Theme', file = GOOD, headers = {}, description = null } = {}) {
+function uploadReq({ token = 'tok-alice', name = 'My Theme', file = GOOD, headers = {}, description = null, replace = null } = {}) {
   const form = new FormData();
+  if (replace !== null) form.set('replace', replace);
   if (name !== null) form.set('name', name);
   if (description !== null) form.set('description', description);
   if (file !== null) form.set('file', new Blob([file], { type: 'application/json' }), 'theme.json');
@@ -271,6 +275,99 @@ test('manage: input checks', async () => {
   assert.equal((await call(handleManage, manageReq({ id: 'bbbbbbbb-0000-0000-0000-000000000001', action: 'approve' }, null), store)).status, 401);
   const bad = new Request('https://fn.test', { method: 'POST', body: '{', headers: { authorization: 'Bearer tok-admin' } });
   assert.equal((await call(handleManage, bad, store)).status, 400);
+});
+
+/* ---------- updates ---------- */
+
+const NEW = JSON.stringify({ base: 'dark', colors: { accent: '#00ff88', text: '#ffffff', window: '#101010' } });
+
+test('update: a pending or rejected upload is replaced in place and goes back to review', async () => {
+  const store = fakeStore();
+  const id = await uploaded(store, { name: 'Neon', description: 'Old words' });
+  await call(handleManage, manageReq({ id, action: 'reject', note: 'Too dark' }), store);
+  const r = await call(handleUpload, uploadReq({ replace: id, file: NEW, description: 'New words', name: null }), store);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const row = store.themes.get(id);
+  assert.equal(row.status, 'pending');
+  assert.equal(row.review_note, null);
+  assert.equal(row.slug, 'neon');
+  assert.equal(row.description, 'New words');
+  assert.equal(row.palette.accent, '#00ff88');
+  assert.match(new TextDecoder().decode(store.files.get(`${PRIVATE_BUCKET}/${id}.json`)), /00ff88/);
+  assert.equal(store.themes.size, 1);
+});
+
+test('update: only the owner can send one, and the file is still checked', async () => {
+  const store = fakeStore();
+  const id = await uploaded(store, { name: 'Neon' });
+  assert.equal((await call(handleUpload, uploadReq({ token: 'tok-bob', replace: id, file: NEW }), store)).status, 404);
+  assert.equal((await call(handleUpload, uploadReq({ replace: 'not-a-uuid', file: NEW }), store)).status, 400);
+  const bad = await call(handleUpload, uploadReq({ replace: id, file: '{"base":"dim"}' }), store);
+  assert.equal(bad.status, 422);
+  assert.equal(store.themes.get(id).palette.accent, '#ff0000');
+});
+
+test('update: an approved theme stays live until the update is approved, keeping its address', async () => {
+  const store = fakeStore();
+  const id = await uploaded(store, { name: 'Neon' });
+  await call(handleManage, manageReq({ id, action: 'approve' }), store);
+  const live = store.files.get(`${PUBLIC_BUCKET}/neon.json`);
+
+  const same = await call(handleUpload, uploadReq({ replace: id, file: GOOD }), store);
+  assert.equal(same.status, 400, 'nothing changed');
+
+  const r = await call(handleUpload, uploadReq({ replace: id, file: NEW, description: 'Brighter' }), store);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.theme.update, 'pending');
+  let row = store.themes.get(id);
+  assert.equal(row.status, 'approved');
+  assert.equal(row.palette.accent, '#ff0000', 'the published version is unchanged');
+  assert.equal(row.revision.palette.accent, '#00ff88');
+  assert.equal(row.revision.description, 'Brighter');
+  assert.deepEqual(store.files.get(`${PUBLIC_BUCKET}/neon.json`), live);
+  assert.ok(store.files.has(`${PRIVATE_BUCKET}/${id}.next.json`));
+
+  assert.equal((await call(handleManage, manageReq({ id, action: 'approve_update' }, 'tok-alice'), store)).status, 404, 'owners cannot approve');
+  const ok = await call(handleManage, manageReq({ id, action: 'approve_update' }), store);
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  row = store.themes.get(id);
+  assert.equal(row.revision, null);
+  assert.equal(row.slug, 'neon');
+  assert.equal(row.palette.accent, '#00ff88');
+  assert.equal(row.description, 'Brighter');
+  assert.ok(row.revised_at);
+  assert.match(new TextDecoder().decode(store.files.get(`${PUBLIC_BUCKET}/neon.json`)), /00ff88/);
+  assert.ok(!store.files.has(`${PRIVATE_BUCKET}/${id}.next.json`));
+  assert.equal((await call(handleManage, manageReq({ id, action: 'approve_update' }), store)).status, 409);
+});
+
+test('update: description only, rejecting and withdrawing an update', async () => {
+  const store = fakeStore();
+  const id = await uploaded(store, { name: 'Neon' });
+  await call(handleManage, manageReq({ id, action: 'approve' }), store);
+
+  const words = await call(handleUpload, uploadReq({ replace: id, file: null, description: 'Just words' }), store);
+  assert.equal(words.status, 200, JSON.stringify(words.body));
+  assert.equal(store.themes.get(id).revision.description, 'Just words');
+  assert.equal(store.themes.get(id).revision.palette.accent, '#ff0000');
+
+  const no = await call(handleManage, manageReq({ id, action: 'reject_update', note: 'Please keep it short' }), store);
+  assert.equal(no.status, 200);
+  assert.equal(store.themes.get(id).revision, null);
+  assert.equal(store.themes.get(id).revision_note, 'Please keep it short');
+  assert.equal(store.themes.get(id).status, 'approved');
+
+  await call(handleUpload, uploadReq({ replace: id, file: NEW }), store);
+  assert.equal((await call(handleManage, manageReq({ id, action: 'cancel_update' }, 'tok-bob'), store)).status, 404);
+  assert.equal((await call(handleManage, manageReq({ id, action: 'cancel_update' }, 'tok-alice'), store)).status, 200);
+  assert.equal(store.themes.get(id).revision, null);
+  assert.equal(store.themes.get(id).revision_note, null);
+  assert.ok(!store.files.has(`${PRIVATE_BUCKET}/${id}.next.json`));
+
+  // Deleting removes a waiting update's file too.
+  await call(handleUpload, uploadReq({ replace: id, file: NEW }), store);
+  await call(handleManage, manageReq({ id, action: 'delete' }, 'tok-alice'), store);
+  assert.equal(store.files.size, 0);
 });
 
 test('CORS: restricted to configured origins when set', () => {

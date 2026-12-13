@@ -92,9 +92,32 @@ const COVERS = new URL('../img/covers/', import.meta.url).href;
 export function hydrateArt(root) {
   root.querySelectorAll('[data-s]').forEach((el) => {
     const gen = art(+el.dataset.s);
-    el.style.backgroundImage = el.dataset.img ? `url("${COVERS}${el.dataset.img}.webp"), ${gen}` : gen;
+    el.style.backgroundImage = gen;
+    if (!el.dataset.img) return;
+    // Card miniatures fetch their covers only when the card is near the
+    // screen; everything else gets its cover straight away.
+    const mini = lazyCovers && el.closest('.mini');
+    if (mini) {
+      if (!mini.dataset.lazy) { mini.dataset.lazy = '1'; lazyCovers.observe(mini); }
+    } else {
+      paintCover(el);
+    }
   });
 }
+
+function paintCover(el) {
+  el.style.backgroundImage = `url("${COVERS}${el.dataset.img}.webp"), ${art(+el.dataset.s)}`;
+}
+
+const lazyCovers = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver((entries, io) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      io.unobserve(e.target);
+      e.target.querySelectorAll('[data-img]').forEach(paintCover);
+    }
+  }, { rootMargin: '600px 0px' })
+  : null;
 
 /** data-s (and data-img when a real cover exists) for one cover element. */
 const coverAttrs = (seed, img) => `data-s="${seed}"${img ? ` data-img="${img}"` : ''}`;

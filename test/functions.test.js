@@ -201,6 +201,22 @@ test('upload: oversized request body is refused before parsing', async () => {
   assert.equal(r.status, 413);
 });
 
+test('a body that grows past the limit is refused even without Content-Length', async () => {
+  // A streamed (chunked) body carries no Content-Length, so the size has to be
+  // counted as it arrives.
+  const streamed = (bytes) => new ReadableStream({
+    pull(c) { const n = Math.min(bytes, 16 * 1024); if (!n) { c.close(); return; } bytes -= n; c.enqueue(new Uint8Array(n).fill(97)); },
+  });
+  const req = (url, size, type) => new Request(url, {
+    method: 'POST', duplex: 'half', body: streamed(size),
+    headers: { authorization: 'Bearer tok-alice', 'content-type': type },
+  });
+  const up = await call(handleUpload, req('https://x/upload-theme', 600 * 1024, 'multipart/form-data; boundary=x'), fakeStore());
+  assert.equal(up.status, 413);
+  const manage = await call(handleManage, req('https://x/manage-theme', 64 * 1024, 'application/json'), fakeStore());
+  assert.equal(manage.status, 413);
+});
+
 test('upload: names already used in the repo or the database are refused', async () => {
   const store = fakeStore({ reserved: ['gore-red'] });
   assert.equal((await call(handleUpload, uploadReq({ name: 'Gore Red' }), store)).status, 409);

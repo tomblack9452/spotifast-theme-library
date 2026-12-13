@@ -32,6 +32,32 @@ export function corsHeaders(req, allowedOrigins = []) {
   };
 }
 
+/**
+ * The request body, or null once it passes `max` bytes. Counts what actually
+ * arrives, so a missing or wrong Content-Length cannot get round the limit.
+ */
+export async function readLimited(req, max) {
+  if (Number(req.headers.get('content-length') || 0) > max) return null;
+  if (!req.body) return new Uint8Array(0);
+  const reader = req.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.byteLength; }
+  return out;
+}
+
 const json = (status, body, headers) =>
   new Response(JSON.stringify(body), { status, headers: { ...headers, 'content-type': 'application/json; charset=utf-8' } });
 
@@ -68,12 +94,13 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
   if (!user.username) {
     return [403, { ok: false, code: 'needs_name', error: 'Choose a display name before uploading. It is shown as the author of your themes.' }];
   }
-  if (Number(req.headers.get('content-length') || 0) > MAX_UPLOAD_BODY) {
+  const raw = await readLimited(req, MAX_UPLOAD_BODY);
+  if (!raw) {
     return [413, { ok: false, error: `Upload is too large. Theme files can be at most ${MAX_BYTES} bytes (64 KiB).` }];
   }
   let form;
   try {
-    form = await req.formData();
+    form = await new Response(raw, { headers: { 'content-type': req.headers.get('content-type') || '' } }).formData();
   } catch {
     return [400, { ok: false, error: 'Send the theme as multipart/form-data with "name" and "file".' }];
   }
@@ -251,12 +278,11 @@ async function replaceTheme(form, store, user, id) {
  * Only after that succeeds does the service role move or remove files.
  */
 export const handleManage = endpoint(async (req, store, { token, user }) => {
-  if (Number(req.headers.get('content-length') || 0) > MAX_JSON_BODY) {
-    return [413, { ok: false, error: 'Request too large.' }];
-  }
+  const raw = await readLimited(req, MAX_JSON_BODY);
+  if (!raw) return [413, { ok: false, error: 'Request too large.' }];
   let body;
   try {
-    body = await req.json();
+    body = JSON.parse(new TextDecoder().decode(raw));
   } catch {
     return [400, { ok: false, error: 'Send JSON: { "id": "...", "action": "approve" | "reject" | "delete" }.' }];
   }

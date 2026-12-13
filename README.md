@@ -6,6 +6,11 @@ A community site for custom themes for [Spotifast](https://github.com/crmne/spot
 the desktop Spotify client. Browse themes with a live preview, download the
 `.json` file, and upload your own for review.
 
+> **Not affiliated with Spotifast.** This is an independent, community-run
+> library of custom themes. It has no connection to the Spotifast project or
+> its developers, or to Spotify. For the app itself, see
+> [spotifast.rocks](https://spotifast.rocks/).
+
 - **Front end:** plain HTML, CSS and JavaScript, built by a small Node script and
   hosted on GitHub Pages.
 - **Backend:** Supabase: sign-in with GitHub, Google or email, Postgres for uploaded theme metadata,
@@ -172,6 +177,24 @@ then open **Google Auth Platform** and click **Get started**:
 In Supabase, open **Authentication → Sign In / Providers → Google**, turn it on,
 and paste the client ID and secret.
 
+**Show your own site on Google's sign-in screen (recommended).** By default
+Google's account chooser says "to continue to `<project-ref>.supabase.co`",
+because Google returns visitors to Supabase. The site can instead ask Google
+for an ID token itself and return to its own profile page, so the chooser
+names your site:
+
+1. In the Google client (**Clients →** your client), add these **Authorized
+   redirect URIs**: `https://<your-domain>/profile.html`, and for local
+   testing `http://127.0.0.1:8080/profile.html` and
+   `http://localhost:8080/profile.html`. Keep the Supabase one.
+2. Put the client ID (not the secret) in `site.config.json` as
+   `"googleClientId"`, or set `GOOGLE_CLIENT_ID` when building.
+
+The site then sends the token to Supabase (`signInWithIdToken`), which checks
+it was issued for that client ID, with a one-time nonce. Leave
+`googleClientId` empty to use Supabase's own Google flow. Once Google has
+verified your branding, the chooser shows the app name instead of the domain.
+
 ### 4. Add email and password accounts (optional)
 
 People can create an account with an email address, a username and a
@@ -297,14 +320,18 @@ select username, role from public.profiles where role = 'admin';
 Admin rights are checked by the database itself (row-level security), not by
 hiding pages. There is deliberately no way to change a role through the API.
 
-Once you are an admin, the upload page shows a **Review queue** link, which
+Once you are an admin, your profile page shows a **Review queue** link, which
 goes to `/admin/`.
 
 ## Accounts and display names
 
 People sign in with GitHub, Google, or an email and password account. The
-sign-in box on the upload and admin pages has **Log in** and **Create
-account** tabs; link to `upload.html#create-account` to open the second one.
+sign-in box (on the profile page, which the header's **Login** button opens,
+and on the upload and admin pages) has **Log in** and **Create account**
+tabs; link to `profile.html#create-account` to open the second one. Signed
+in, **Login** reads **Profile**: `profile.html` then shows **Your themes**,
+with the account, totals, published themes and every upload with its review
+status. **Upload theme**, beside it in the header, opens the upload form.
 Email accounts can log in before confirming their address: the site shows
 them as logged in, waiting for confirmation, with a button to resend the
 email. Supabase gives them no session until they follow the link, so they
@@ -319,7 +346,7 @@ The theme author shown on the site is their **display name**, stored in
   if someone else took it in the meantime, they choose another after signing
   in.
 - Google users choose one before their first upload. Anyone can change
-  theirs on the upload page. Their uploaded themes follow the change.
+  theirs on their profile page. Their uploaded themes follow the change.
 - Names are 2 to 39 letters, numbers, hyphens or underscores, unique ignoring
   case. A few, like `admin` and `spotifast`, are reserved.
 
@@ -390,7 +417,7 @@ approved and not approved. Selecting one shows:
   warnings;
 - an error if a theme in `themes/` already uses the same address. Approving is
   blocked until the uploader renames it;
-- a note field. The uploader sees the note on their upload page.
+- a note field. The uploader sees the note on their profile page.
 
 From there you can **approve**, **reject** (or **unpublish** an approved
 theme), **delete**, or download the file to inspect it. After each decision the

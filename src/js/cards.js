@@ -38,7 +38,8 @@ const stat = (kind, icon) =>
  * HTML for one card. `theme` is a manifest entry:
  * { slug, name, base, author, palette, file } where file is the download URL
  * and author (optional) is the creator's display name, without the "@".
- * Counts start hidden; setCardStats() fills them in once they are loaded.
+ * The counts row keeps its space (invisible) until setCardStats() fills it
+ * in, so cards do not jump when the counts arrive.
  */
 export function cardHTML(theme, { root = '' } = {}) {
   if (!isSlug(theme.slug)) throw new Error(`Invalid slug: ${theme.slug}`);
@@ -61,7 +62,7 @@ export function cardHTML(theme, { root = '' } = {}) {
     <a class="theme-name-link" href="${href}" tabindex="-1"><h2 class="theme-name">${name}</h2></a>
     <span class="theme-base">${base === 'light' ? 'Light' : 'Dark'}</span>
   </div>
-${author}  <p class="theme-stats" hidden>${stat('likes', HEART_SVG)}${stat('downloads', DOWNLOAD_SVG)}</p>
+${author}  <p class="theme-stats is-loading">${stat('likes', HEART_SVG)}${stat('downloads', DOWNLOAD_SVG)}</p>
   </div>
   <a class="btn-card-download" href="${file}" download="${downloadName(theme.slug)}" data-download="${theme.slug}" aria-label="Download ${name}">Download</a>
 </article>`;
@@ -71,6 +72,7 @@ ${author}  <p class="theme-stats" hidden>${stat('likes', HEART_SVG)}${stat('down
 export function setCardStats(card, stats) {
   const row = card.querySelector('.theme-stats');
   if (!row) return;
+  row.classList.remove('is-loading');
   row.hidden = !stats;
   if (!stats) return;
   for (const kind of ['likes', 'downloads']) {

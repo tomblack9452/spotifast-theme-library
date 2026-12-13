@@ -4,7 +4,7 @@
 // admin pages. Other pages read the stored session directly, so the header can
 // show "My themes" without the library.
 
-import { SUPABASE_KEY, SUPABASE_URL } from './config.js';
+import { GOOGLE_CLIENT_ID, SUPABASE_KEY, SUPABASE_URL } from './config.js';
 
 export const backendConfigured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
@@ -66,9 +66,78 @@ const returnUrl = (page) => new URL(page, location.href).href.replace(/[?#].*$/,
 /** Start a GitHub or Google login; comes back to `page` (relative to the current page). */
 export async function signInWith(provider, page) {
   if (!['github', 'google'].includes(provider)) throw new Error(`Unknown provider ${provider}`);
+  if (provider === 'google' && GOOGLE_CLIENT_ID) { await startGoogle(); return; }
   const client = await getClient();
   const { error } = await client.auth.signInWithOAuth({ provider, options: { redirectTo: returnUrl(page) } });
   if (error) throw error;
+}
+
+/*
+ * Google sign-in without passing through Supabase's address.
+ *
+ * With Supabase's own Google flow, Google's account chooser says "to continue
+ * to <project>.supabase.co", because that is where Google sends the visitor
+ * back. Here the site asks Google for an ID token itself, comes back to
+ * profile.html, and hands the token to Supabase (signInWithIdToken), so
+ * Google names this site instead. Needs the OAuth client ID in the site
+ * config and profile.html among the client's authorized redirect URIs.
+ *
+ * A random nonce ties the token to this attempt: Google gets its SHA-256 and
+ * puts that in the token; Supabase gets the original and checks the two match.
+ * A random state, kept in this tab, rejects responses this tab did not ask for.
+ */
+const GOOGLE_KEY = 'sf-google';
+const GOOGLE_PAGE = 'profile.html';
+
+const randomHex = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** The profile page's address from any page of the site (admin/ is one folder down). */
+const googleReturnUrl = () => new URL(document.querySelector('[data-login]')?.getAttribute('href') || GOOGLE_PAGE, location.href)
+  .href.replace(/[?#].*$/, '');
+
+async function startGoogle() {
+  const nonce = randomHex(32);
+  const state = randomHex(16);
+  sessionStorage.setItem(GOOGLE_KEY, JSON.stringify({ nonce, state, at: Date.now() }));
+  // Come back to this page once signed in, if it is not the profile page.
+  const back = googleReturnUrl();
+  if (location.href.replace(/[?#].*$/, '') !== back) setReturnTo(location.href);
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: back,
+    response_type: 'id_token',
+    scope: 'openid email profile',
+    nonce: await sha256Hex(nonce),
+    state,
+    prompt: 'select_account',
+  });
+  location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+}
+
+/**
+ * Finish a Google sign-in when this page is the return from one
+ * (#id_token=...&state=... or #error=...). Resolves to an error message for
+ * the visitor, or null (signed in, or not a Google return).
+ */
+async function finishGoogle(client) {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (!hash.has('state') || !(hash.has('id_token') || hash.has('error'))) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(GOOGLE_KEY) || 'null');
+    sessionStorage.removeItem(GOOGLE_KEY);
+  } catch { /* private mode */ }
+  if (hash.has('error')) return 'Sign-in did not complete. Please try again.';
+  if (!saved || saved.state !== hash.get('state') || !(Date.now() - saved.at < 15 * 60 * 1000)) {
+    return 'That sign-in link was not started here, or took too long. Please try again.';
+  }
+  const { error } = await client.auth.signInWithIdToken({ provider: 'google', token: hash.get('id_token'), nonce: saved.nonce });
+  return error ? 'Google sign-in did not complete. Please try again.' : null;
 }
 
 /** Captcha token for a request, when the Turnstile widget gave one. */
@@ -156,6 +225,8 @@ export async function currentSession() {
 
   if (params.has('error') || params.has('error_description')) {
     error = 'Sign-in did not complete. Please try again.';
+  } else if (location.hash.includes('state=')) {
+    error = await finishGoogle(client);
   } else if (params.has('token_hash')) {
     const type = OTP_TYPES.includes(params.get('type')) ? params.get('type') : 'email';
     const { error: e } = await client.auth.verifyOtp({ token_hash: params.get('token_hash'), type });

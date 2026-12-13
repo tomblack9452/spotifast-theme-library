@@ -44,17 +44,23 @@ export function initHeader() {
 }
 
 /**
- * Header Login button: a link to the upload page, which offers the sign-in
- * choices (GitHub, Google, email). Signed in, it reads "My themes"; logged in
- * to an email account that is not confirmed yet, "Confirm email".
+ * Header Login button: a link to the profile page, which offers the sign-in
+ * choices (GitHub, Google, email) when signed out. Signed in, it reads
+ * "Profile"; logged in to an email account that is not confirmed yet,
+ * "Confirm email". Upload theme sits beside it.
  */
 function initLogin() {
   const link = document.querySelector('[data-login]');
   if (!link) return;
-  if (!backendConfigured) { link.hidden = true; return; }
+  if (!backendConfigured) {
+    link.hidden = true;
+    const upload = document.querySelector('[data-upload-link]');
+    if (upload) upload.hidden = true;
+    return;
+  }
   // A sign-in email link that landed on a page without the sign-in block (for
   // example the home page, if Supabase fell back to the Site URL): finish it on
-  // the upload page.
+  // the profile page.
   const params = new URLSearchParams(location.search);
   if (params.has('token_hash') && !document.querySelector('[data-signin]')) {
     location.replace(link.href.replace(/[?#].*$/, '') + location.search);
@@ -72,7 +78,7 @@ export function refreshLogin() {
   if (!link || !backendConfigured) return;
   // An email account waiting for confirmation counts as logged in, with
   // nothing to do until the address is confirmed.
-  link.querySelector('.link-underline').textContent = storedUser() ? 'My themes' : pendingEmail() ? 'Confirm email' : 'Login';
+  link.querySelector('.link-underline').textContent = storedUser() ? 'Profile' : pendingEmail() ? 'Confirm email' : 'Login';
 }
 
 /* ---------- light and dark mode ---------- */
@@ -96,6 +102,12 @@ function initThemeSwitch() {
   };
   sync();
   btn.addEventListener('click', () => {
+    // Cross-fade the colours instead of flipping them in one frame.
+    if (!reducedMotion) {
+      root.classList.add('theme-fade');
+      clearTimeout(btn.fadeTimer);
+      btn.fadeTimer = setTimeout(() => root.classList.remove('theme-fade'), 400);
+    }
     root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
     try { localStorage.setItem(THEME_KEY, root.dataset.theme); } catch { /* private mode */ }
     sync();

@@ -2,7 +2,7 @@
 <html lang="en" class="no-js">
 <head>
 {{> head}}
-  <title>Creator — spotifast themes</title>
+  <title>Profile — spotifast themes</title>
   <meta name="description" content="A creator's Spotifast themes, with their likes and downloads.">
 </head>
 <body>
@@ -12,8 +12,11 @@
     <section class="detail profile" id="profile">
       <div class="hero detail-hero">
         <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
-        <h1 class="hero-title" id="p-name">Creator</h1>
-        <p class="hero-desc" id="p-meta">Loading themes…</p>
+        <h1 class="hero-title" id="p-name">Profile</h1>
+        <p class="hero-desc" id="p-meta">Loading…</p>
+        <div class="hero-cta-wrap" id="p-own-actions" hidden>
+          <a class="btn-hero-dark" href="upload.html">Upload theme</a>
+        </div>
         <dl class="p-totals" id="p-totals" hidden>
           <div><dt>Themes</dt><dd id="p-themes">0</dd></div>
           <div><dt>Likes</dt><dd id="p-likes">0</dd></div>
@@ -23,8 +26,27 @@
       </div>
     </section>
 
-    <section class="themes-section profile-themes" aria-label="Themes by this creator">
+    <div class="panel" id="p-signed-out" hidden>
+      <p class="panel-note signin-lead">Log in to see your themes, upload new ones and like the ones you love.</p>
+{{> signin}}
+    </div>
+
+    <div class="panel" id="p-account" hidden>
+{{> account}}
+    </div>
+
+    <section class="themes-section profile-themes" id="p-published" aria-labelledby="p-published-heading" hidden>
+      <h2 class="profile-heading" id="p-published-heading">Published</h2>
       <div class="theme-grid" id="theme-grid"></div>
+      <p class="panel-note profile-empty" id="p-empty" hidden></p>
+    </section>
+
+    <section class="panel mine" id="p-uploads" aria-labelledby="mine-heading" hidden>
+      <h2 class="mine-heading" id="mine-heading">Your uploads</h2>
+      <p class="panel-note">Every theme you have uploaded, with its review status. Only you can see uploads that are pending or not approved.</p>
+      <p class="panel-note" id="mine-empty" hidden>You have not uploaded any themes yet. <a href="upload.html">Upload one</a>.</p>
+      <ul class="mine-list" id="mine-list"></ul>
+      <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
     </section>
   </main>
 

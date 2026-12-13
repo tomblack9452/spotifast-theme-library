@@ -20,10 +20,13 @@ let cardObserver = null;
 if (canReveal) {
   cardObserver = new IntersectionObserver((entries) => {
     const cards = allCards().filter((c) => !c.classList.contains('is-hidden'));
+    // Stagger along each row: the delay follows the card's column, however
+    // many columns the screen has (1 on phones, up to 6 on wide screens).
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length || 1;
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       const card = entry.target;
-      const fieldDelay = (Math.max(0, cards.indexOf(card)) % 6) * 80;
+      const fieldDelay = columns > 1 ? (Math.max(0, cards.indexOf(card)) % columns) * 70 : 0;
       const field = card.querySelector('.theme-field');
       const swatch = card.querySelector('.theme-swatch');
       if (field) field.style.transitionDelay = `${fieldDelay}ms`;
@@ -59,6 +62,7 @@ onceVisible(install, (el) => el.classList.add('is-visible'), 0.2);
 const entries = [];
 const bySlug = new Map();
 let stats = null;
+let statsLoaded = false; // stats stays null when counts are unavailable
 
 function addEntry(theme, card) {
   const text = [theme.name, theme.author ? `@${theme.author}` : '', theme.description || ''].join('\n').toLowerCase();
@@ -91,8 +95,48 @@ const SORTS = {
   name: (a, b) => a.theme.name.localeCompare(b.theme.name, 'en', { sensitivity: 'base' }) || a.order - b.order,
 };
 
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+/** Where each shown card is now, to animate from after a change. */
+function positions() {
+  const map = new Map();
+  for (const e of entries) {
+    if (e.card.classList.contains('is-hidden')) continue;
+    map.set(e.card, e.card.getBoundingClientRect());
+    for (const a of e.card.getAnimations()) a.cancel();
+  }
+  return map;
+}
+
+/**
+ * Animate cards from their old places to their new ones (FLIP), and fade in
+ * cards that were filtered out. Only cards near the screen move; the rest
+ * just appear in place.
+ */
+function glide(before) {
+  const near = (r) => r.bottom > -200 && r.top < innerHeight + 200;
+  for (const e of entries) {
+    const card = e.card;
+    if (card.classList.contains('is-hidden') || !card.classList.contains('is-visible')) continue;
+    const now = card.getBoundingClientRect();
+    const old = before.get(card);
+    if (!old) {
+      if (near(now)) card.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+      continue;
+    }
+    const dx = old.left - now.left;
+    const dy = old.top - now.top;
+    if ((dx || dy) && (near(old) || near(now))) {
+      card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 380, easing: EASE });
+    }
+  }
+}
+
+const viewAll = document.getElementById('view-all-link');
+
 /** Filter, sort and show the cards from the toolbar's state. */
-function update({ announce = true } = {}) {
+function update({ announce = true, animate = true } = {}) {
+  const before = animate && canReveal ? positions() : null;
   const query = search.value.trim().toLowerCase();
   const words = query.split(/\s+/).filter(Boolean);
   const sorted = [...entries].sort(SORTS[sort.value] || SORTS.featured);
@@ -104,6 +148,9 @@ function update({ announce = true } = {}) {
     grid.insertBefore(e.card, empty); // reorder; the "no themes" message stays last
   }
   empty.classList.toggle('is-shown', visible === 0);
+  if (before) glide(before);
+  // "Show all themes" under the grid, while a search or filter hides some.
+  if (viewAll) viewAll.parentElement.hidden = !(query || base !== 'all');
   if (announce) {
     status.textContent = query || base !== 'all' ? `${visible} ${visible === 1 ? 'theme' : 'themes'} found` : '';
   }
@@ -133,9 +180,32 @@ if (headerInput) {
   });
 }
 
+if (viewAll) {
+  viewAll.querySelector('span').textContent = 'Show all themes';
+  viewAll.addEventListener('click', (e) => {
+    e.preventDefault();
+    base = 'all';
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.baseFilter === 'all')));
+    setQuery('', null);
+    document.getElementById('themes').scrollIntoView({ behavior: canReveal ? 'smooth' : 'auto' });
+    search.focus({ preventScroll: true });
+  });
+  viewAll.parentElement.hidden = true;
+}
+
+/* ---- the toolbar stays at the top of the screen while scrolling the gallery ---- */
+const toolbar = document.getElementById('gallery-toolbar');
+if (toolbar && 'IntersectionObserver' in window) {
+  const sentinel = document.createElement('div');
+  sentinel.setAttribute('aria-hidden', 'true');
+  toolbar.before(sentinel);
+  new IntersectionObserver(([e]) => toolbar.classList.toggle('is-stuck', !e.isIntersecting && e.boundingClientRect.top < 0))
+    .observe(sentinel);
+}
+
 // Arriving from another page's search: /?q=term#themes
 const q = new URLSearchParams(location.search).get('q');
-if (q) setQuery(q.slice(0, 100), null);
+if (q) { search.value = q.slice(0, 100); setQuery(search.value, null); }
 
 /* ---- counts ---- */
 trackDownloads(grid, (slug, total) => {
@@ -147,12 +217,13 @@ trackDownloads(grid, (slug, total) => {
 
 loadStats().then((map) => {
   stats = map;
+  statsLoaded = true;
   showStats(grid, stats);
   if (!stats) {
     // Without counts, sorting by them would do nothing.
     for (const value of ['downloads', 'likes']) sort.querySelector(`option[value="${value}"]`).disabled = true;
   }
-  if (sort.value !== 'featured') update({ announce: false });
+  if (sort.value !== 'featured') update({ announce: false, animate: false });
 });
 
 /* ---- approved uploads ---- */
@@ -163,8 +234,8 @@ loadApprovedThemes(readManifest().map((t) => t.slug)).then((uploads) => {
     hydrateArt(card);
     grid.insertBefore(card, empty);
     addEntry(theme, card);
-    if (stats) setCardStats(card, statsFor(stats, theme.slug));
+    if (statsLoaded) setCardStats(card, stats && statsFor(stats, theme.slug));
     revealCard(card);
   }
-  update({ announce: false });
+  update({ announce: false, animate: false });
 });

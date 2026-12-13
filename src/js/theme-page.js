@@ -84,7 +84,8 @@ function render(t) {
 /* ---------------- likes and downloads ---------------- */
 
 function initStats(t) {
-  if (!backendConfigured) return;
+  const loaded = () => ['d-like', 'd-stats'].forEach((id) => $(id).classList.remove('is-loading'));
+  if (!backendConfigured) { loaded(); $('d-like').hidden = true; $('d-stats').hidden = true; return; }
   let counts = null;
   let liked = false;
   let busy = false;
@@ -108,6 +109,7 @@ function initStats(t) {
     // The like button needs the stats table: without it (backend down, or not
     // migrated yet) it stays hidden.
     btn.hidden = !counts;
+    loaded();
     paint();
   });
 
@@ -121,7 +123,7 @@ function initStats(t) {
     if (!storedUser() || !(await hasSession())) {
       // Log in on the upload page, then come back here.
       setReturnTo(location.href);
-      location.href = 'upload.html';
+      location.href = 'profile.html';
       return;
     }
     busy = true;

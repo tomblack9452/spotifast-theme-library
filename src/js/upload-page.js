@@ -1,6 +1,6 @@
 // Upload page: sign-in (GitHub, Google or email), choosing a display name,
-// theme upload with instant validation and a live preview, and the signed-in
-// user's own themes (status, review note, delete).
+// and theme upload with instant validation and a live preview. The user's
+// own uploads (status, review note, delete) are on their profile page.
 //
 // The checks here are for quick feedback only; the upload-theme function runs
 // the same rules again on the server, and the database enforces them too.
@@ -8,13 +8,14 @@
 
 import { initHeader, readManifest, refreshLogin } from './site.js';
 import {
-  accessToken, backendConfigured, callFunction, currentSession, getClient, isAdmin, loadProfile, safeAvatar,
-  setDisplayName, signOut, takeReturnTo,
+  accessToken, backendConfigured, callFunction, currentSession, loadProfile, takeReturnTo,
 } from './backend.js';
+import { initAccount } from './account.js';
+import { loadMyUploads } from './my-uploads.js';
 import { initSignIn } from './signin.js';
 import {
-  DESCRIPTION_MAX_LENGTH, MAX_BYTES, SWATCH_KEYS, isHex, nameFromSlug, resolvePalette, slugify, suggestDisplayName,
-  validateDescription, validateDisplayName, validateName, validateThemeBytes,
+  DESCRIPTION_MAX_LENGTH, MAX_BYTES, nameFromSlug, resolvePalette, slugify, validateDescription, validateName,
+  validateThemeBytes,
 } from './theme-format.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
@@ -62,95 +63,31 @@ async function main() {
     profile = { username: null, avatar_url: null, role: 'user' };
   }
   show('state-signed-in');
-  renderAccount();
-  setupNameForm();
-  setupForm();
-  if (!profile.username) openNameForm({ required: true });
-  loadMine();
-  isAdmin().then((admin) => { $('admin-link').hidden = !admin; }).catch(() => {});
-}
-
-/* ---------------- account ---------------- */
-
-function renderAccount() {
-  const meta = session.user.user_metadata || {};
-  $('me-name').textContent = profile.username ? `@${profile.username}` : (session.user.email || 'your account');
-  const avatar = safeAvatar(profile.avatar_url) || safeAvatar(meta.avatar_url);
-  if (avatar) {
-    $('me-avatar').src = avatar;
-    $('me-avatar').hidden = false;
-  }
-  $('rename').hidden = !profile.username;
-}
-
-/* ---------------- display name ---------------- */
-
-function setupNameForm() {
-  $('sign-out').addEventListener('click', async () => {
-    await signOut().catch(() => {});
-    location.reload();
+  const account = initAccount({
+    session,
+    profile,
+    onOpen: () => { $('upload-form').hidden = true; $('upload-preview').hidden = true; },
+    onClose: () => { $('upload-form').hidden = false; renderPreview(); },
+    onSaved: (name, first) => {
+      $('upload-form').hidden = false;
+      renderPreview();
+      setStatus(first ? `Saved. You are @${name}. You can upload themes now.` : `Saved. You are now @${name}.`, 'ok');
+      (first ? $('theme-name') : $('rename')).focus();
+    },
   });
-  $('rename').addEventListener('click', () => openNameForm({ required: false }));
-  $('name-cancel').addEventListener('click', closeNameForm);
-  $('display-name').addEventListener('input', () => { nameFieldError(''); updateNamePreview(); });
-  $('name-form').addEventListener('submit', (e) => { e.preventDefault(); saveName(); });
+  setupForm();
+  if (!profile.username) account.openNameForm({ required: true });
+  loadMine();
 }
 
-function openNameForm({ required }) {
-  const meta = session.user.user_metadata || {};
-  $('name-intro').hidden = !required;
-  $('name-cancel').hidden = required;
-  $('display-name').value = profile.username
-    || suggestDisplayName(meta.full_name || meta.name || '')
-    || suggestDisplayName(session.user.email || '');
-  nameFieldError('');
-  updateNamePreview();
-  $('name-form').hidden = false;
-  $('upload-form').hidden = true;
-  $('upload-preview').hidden = true;
-  $('rename').hidden = true;
-  if (required) $('name-title').focus(); else $('display-name').focus();
-}
-
-function closeNameForm() {
-  $('name-form').hidden = true;
-  $('upload-form').hidden = false;
-  renderPreview();
-  renderAccount();
-  $('rename').focus();
-}
-
-function updateNamePreview() {
-  const v = validateDisplayName($('display-name').value);
-  $('display-name-preview').textContent = `@${v.name || '…'}`;
-}
-
-function nameFieldError(text) {
-  $('display-name-error').textContent = text;
-  $('display-name-error').hidden = !text;
-  $('display-name').setAttribute('aria-invalid', String(Boolean(text)));
-}
-
-async function saveName() {
-  const v = validateDisplayName($('display-name').value);
-  if (!v.ok) { nameFieldError(v.error); $('display-name').focus(); return; }
-  if (v.name === profile.username) { closeNameForm(); return; }
-  const btn = $('name-save');
-  btn.disabled = true;
-  btn.textContent = 'Saving…';
-  const res = await setDisplayName(session.user.id, v.name);
-  btn.disabled = false;
-  btn.textContent = 'Save name';
-  if (!res.ok) { nameFieldError(res.error); $('display-name').focus(); return; }
-
-  const first = !profile.username;
-  profile.username = v.name;
-  $('name-form').hidden = true;
-  $('upload-form').hidden = false;
-  renderPreview();
-  renderAccount();
-  setStatus(first ? `Saved. You are @${v.name}. You can upload themes now.` : `Saved. You are now @${v.name}.`, 'ok');
-  (first ? $('theme-name') : $('rename')).focus();
+/** The user's own uploads, so the name check can warn about a name they already used. */
+async function loadMine() {
+  try {
+    mine = await loadMyUploads(session.user.id);
+  } catch {
+    mine = [];
+  }
+  updateName();
 }
 
 /* ---------------- upload form ---------------- */
@@ -304,7 +241,11 @@ async function submit() {
   btn.textContent = 'Submit for review';
   if (res.ok) {
     const t = res.data.theme;
-    setStatus(`Submitted. “${t.name}” is waiting for review.`, 'ok');
+    setStatus(`Submitted. “${t.name}” is waiting for review. Follow it on `, 'ok');
+    const link = document.createElement('a');
+    link.href = 'profile.html';
+    link.textContent = 'your profile';
+    $('form-status').append(link, '.');
     $('upload-form').reset();
     updateDescription();
     $('file-chosen').textContent = 'Choose a .json file';
@@ -320,11 +261,7 @@ async function submit() {
 
   if (res.status === 401) { setStatus('Your sign-in has expired. Please sign in again.', 'error'); setTimeout(() => location.reload(), 1500); return; }
   if (res.status === 403 && res.data && res.data.code === 'needs_name') {
-    profile.username = null;
-    renderAccount();
-    openNameForm({ required: true });
-    setStatus('');
-    updateSubmit();
+    location.reload(); // the account has no display name: the page asks for one
     return;
   }
   const errs = (res.data && res.data.errors) || [];
@@ -342,99 +279,6 @@ async function submit() {
   if (fileErrs.length) renderChecks(fileErrs);
   setStatus(res.data.error || 'Upload failed.', 'error');
   updateSubmit();
-}
-
-/* ---------------- your themes ---------------- */
-
-const STATUS_LABEL = { pending: 'Pending review', approved: 'Approved', rejected: 'Not approved' };
-
-async function loadMine() {
-  const client = await getClient();
-  const { data, error } = await client.from('themes')
-    .select('id, slug, name, palette, status, review_note, created_at')
-    .eq('owner_id', session.user.id)
-    .order('created_at', { ascending: false });
-  const list = $('mine-list');
-  if (error) {
-    const li = document.createElement('li');
-    li.className = 'panel-note';
-    li.textContent = 'Could not load your themes. Refresh to try again.';
-    list.replaceChildren(li);
-    return;
-  }
-  mine = data || [];
-  $('mine-empty').hidden = mine.length > 0;
-  list.replaceChildren(...mine.map(mineItem));
-  updateName();
-}
-
-function mineItem(t) {
-  const li = document.createElement('li');
-  li.className = 'mine-item';
-
-  const strip = document.createElement('span');
-  strip.className = 'mine-swatch';
-  strip.setAttribute('aria-hidden', 'true');
-  const palette = t.palette || {};
-  for (const k of SWATCH_KEYS) {
-    const i = document.createElement('i');
-    if (isHex(palette[k])) i.style.background = palette[k];
-    strip.appendChild(i);
-  }
-
-  const text = document.createElement('div');
-  text.className = 'mine-text';
-  const nm = document.createElement('strong');
-  nm.textContent = t.name;
-  const meta = document.createElement('span');
-  meta.textContent = `Uploaded ${new Date(t.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
-  text.append(nm, meta);
-  if (t.review_note) {
-    const note = document.createElement('span');
-    note.className = 'mine-note';
-    note.textContent = `Reviewer: ${t.review_note}`;
-    text.appendChild(note);
-  }
-
-  const pill = document.createElement('span');
-  pill.className = `status-pill status-${t.status}`;
-  pill.textContent = STATUS_LABEL[t.status] || t.status;
-
-  const actions = document.createElement('div');
-  actions.className = 'mine-actions';
-  if (t.status === 'approved') {
-    const view = document.createElement('a');
-    view.className = 'text-btn';
-    view.href = themeUrl(t.slug);
-    view.textContent = 'View';
-    view.setAttribute('aria-label', `View ${t.name}`);
-    actions.appendChild(view);
-  }
-  const del = document.createElement('button');
-  del.type = 'button';
-  del.className = 'text-btn text-btn-danger';
-  del.textContent = 'Delete';
-  del.setAttribute('aria-label', `Delete ${t.name}`);
-  del.addEventListener('click', () => removeTheme(t, del));
-  actions.appendChild(del);
-
-  li.append(strip, text, pill, actions);
-  return li;
-}
-
-async function removeTheme(t, btn) {
-  if (!window.confirm(`Delete “${t.name}”? This cannot be undone.`)) return;
-  btn.disabled = true;
-  btn.textContent = 'Deleting…';
-  const res = await callFunction('manage-theme', { id: t.id, action: 'delete' }, await accessToken());
-  if (res.ok) {
-    setStatus(`Deleted “${t.name}”.`, 'ok');
-    await loadMine();
-  } else {
-    btn.disabled = false;
-    btn.textContent = 'Delete';
-    setStatus(res.data.error || 'Could not delete the theme.', 'error');
-  }
 }
 
 /* ---------------- description ---------------- */

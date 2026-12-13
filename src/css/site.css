@@ -68,6 +68,9 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+}
+
+.intro .site-header {
   opacity: 0;
   animation: fadeIn 400ms var(--ease-out-soft) forwards;
 }
@@ -226,6 +229,9 @@ button {
 
 .hero-line {
   display: block;
+}
+
+.intro .hero-line {
   transform: translateY(20px);
   opacity: 0;
   animation: heroReveal 700ms var(--ease-out-soft) forwards;
@@ -241,6 +247,11 @@ button {
 
 .hero-cta-wrap {
   margin-top: 24px;
+}
+
+/* First visit: the home hero's button and text follow the title lines. */
+.intro .hero:not(.detail-hero) .hero-cta-wrap,
+.intro .hero:not(.detail-hero) .hero-desc {
   opacity: 0;
   animation: fadeIn 500ms var(--ease-out-soft) 650ms forwards;
 }
@@ -276,8 +287,6 @@ button {
   line-height: 22px;
   font-weight: 400;
   color: var(--ink-muted);
-  opacity: 0;
-  animation: fadeIn 500ms var(--ease-out-soft) 650ms forwards;
 }
 
 /* Theme Grid */
@@ -615,6 +624,8 @@ button {
   padding-top: 184px;
   padding-bottom: 118px;
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 20px;
   align-items: flex-end;
   justify-content: space-between;
   opacity: 0;
@@ -679,11 +690,22 @@ button {
 
 /* Gallery toolbar: search, Dark/Light filter, sort */
 .gallery-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
+  padding: 12px 0;
+  background: var(--bg-page);
+  border-bottom: 1px solid transparent;
+  transition: border-color 200ms ease;
+}
+
+.gallery-toolbar.is-stuck {
+  border-bottom-color: var(--border-subtle);
 }
 
 .toolbar-search {
@@ -881,12 +903,20 @@ button {
   }
 
   .header-actions {
-    gap: 14px;
+    gap: 8px;
+  }
+
+  .header-actions .btn-login {
+    padding: 0 12px;
+  }
+
+  .hide-sm {
+    display: none;
   }
 
   .btn-header-download {
     font-size: 11px;
-    padding: 0 14px;
+    padding: 0 12px;
   }
 
   .hero-title {
@@ -997,9 +1027,9 @@ button {
   .hero-line,
   .hero-cta-wrap,
   .hero-desc {
-    animation: none;
-    opacity: 1;
-    transform: none;
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   .theme-field {
@@ -1230,3 +1260,13 @@ button {
 :root[data-theme="light"] .signin-tab[aria-selected="true"]{background:var(--bg-page);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .field-optional{font-weight:400;color:var(--ink-muted)}
 .review-desc{margin-top:10px;font-size:14px;line-height:21px;color:var(--ink-primary);white-space:pre-line;overflow-wrap:anywhere}
+@media (min-width: 641px){.btn-upload + .btn-login{margin-left:-14px}}
+.footer-note{flex:0 0 100%;font-size:12px;line-height:18px;color:var(--ink-footer)}
+.profile-heading{margin-bottom:24px;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.3px}
+.profile-empty{margin-top:8px}
+#p-account{margin-top:48px}
+.profile .hero-cta-wrap{margin-top:24px}
+.theme-stats.is-loading,.btn-like.is-loading,.d-stats.is-loading{visibility:hidden}
+.theme-stats.is-loading{display:flex}
+.d-missing .d-stats{display:none}
+.theme-fade,.theme-fade *:not(.theme-switch-knob):not(.theme-field){transition:background-color 300ms ease,color 300ms ease,border-color 300ms ease,fill 300ms ease,stroke 300ms ease!important}

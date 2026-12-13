@@ -6,6 +6,9 @@
     var t; try { t = localStorage.getItem('sf-theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
     d.dataset.theme = t;
+    // The entrance animations play on the first page of a visit only, so
+    // moving between pages does not replay them.
+    try { if (!sessionStorage.getItem('sf-intro')) { d.classList.add('intro'); sessionStorage.setItem('sf-intro', '1'); } } catch (e) { d.classList.add('intro'); }
   })(document.documentElement)</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

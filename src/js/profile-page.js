@@ -15,7 +15,9 @@ import { hydrateArt } from './preview.js';
 import { createCard, fullCount, setCardStats } from './cards.js';
 import { loadApprovedThemes, loadAuthorThemes, loadStats, statsFor } from './library.js';
 import { showStats, trackDownloads } from './gallery.js';
-import { backendConfigured, currentSession, loadMyLikes, loadProfile, storedUser, takeReturnTo } from './backend.js';
+import {
+  backendConfigured, currentSession, loadMyLikes, loadProfile, loadReviewEmails, setReviewEmails, storedUser, takeReturnTo,
+} from './backend.js';
 import { initSignIn } from './signin.js';
 import { initAccount } from './account.js';
 import { loadMyUploads, renderMyUploads } from './my-uploads.js';
@@ -119,6 +121,7 @@ function renderOwn({ session, profile }) {
       loadPublished(name, { own: true });
     },
   });
+  initEmailPref(session.user.id, profile);
   if (!profile.username) {
     account.openNameForm({ required: true });
     showEmpty('Choose a display name to start uploading themes. It is shown as their creator.');
@@ -142,6 +145,37 @@ function renderOwn({ session, profile }) {
   };
   refreshUploads();
   loadLiked();
+}
+
+/* ---------------- review emails ---------------- */
+
+/**
+ * The "Email me about reviews" setting. Hidden until the reports_emails
+ * migration has run, and until the user has a display name (they cannot
+ * upload before that, and the database only lets named users edit their row).
+ */
+async function initEmailPref(userId, profile) {
+  const box = $('review-emails');
+  const on = await loadReviewEmails(userId).catch(() => null);
+  if (on === null) return;
+  box.checked = on;
+  const showIfNamed = () => { $('p-email-pref').hidden = !profile.username; };
+  showIfNamed();
+  // The name form may be finished later on this page.
+  new MutationObserver(showIfNamed).observe($('me-name'), { childList: true, characterData: true, subtree: true });
+  box.addEventListener('change', async () => {
+    const want = box.checked;
+    box.disabled = true;
+    try {
+      await setReviewEmails(userId, want);
+      setStatus(want ? 'Saved. You will get an email when your themes are reviewed.' : 'Saved. You will not get review emails.', 'ok');
+    } catch {
+      box.checked = !want;
+      setStatus('Could not save that setting. Please try again.', 'error');
+    } finally {
+      box.disabled = false;
+    }
+  });
 }
 
 /* ---------------- tabs: Published, Liked, Uploads ---------------- */

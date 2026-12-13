@@ -17,6 +17,8 @@ import {
   DESCRIPTION_MAX_LENGTH, MAX_BYTES, MAX_TAGS, TAGS, TAG_LABELS, nameFromSlug, resolvePalette, serializeTheme, slugify,
   validateDescription, validateName, validateThemeBytes, validateThemeObject,
 } from './theme-format.js';
+import { renderContrast } from './contrast.js';
+import { foldContrast } from './checks.js';
 import { saveDraft, takeDraft } from './editor-draft.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
@@ -280,9 +282,18 @@ function renderChecks(serverErrors) {
     const what = fileCheck.current ? 'Current colours' : 'Valid theme file';
     add('ok', `${what}: ${fileCheck.theme.base} base, ${set} of 17 colours set${set < 17 ? `; the other ${17 - set} come from the ${fileCheck.theme.base} defaults` : ''}.`);
   }
-  for (const w of (fileCheck && fileCheck.warnings) || []) add('warn', where(w) + w.message);
+  for (const w of foldContrast((fileCheck && fileCheck.warnings) || [])) add('warn', where(w) + w.message);
 
   list.replaceChildren(...items);
+  const showContrast = Boolean(fileCheck && fileCheck.ok && !serverErrors);
+  $('contrast').hidden = !showContrast;
+  if (showContrast) {
+    const low = renderContrast($('contrast-list'), resolvePalette(fileCheck.theme));
+    $('contrast-title').textContent = low ? `Contrast: ${low} below target` : 'Contrast';
+    // Low contrast is allowed, but the editor can suggest colours that pass.
+    $('contrast-help').hidden = !low;
+    if (low) $('contrast-help').replaceChildren('Low contrast does not stop the upload, but it can make the theme hard to read. The ', editorLink('theme editor'), ' suggests the nearest colours that pass.');
+  }
   $('checks').hidden = items.length === 0;
   $('checks-title').textContent = errors.length ? 'This file needs fixing' : 'Checks';
 }

@@ -9,13 +9,15 @@
 
 import { initHeader, readManifest, refreshLogin, reducedMotion } from './site.js';
 import {
-  accessToken, backendConfigured, callFunction, currentSession, getClient, isAdmin, loadProfile, safeAvatar, signOut,
+  REPORT_REASONS, accessToken, backendConfigured, callFunction, currentSession, getClient, isAdmin, loadProfile, safeAvatar, signOut,
 } from './backend.js';
 import { initSignIn } from './signin.js';
 import { SWATCH_KEYS, TAG_LABELS, isHex, resolvePalette, serializeTheme, validateThemeObject } from './theme-format.js';
 import { createPreview } from './preview.js';
+import { renderContrast } from './contrast.js';
+import { foldContrast } from './checks.js';
 import { renderPalette } from './palette.js';
-import { downloadName, themeUrl } from './cards.js';
+import { downloadName, themeHref, themeUrl } from './cards.js';
 
 initHeader();
 
@@ -36,10 +38,13 @@ const EMPTY = {
   approved: 'No uploaded themes have been approved yet.',
   rejected: 'No uploads have been rejected.',
   updates: 'No updates to review. When a creator sends a new version of a published theme, it appears here.',
+  reports: 'No open reports. When someone reports a theme, it appears here.',
 };
 
-const repoSlugs = new Set(readManifest().map((t) => t.slug));
+const manifest = readManifest();
+const repoSlugs = new Set(manifest.map((t) => t.slug));
 let themes = [];
+let reports = []; // open reports, oldest first
 let filter = 'pending';
 let selectedId = null;
 let preview = null;
@@ -106,6 +111,16 @@ function setupControls() {
   $('approve').addEventListener('click', () => act('approve'));
   $('reject').addEventListener('click', () => act('reject'));
   $('delete').addEventListener('click', () => act('delete'));
+  $('report-takedown').addEventListener('click', takeDown);
+  $('report-resolve').addEventListener('click', () => closeReports('resolved'));
+  $('report-dismiss').addEventListener('click', () => closeReports('dismissed'));
+  $('report-open').addEventListener('click', () => {
+    const info = reportTarget(selectedId);
+    if (!info || !info.upload) return;
+    filter = info.upload.status;
+    renderQueue();
+    select(info.upload.id, { focus: true });
+  });
 }
 
 /* ---------------- data ---------------- */
@@ -126,6 +141,7 @@ async function load() {
     return;
   }
   themes = (data || []).reverse(); // oldest first in the queue
+  await loadReports(client);
   const wanted = themes.find((t) => t.id === selectedId);
   if (wanted && !(filter === 'updates' && wanted.revision)) filter = wanted.status;
   renderQueue();
@@ -135,6 +151,7 @@ async function load() {
 
 /** Pending oldest first (a queue); reviewed themes most recent first. */
 function visible() {
+  if (filter === 'reports') return reportGroups();
   if (filter === 'updates') {
     // Oldest first, like the pending queue.
     return themes.filter((t) => t.revision)
@@ -146,7 +163,11 @@ function visible() {
   return list.sort((a, b) => (when(a) < when(b) ? 1 : -1));
 }
 
-const counted = (status) => (status === 'updates' ? themes.filter((t) => t.revision).length : themes.filter((t) => t.status === status).length);
+const counted = (status) => {
+  if (status === 'reports') return reportGroups().length;
+  if (status === 'updates') return themes.filter((t) => t.revision).length;
+  return themes.filter((t) => t.status === status).length;
+};
 
 /** True when the review panel is looking at a theme's waiting update rather than the theme. */
 const reviewingUpdate = (t) => filter === 'updates' && Boolean(t && t.revision);
@@ -161,7 +182,7 @@ function renderQueue() {
   const list = visible();
   $('queue-empty').textContent = EMPTY[filter];
   $('queue-empty').hidden = list.length > 0;
-  $('queue-list').replaceChildren(...list.map(queueItem));
+  $('queue-list').replaceChildren(...list.map(filter === 'reports' ? reportItem : queueItem));
 }
 
 function queueItem(t) {
@@ -217,7 +238,7 @@ function setQueueStatus(text, kind = '') {
 function select(id, { focus }) {
   selectedId = id;
   const url = new URL(location.href);
-  if (id) url.searchParams.set('id', id); else url.searchParams.delete('id');
+  if (id && filter !== 'reports') url.searchParams.set('id', id); else url.searchParams.delete('id');
   history.replaceState(null, '', url.pathname + url.search + url.hash);
 
   for (const li of $('queue-list').children) {
@@ -228,6 +249,19 @@ function select(id, { focus }) {
     if (on) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current');
   }
 
+  if (filter === 'reports') {
+    $('review').hidden = true;
+    const group = reportGroups().find((g) => g.id === id);
+    $('report-review').hidden = !group;
+    if (!group) return;
+    renderReport(group);
+    if (focus) {
+      $('report-name').focus({ preventScroll: true });
+      $('report-review').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    }
+    return;
+  }
+  $('report-review').hidden = true;
   const t = themes.find((x) => x.id === id);
   $('review').hidden = !t;
   if (!t) return;
@@ -300,6 +334,8 @@ function renderReview(t) {
   dl.download = downloadName(t.slug);
 
   const palette = resolvePalette(theme);
+  const low = renderContrast($('review-contrast'), palette);
+  $('review-contrast-title').textContent = low ? `Contrast: ${low} below target` : 'Contrast';
   const label = `Interactive preview of ${t.name}`;
   if (!preview) {
     preview = createPreview($('d-wrap'), { palette, base: t.base, label });
@@ -345,7 +381,7 @@ function renderChecks(check, theme, clashSlug) {
     const set = Object.keys(theme.colors).length;
     add('ok', `Valid theme file: ${theme.base} base, ${set} of 17 colours set${set < 17 ? `; the other ${17 - set} come from the ${theme.base} defaults` : ''}.`);
   }
-  for (const w of check.warnings) add('warn', where(w) + w.message);
+  for (const w of foldContrast(check.warnings)) add('warn', where(w) + w.message);
   if (check.ok && !check.warnings.length && !clash) add('ok', 'No contrast or readability warnings.');
 
   $('review-checks').replaceChildren(...items);
@@ -392,7 +428,7 @@ async function act(kind) {
     return;
   }
 
-  const message = DONE[action](t);
+  const message = DONE[action](t) + (res.data.emailed ? ' The uploader was emailed.' : '');
   if (action === 'delete') {
     themes = themes.filter((x) => x.id !== t.id);
   } else if (action === 'approve_update') {
@@ -435,6 +471,198 @@ function setButtons(disabled) {
 function setReviewStatus(text, kind = '') {
   $('review-status').textContent = text;
   $('review-status').dataset.kind = kind;
+}
+
+/* ---------------- reports ---------------- */
+
+/** Open reports. The tab stays hidden until the reports migration has run. */
+async function loadReports(client) {
+  const { data, error } = await client.from('theme_reports').select('id, slug, reason, details, created_at')
+    .eq('status', 'open').order('created_at', { ascending: true }).limit(1000);
+  reports = error ? [] : data || [];
+  document.querySelector('.queue-tabs [data-filter="reports"]').hidden = Boolean(error);
+}
+
+/** Open reports grouped by theme: most reported first, then oldest. */
+function reportGroups() {
+  const map = new Map();
+  for (const r of reports) {
+    if (!map.has(r.slug)) map.set(r.slug, { id: r.slug, slug: r.slug, reports: [] });
+    map.get(r.slug).reports.push(r);
+  }
+  return [...map.values()].sort((a, b) => b.reports.length - a.reports.length
+    || (a.reports[0].created_at < b.reports[0].created_at ? -1 : 1));
+}
+
+/** What a reported slug is: an upload (the published one if any), a built-in theme, or neither. */
+function reportTarget(slug) {
+  const upload = themes.find((t) => t.slug === slug && t.status === 'approved') || themes.find((t) => t.slug === slug);
+  if (upload) return { name: upload.name, author: upload.author_name, palette: upload.palette, upload, href: themeUrl(slug, ROOT) };
+  const repo = manifest.find((t) => t.slug === slug);
+  if (repo) return { name: repo.name, author: repo.author, palette: repo.palette, repo, href: themeHref(repo, ROOT) };
+  return null;
+}
+
+const reasonsText = (group) => {
+  const counts = new Map();
+  for (const r of group.reports) counts.set(r.reason, (counts.get(r.reason) || 0) + 1);
+  return [...counts].map(([k, n]) => `${(REPORT_REASONS[k] || k).toLowerCase()}${n > 1 ? ` ×${n}` : ''}`).join(', ');
+};
+
+function reportItem(group) {
+  const info = reportTarget(group.slug);
+  const li = document.createElement('li');
+  li.className = 'mine-item queue-item';
+  li.dataset.id = group.id;
+  if (group.id === selectedId) li.classList.add('is-selected');
+
+  const strip = document.createElement('span');
+  strip.className = 'mine-swatch';
+  strip.setAttribute('aria-hidden', 'true');
+  fillSwatch(strip, info && info.palette);
+
+  const text = document.createElement('div');
+  text.className = 'mine-text';
+  const nm = document.createElement('strong');
+  nm.textContent = info ? info.name : group.slug;
+  const meta = document.createElement('span');
+  const n = group.reports.length;
+  meta.textContent = `${n} ${n === 1 ? 'report' : 'reports'} · ${reasonsText(group)}`;
+  text.append(nm, meta);
+
+  const pill = document.createElement('span');
+  pill.className = `status-pill status-${info && info.upload && info.upload.status !== 'approved' ? info.upload.status : 'pending'}`;
+  pill.textContent = !info ? 'Not found' : info.repo ? 'Built-in' : STATUS_LABEL[info.upload.status] || info.upload.status;
+
+  const actions = document.createElement('div');
+  actions.className = 'mine-actions';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'text-btn';
+  btn.textContent = group.id === selectedId ? 'Reviewing' : 'Review';
+  btn.setAttribute('aria-label', `Review reports on ${nm.textContent}`);
+  if (group.id === selectedId) btn.setAttribute('aria-current', 'true');
+  btn.addEventListener('click', () => select(group.id, { focus: true }));
+  actions.appendChild(btn);
+
+  li.append(strip, text, pill, actions);
+  return li;
+}
+
+function renderReport(group) {
+  const info = reportTarget(group.slug);
+  const n = group.reports.length;
+  $('report-name').textContent = info ? `Reports on “${info.name}”` : `Reports on ${group.slug}`;
+  $('report-meta').textContent = !info
+    ? `No theme uses the address ${group.slug} any more. Dismiss or resolve these reports.`
+    : `${info.repo ? 'Built-in theme' : STATUS_LABEL[info.upload.status] || info.upload.status} by @${info.author || 'unknown'} · ${n} open ${n === 1 ? 'report' : 'reports'}`;
+  fillSwatch($('report-swatch'), info && info.palette);
+  $('report-swatch').hidden = !info;
+
+  $('report-list').replaceChildren(...group.reports.map((r) => {
+    const li = document.createElement('li');
+    li.className = 'report-item';
+    const head = document.createElement('p');
+    head.className = 'report-item-head';
+    const reason = document.createElement('strong');
+    reason.textContent = REPORT_REASONS[r.reason] || r.reason;
+    const when = document.createElement('span');
+    when.textContent = formatDate(r.created_at);
+    head.append(reason, when);
+    li.appendChild(head);
+    if (r.details) {
+      const details = document.createElement('p');
+      details.className = 'report-item-details';
+      details.textContent = r.details;
+      li.appendChild(details);
+    }
+    return li;
+  }));
+
+  const live = Boolean(info && info.upload && info.upload.status === 'approved');
+  $('report-note-field').hidden = !live;
+  $('report-takedown').hidden = !live;
+  $('report-note').value = live ? `Taken out of the library after a report: ${(REPORT_REASONS[group.reports[0].reason] || '').toLowerCase()}.` : '';
+  $('report-repo-hint').hidden = !(info && info.repo);
+  $('report-open').hidden = !(info && info.upload);
+  $('report-view').hidden = !info || (info.upload && info.upload.status !== 'approved');
+  if (info) $('report-view').href = info.href;
+  setReportStatus('');
+  setReportButtons(false);
+}
+
+function setReportButtons(disabled) {
+  for (const id of ['report-takedown', 'report-resolve', 'report-dismiss']) $(id).disabled = disabled;
+}
+
+function setReportStatus(text, kind = '') {
+  $('report-status').textContent = text;
+  $('report-status').dataset.kind = kind;
+}
+
+/** Close every open report on the selected theme. Resolves to the number closed, or null on failure. */
+async function closeReports(status, { quiet = false } = {}) {
+  if (busy) return null;
+  const slug = selectedId;
+  const group = reportGroups().find((g) => g.id === slug);
+  if (!group) return null;
+  busy = true;
+  setReportButtons(true);
+  if (!quiet) setReportStatus('Saving…');
+  const client = await getClient();
+  const { data, error } = await client.from('theme_reports').update({ status })
+    .eq('slug', slug).eq('status', 'open').select('id');
+  busy = false;
+  if (error) {
+    setReportButtons(false);
+    setReportStatus('Could not update the reports. Try again.', 'error');
+    return null;
+  }
+  reports = reports.filter((r) => r.slug !== slug);
+  const count = (data || []).length || group.reports.length;
+  if (!quiet) {
+    const info = reportTarget(slug);
+    afterReports(`${status === 'dismissed' ? 'Dismissed' : 'Resolved'} ${count} ${count === 1 ? 'report' : 'reports'} on “${info ? info.name : slug}”.`);
+  }
+  return count;
+}
+
+/** Unpublish the reported upload (with the note, which emails the uploader), then resolve its reports. */
+async function takeDown() {
+  if (busy) return;
+  const info = reportTarget(selectedId);
+  if (!info || !info.upload || info.upload.status !== 'approved') return;
+  const t = info.upload;
+  if (!window.confirm(`Take “${t.name}” out of the library? The uploader can change it and send it for review again.`)) return;
+  busy = true;
+  setReportButtons(true);
+  setReportStatus('Taking it down…');
+  const note = $('report-note').value.trim();
+  const res = await callFunction('manage-theme', { id: t.id, action: 'reject', note }, await accessToken());
+  busy = false;
+  if (!res.ok) {
+    setReportButtons(false);
+    setReportStatus(res.data.error || 'That did not work. Try again.', 'error');
+    return;
+  }
+  Object.assign(t, { status: 'rejected', review_note: note || null, reviewed_at: new Date().toISOString() });
+  const count = await closeReports('resolved', { quiet: true });
+  const closed = count === null ? ' The reports are still open: mark them resolved.' : ` Resolved ${count} ${count === 1 ? 'report' : 'reports'}.`;
+  afterReports(`Took “${t.name}” out of the library.${closed}${res.data.emailed ? ' The uploader was emailed.' : ''}`);
+}
+
+/** Redraw after reports change and move on to the next theme with reports. */
+function afterReports(message) {
+  renderQueue();
+  const next = visible()[0] || null;
+  select(next ? next.id : null, { focus: false });
+  setQueueStatus(message, 'ok');
+  if (next) {
+    setReportStatus(`${message} Showing the next one.`, 'ok');
+    $('report-name').focus({ preventScroll: true });
+  } else {
+    $('queue-heading').focus();
+  }
 }
 
 /* ---------------- formatting ---------------- */

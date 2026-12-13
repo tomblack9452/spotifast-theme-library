@@ -25,6 +25,7 @@
           <a class="text-btn" id="d-remix" href="{{root}}editor.html">Open in editor</a>
           <a class="text-btn" id="d-compare" href="{{root}}compare.html">Compare</a>
           <button type="button" class="text-btn" id="d-share">Share</button>
+          <button type="button" class="text-btn" id="d-report" aria-haspopup="dialog" hidden>Report</button>
         </p>
         <p class="sr-only" id="d-share-status" role="status" aria-live="polite"></p>
         <p class="d-stats is-loading" id="d-stats">&nbsp;</p>
@@ -41,6 +42,28 @@
       <p class="sr-only" id="d-copy-status" role="status" aria-live="polite"></p>
       <nav class="d-nav" id="d-nav" aria-label="Other themes"></nav>
     </section>
+
+    <dialog class="dialog" id="report-dialog" aria-labelledby="report-title">
+      <form class="form dialog-form" id="report-form" novalidate>
+        <h2 class="dialog-title" id="report-title">Report this theme</h2>
+        <p class="field-hint dialog-lead" id="report-lead">Reports go to the site's reviewers, who can take a theme down. Nobody else sees who sent one.</p>
+        <fieldset class="report-reasons">
+          <legend>What is wrong with it?</legend>
+          <div class="report-options" id="report-options"></div>
+          <p class="field-error" id="report-reason-error" hidden>Choose what is wrong with it.</p>
+        </fieldset>
+        <div class="field">
+          <label for="report-details">Details <span class="label-optional">(optional)</span></label>
+          <textarea class="input textarea" id="report-details" maxlength="500" rows="3" aria-describedby="report-details-hint"></textarea>
+          <p class="field-hint" id="report-details-hint">For a copied theme, say where the original is. Up to 500 characters.</p>
+        </div>
+        <p class="form-status" id="report-status" role="status" aria-live="polite"></p>
+        <div class="panel-actions dialog-actions">
+          <button type="submit" class="btn-white" id="report-send">Send report</button>
+          <button type="button" class="btn-outline" id="report-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 
 {{> footer}}

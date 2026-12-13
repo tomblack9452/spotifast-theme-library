@@ -20,6 +20,19 @@ export function checkItem(kind, text) {
 
 const where = (p) => (p.path ? `${p.path}: ` : '');
 
+const isContrast = (w) => /^Low contrast:/.test(w.message);
+
+/**
+ * Warnings for a list shown next to the contrast panel: the low-contrast
+ * ones become a single line pointing at the panel.
+ */
+export function foldContrast(warnings) {
+  const low = warnings.filter(isContrast).length;
+  const rest = warnings.filter((w) => !isContrast(w));
+  if (!low) return rest;
+  return [{ path: '', message: `${low} colour ${low === 1 ? 'pair is' : 'pairs are'} below the contrast target. See Contrast below.` }, ...rest];
+}
+
 /**
  * Show a validation result ({ errors, warnings }) in `list`: errors, then
  * `okText` when there are none (if given), then warnings.

@@ -47,7 +47,38 @@ export function createStore() {
 
   let reserved = { at: 0, slugs: new Set() };
 
+  const resendKey = Deno.env.get('RESEND_API_KEY') || '';
+  const emailFrom = Deno.env.get('EMAIL_FROM') || '';
+
   return {
+    siteUrl,
+
+    /**
+     * Where to send review emails for a user: { email, username, wants }, or
+     * null. wants is false when they turned review emails off.
+     */
+    async reviewContact(userId) {
+      const { data, error } = await service.auth.admin.getUserById(userId);
+      if (error || !data || !data.user) return null;
+      let res = await service.from('profiles').select('username, review_emails').eq('id', userId).maybeSingle();
+      // Before the reports_emails migration there is no review_emails column.
+      if (res.error) res = await service.from('profiles').select('username').eq('id', userId).maybeSingle();
+      const profile = check(res) || {};
+      return { email: data.user.email || null, username: profile.username || null, wants: profile.review_emails !== false };
+    },
+
+    /** Send an email through Resend. Resolves to false when email is not set up or the send failed. */
+    async sendMail({ to, subject, text, html }) {
+      if (!resendKey || !emailFrom) return false;
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ from: emailFrom, to: [to], subject, text, html }),
+      });
+      if (!res.ok) console.error('Resend refused the email', res.status, await res.text().catch(() => ''));
+      return res.ok;
+    },
+
     /**
      * The caller, with their display name from public.profiles (null until
      * they choose one). Never from user metadata: users can edit that.

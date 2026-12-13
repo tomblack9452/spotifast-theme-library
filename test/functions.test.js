@@ -17,13 +17,26 @@ const USERS = {
   'tok-new': { id: 'aaaaaaaa-0000-0000-0000-000000000004', username: null }, // signed in with Google/email, no name yet
 };
 
-function fakeStore({ reserved = [], failUpload = false } = {}) {
+function fakeStore({ reserved = [], failUpload = false, mail = true, optedOut = [], failMail = false } = {}) {
   const themes = new Map();
   const files = new Map(); // "bucket/path" -> Uint8Array
   let n = 0;
   const userOf = (token) => USERS[token] || null;
+  const sent = [];
   return {
-    themes, files,
+    themes, files, sent,
+    siteUrl: 'https://themes.test',
+    async reviewContact(id) {
+      const u = Object.values(USERS).find((x) => x.id === id);
+      return u && { email: `${u.username || 'new'}@mail.test`, username: u.username, wants: !optedOut.includes(id) };
+    },
+    ...(mail ? {
+      async sendMail(m) {
+        if (failMail) throw new Error('mail down');
+        sent.push(m);
+        return true;
+      },
+    } : {}),
     async getUser(token) { const u = userOf(token); return u && { id: u.id, username: u.username }; },
     async isReservedSlug(slug) { return reserved.includes(slug); },
     async slugTaken(slug) { return [...themes.values()].some((t) => t.slug === slug); },
@@ -63,7 +76,7 @@ function fakeStore({ reserved = [], failUpload = false } = {}) {
           const t = themes.get(id);
           if (!t || !u.admin) return null; // RLS: admin only
           Object.assign(t, { status, review_note: note });
-          return { id, slug: t.slug, name: t.name, status };
+          return { id, slug: t.slug, name: t.name, status, owner_id: t.owner_id };
         },
       };
     },
@@ -409,4 +422,78 @@ test('edge functions use the same format rules as the site', async () => {
     readFile(new URL('../supabase/functions/_shared/theme-format.js', import.meta.url), 'utf8'),
   ]);
   assert.equal(b, a, 'supabase/functions/_shared/theme-format.js is stale: run npm run sync');
+});
+
+test('emails: the uploader hears about each review decision', async () => {
+  const { reviewEmail, emailKind } = await import('../supabase/functions/_shared/email.js');
+  const store = fakeStore();
+  const id = await uploaded(store, { name: 'Neon' });
+
+  const approved = await call(handleManage, manageReq({ id, action: 'approve' }), store);
+  assert.equal(approved.body.emailed, true);
+  assert.equal(store.sent.length, 1);
+  assert.equal(store.sent[0].to, 'alice@mail.test');
+  assert.match(store.sent[0].subject, /Neon.*now in the library/);
+  assert.match(store.sent[0].text, /Hi @alice,/);
+  assert.match(store.sent[0].text, /https:\/\/themes\.test\/theme\.html\?theme=neon/);
+
+  await call(handleManage, manageReq({ id, action: 'reject', note: 'Taken down: <copied>' }), store);
+  assert.match(store.sent[1].subject, /taken out of the library/, 'rejecting a published theme is an unpublish');
+  assert.match(store.sent[1].text, /Taken down: <copied>/);
+  assert.match(store.sent[1].html, /Taken down: &lt;copied&gt;/, 'notes are escaped in HTML');
+  assert.ok(!store.sent[1].html.includes('<copied>'));
+  assert.match(store.sent[1].text, /profile\.html#uploads/);
+
+  // Updates: approve and reject email; withdrawing your own does not.
+  await call(handleManage, manageReq({ id, action: 'approve' }), store);
+  await call(handleUpload, uploadReq({ replace: id, file: null, description: 'New words' }), store);
+  await call(handleManage, manageReq({ id, action: 'reject_update', note: 'No' }), store);
+  assert.match(store.sent.at(-1).subject, /update to “Neon” was not approved/);
+  await call(handleUpload, uploadReq({ replace: id, file: null, description: 'Newer words' }), store);
+  await call(handleManage, manageReq({ id, action: 'approve_update' }), store);
+  assert.match(store.sent.at(-1).subject, /update to “Neon” is live/);
+  const count = store.sent.length;
+  await call(handleUpload, uploadReq({ replace: id, file: null, description: 'Even newer' }), store);
+  const cancel = await call(handleManage, manageReq({ id, action: 'cancel_update' }, 'tok-alice'), store);
+  assert.equal(cancel.body.emailed, false);
+  assert.equal(store.sent.length, count);
+
+  // Plain rejection of a pending theme.
+  const other = await uploaded(store, { name: 'Other', token: 'tok-bob' });
+  await call(handleManage, manageReq({ id: other, action: 'reject' }), store);
+  assert.match(store.sent.at(-1).subject, /“Other” was not approved/);
+  assert.equal(store.sent.at(-1).to, 'bob@mail.test');
+
+  assert.equal(emailKind('delete'), null);
+  assert.equal(emailKind('reject', 'pending'), 'reject');
+  assert.equal(emailKind('reject', 'approved'), 'unpublish');
+  const noSite = reviewEmail({ kind: 'approve', name: 'X', slug: 'x', note: '', username: null, siteUrl: '' });
+  assert.ok(!/http/.test(noSite.text + noSite.html));
+  assert.match(noSite.text, /^Hi,/);
+});
+
+test('emails: skipped when turned off, not set up, failing, or for your own theme', async () => {
+  const alice = USERS['tok-alice'].id;
+  const off = fakeStore({ optedOut: [alice] });
+  let id = await uploaded(off, { name: 'Neon' });
+  const r = await call(handleManage, manageReq({ id, action: 'approve' }), off);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.emailed, false);
+  assert.equal(off.sent.length, 0);
+
+  const noMail = fakeStore({ mail: false });
+  id = await uploaded(noMail, { name: 'Neon' });
+  assert.equal((await call(handleManage, manageReq({ id, action: 'approve' }), noMail)).body.emailed, false);
+
+  const failing = fakeStore({ failMail: true });
+  id = await uploaded(failing, { name: 'Neon' });
+  const f = await call(handleManage, manageReq({ id, action: 'approve' }), failing);
+  assert.equal(f.status, 200, 'a failed email does not fail the review');
+  assert.equal(f.body.emailed, false);
+  assert.equal(failing.themes.get(id).status, 'approved');
+
+  const own = fakeStore();
+  id = await uploaded(own, { name: 'Mine', token: 'tok-admin' });
+  assert.equal((await call(handleManage, manageReq({ id, action: 'approve' }), own)).body.emailed, false);
+  assert.equal(own.sent.length, 0);
 });

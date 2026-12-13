@@ -9,7 +9,9 @@ import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
 import { downloadName, fullCount, profileUrl, themeHref } from './cards.js';
 import { loadApprovedThemes, loadStats, recordDownload, statsFor } from './library.js';
-import { backendConfigured, hasSession, isLiked, setLiked, setReturnTo, storedUser } from './backend.js';
+import {
+  REPORT_REASONS, backendConfigured, hasOpenReport, hasSession, isLiked, reportTheme, setLiked, setReturnTo, storedUser,
+} from './backend.js';
 import { TAG_LABELS, isSlug } from './theme-format.js';
 
 initHeader();
@@ -100,6 +102,99 @@ function render(t) {
 
   renderPalette($('d-palette'), p, $('d-copy-status'));
   initStats(t);
+  initReport(t);
+}
+
+/* ---------------- reports ---------------- */
+
+function initReport(t) {
+  if (!backendConfigured) return;
+  const btn = $('d-report');
+  const dialog = $('report-dialog');
+  if (!btn || !dialog || typeof dialog.showModal !== 'function') return;
+  btn.hidden = false;
+  let sent = false;
+  let busy = false;
+
+  const markSent = (text) => {
+    sent = true;
+    btn.textContent = 'Reported';
+    btn.setAttribute('aria-label', `You reported ${t.name}`);
+    btn.title = text;
+  };
+
+  $('report-options').replaceChildren(...Object.entries(REPORT_REASONS).map(([value, label]) => {
+    const wrap = document.createElement('label');
+    wrap.className = 'report-option';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'report-reason';
+    input.value = value;
+    input.addEventListener('change', () => { $('report-reason-error').hidden = true; });
+    wrap.append(input, ` ${label}`);
+    return wrap;
+  }));
+  $('report-title').textContent = `Report “${t.name}”`;
+
+  if (storedUser()) {
+    hasSession().then((ok) => (ok ? hasOpenReport(t.slug) : false)).then((open) => {
+      if (open) markSent('You have reported this theme. A reviewer will look at it.');
+    }).catch(() => {});
+  }
+
+  const open = async () => {
+    if (!storedUser() || !(await hasSession())) {
+      // Log in, then come back here with the form open.
+      setReturnTo(`${location.pathname}${location.search}#report`);
+      location.href = `${ROOT}profile.html`;
+      return;
+    }
+    $('report-status').textContent = sent ? 'You have already reported this theme. A reviewer will look at it.' : '';
+    $('report-status').dataset.kind = '';
+    $('report-send').disabled = sent;
+    dialog.showModal();
+  };
+  btn.addEventListener('click', open);
+  $('report-cancel').addEventListener('click', () => dialog.close());
+  // A click on the backdrop closes the dialog.
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => btn.focus());
+
+  $('report-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy || sent) return;
+    const picked = dialog.querySelector('input[name="report-reason"]:checked');
+    if (!picked) {
+      $('report-reason-error').hidden = false;
+      dialog.querySelector('input[name="report-reason"]').focus();
+      return;
+    }
+    busy = true;
+    $('report-send').disabled = true;
+    $('report-send').textContent = 'Sending…';
+    const res = await reportTheme(t.slug, picked.value, $('report-details').value.trim()).catch(() => ({ ok: false }));
+    busy = false;
+    $('report-send').textContent = 'Send report';
+    if (!res.ok) {
+      $('report-send').disabled = false;
+      $('report-status').textContent = res.error || 'Could not send your report. Please try again.';
+      $('report-status').dataset.kind = 'error';
+      return;
+    }
+    const text = res.already
+      ? 'You have already reported this theme. A reviewer will look at it.'
+      : 'Thanks. Your report was sent, and a reviewer will look at it.';
+    markSent(text);
+    $('report-status').textContent = text;
+    $('report-status').dataset.kind = 'ok';
+    $('report-cancel').textContent = 'Close';
+    $('report-cancel').focus();
+  });
+
+  if (location.hash === '#report') {
+    history.replaceState(null, '', location.pathname + location.search);
+    open();
+  }
 }
 
 /* ---------------- likes and downloads ---------------- */

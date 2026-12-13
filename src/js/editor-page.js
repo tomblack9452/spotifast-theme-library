@@ -13,7 +13,8 @@ import {
 } from './theme-format.js';
 import { loadApprovedThemes } from './library.js';
 import { saveDraft, takeDraft } from './editor-draft.js';
-import { renderChecks } from './checks.js';
+import { foldContrast, renderChecks } from './checks.js';
+import { renderContrast } from './contrast.js';
 
 initHeader();
 
@@ -246,13 +247,27 @@ function render() {
 
 /** Preview and checks for the current colours. */
 function refresh() {
-  preview.setPalette(resolvePalette(state), state.base);
+  const palette = resolvePalette(state);
+  preview.setPalette(palette, state.base);
+  const low = renderContrast($('ed-contrast'), palette, { onFix: fixContrast });
+  $('ed-contrast-title').textContent = low ? `Contrast: ${low} below target` : 'Contrast';
   const check = validateThemeObject(theme());
-  renderChecks($('ed-check-list'), check, {
+  renderChecks($('ed-check-list'), { ...check, warnings: foldContrast(check.warnings) }, {
     okText: check.warnings.length ? 'Valid theme file.' : 'Valid theme: no contrast or readability warnings.',
   });
   $('ed-checks-title').textContent = check.ok ? (check.warnings.length ? 'Checks: look at the warnings' : 'Checks') : 'This theme needs fixing';
   for (const b of ['ed-download', 'ed-copy', 'ed-upload']) $(b).disabled = !check.ok;
+}
+
+/** Apply a suggested colour from the contrast panel. */
+function fixContrast(key, hex) {
+  set(key, hex, { from: null });
+  say(`Set ${key} to ${hex}.`, 'ok');
+  // The button goes away once the pair passes, so keep focus in the panel.
+  setTimeout(() => $('ed-contrast-title').focus({ preventScroll: true }), 50);
+  const r = rows.get(key);
+  if (r) r.row.classList.add('is-flash');
+  setTimeout(() => r && r.row.classList.remove('is-flash'), 900);
 }
 
 /** The theme file object: every colour is written out, so it looks the same everywhere. */

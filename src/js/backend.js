@@ -273,6 +273,20 @@ export async function setDisplayName(userId, name) {
   return { ok: false, error: 'Could not save your name. Please try again.' };
 }
 
+/** Whether the user gets review emails, or null when the setting is not available. */
+export async function loadReviewEmails(userId) {
+  const client = await getClient();
+  const { data, error } = await client.from('profiles').select('review_emails').eq('id', userId).maybeSingle();
+  return error || !data || typeof data.review_emails !== 'boolean' ? null : data.review_emails;
+}
+
+/** Turn review emails on or off for the signed-in user. Throws on failure. */
+export async function setReviewEmails(userId, on) {
+  const client = await getClient();
+  const { data, error } = await client.from('profiles').update({ review_emails: on }).eq('id', userId).select('review_emails');
+  if (error || !data || !data.length) throw error || new Error('Not saved');
+}
+
 /** Avatar URL if it comes from a sign-in provider's image host, else ''. */
 export function safeAvatar(url) {
   return typeof url === 'string'
@@ -359,6 +373,37 @@ export async function loadMyLikes() {
   return (data || []).map((r) => r.slug);
 }
 
+/* ---------- reports ---------- */
+
+/** Why a theme can be reported, with labels for people. Same list as the database check. */
+export const REPORT_REASONS = {
+  offensive: 'Offensive or inappropriate',
+  copied: 'Copied from someone else',
+  broken: 'Broken or hard to use',
+  spam: 'Spam or misleading',
+  other: 'Something else',
+};
+
+/** True when the signed-in user has an open report on `slug`. False when it cannot be read. */
+export async function hasOpenReport(slug) {
+  const client = await getClient();
+  const { data, error } = await client.from('theme_reports').select('id').eq('slug', slug).eq('status', 'open').limit(1);
+  return !error && data.length > 0;
+}
+
+/**
+ * Report a theme as the signed-in user. Resolves to { ok, already, error }:
+ * already is true when they have an open report on it.
+ */
+export async function reportTheme(slug, reason, details) {
+  const client = await getClient();
+  const { error } = await client.from('theme_reports').insert({ slug, reason, details: details || null });
+  if (!error) return { ok: true, already: false, error: null };
+  if (error.code === '23505') return { ok: true, already: true, error: null };
+  if (error.code === 'P0001') return { ok: false, already: false, error: error.message };
+  return { ok: false, already: false, error: 'Could not send your report. Please try again.' };
+}
+
 /* ---------- coming back after logging in ---------- */
 
 const RETURN_KEY = 'sf-return';
@@ -368,7 +413,7 @@ export function setReturnTo(href) {
   try {
     const url = new URL(href, location.href);
     if (url.origin === location.origin) {
-      sessionStorage.setItem(RETURN_KEY, JSON.stringify({ path: url.pathname + url.search, at: Date.now() }));
+      sessionStorage.setItem(RETURN_KEY, JSON.stringify({ path: url.pathname + url.search + url.hash, at: Date.now() }));
     }
   } catch { /* private mode */ }
 }

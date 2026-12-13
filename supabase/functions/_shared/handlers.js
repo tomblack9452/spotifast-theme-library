@@ -9,6 +9,7 @@ import {
   MAX_BYTES, resolvePalette, serializeTheme, validateDescription, validateName, validateTags, validateThemeBytes,
   validateThemeObject,
 } from './theme-format.js';
+import { emailKind, reviewEmail } from './email.js';
 
 export const MAX_PENDING = 10;
 export const PRIVATE_BUCKET = 'theme-uploads';
@@ -279,6 +280,13 @@ export const handleManage = endpoint(async (req, store, { token, user }) => {
   }
 
   const status = action === 'approve' ? 'approved' : 'rejected';
+  // For the review email; a failed read only means no email.
+  let before = null;
+  try {
+    before = await store.getTheme(id);
+  } catch (e) {
+    console.error(e);
+  }
   const row = await asUser.setStatus(id, status, note || null);
   if (!row) return [404, { ok: false, error: 'Theme not found, or you are not allowed to review it.' }];
 
@@ -294,8 +302,35 @@ export const handleManage = endpoint(async (req, store, { token, user }) => {
   } else {
     await store.removeFile(PUBLIC_BUCKET, `${row.slug}.json`).catch(() => {});
   }
-  return [200, { ok: true, theme: row }];
+  const emailed = await notifyOwner(store, user, before, emailKind(action, before && before.status), note);
+  return [200, { ok: true, theme: row, emailed }];
 });
+
+const EMAIL_TIMEOUT_MS = 5000;
+
+/**
+ * Email the theme's owner about a review decision, unless they turned review
+ * emails off, have no address, or reviewed their own theme. Never fails the
+ * request: resolves to true when the email was accepted for sending.
+ */
+async function notifyOwner(store, reviewer, theme, kind, note) {
+  if (!kind || !theme || !theme.owner_id || theme.owner_id === reviewer.id || !store.sendMail) return false;
+  try {
+    const contact = await store.reviewContact(theme.owner_id);
+    if (!contact || !contact.email || contact.wants === false) return false;
+    const mail = reviewEmail({
+      kind, name: theme.name, slug: theme.slug, note, username: contact.username, siteUrl: store.siteUrl || '',
+    });
+    let timer;
+    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(false), EMAIL_TIMEOUT_MS); });
+    const sent = await Promise.race([store.sendMail({ to: contact.email, ...mail }), timeout]);
+    clearTimeout(timer);
+    return sent === true;
+  } catch (e) {
+    console.error('Review email failed', e);
+    return false;
+  }
+}
 
 const UPDATE_ACTIONS = ['approve_update', 'reject_update', 'cancel_update'];
 const ACTIONS = ['approve', 'reject', 'delete', ...UPDATE_ACTIONS];
@@ -325,10 +360,13 @@ async function manageUpdate(store, asUser, user, id, action, note) {
       revision: null, revision_note: null, revised_at: revisedAt,
     });
     await store.removeFile(PRIVATE_BUCKET, next).catch(() => {});
-    return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: row.status, palette, base, revised_at: revisedAt } }];
+    const emailed = await notifyOwner(store, user, row, emailKind(action), note);
+    return [200, { ok: true, emailed, theme: { id: row.id, slug: row.slug, name: row.name, status: row.status, palette, base, revised_at: revisedAt } }];
   }
 
   await store.updateThemeAsService(row.id, { revision: null, revision_note: action === 'reject_update' ? note || null : null });
   await store.removeFile(PRIVATE_BUCKET, next).catch(() => {});
-  return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: row.status } }];
+  // Withdrawing your own update sends nothing.
+  const emailed = action === 'reject_update' ? await notifyOwner(store, user, row, emailKind(action), note) : false;
+  return [200, { ok: true, emailed, theme: { id: row.id, slug: row.slug, name: row.name, status: row.status } }];
 }

@@ -152,3 +152,31 @@ test('tags: the database uses the same list', async () => {
   const list = sql.match(/tags <@ array\[([^\]]*)\]/)[1].match(/'([^']+)'/g).map((q) => q.slice(1, -1));
   assert.deepEqual(list, TAGS);
 });
+
+test('contrastReport rates every pair and skips see-through colours', async () => {
+  const { contrastReport, CONTRAST_PAIRS, resolvePalette } = await import('../src/js/theme-format.js');
+  const dark = contrastReport(resolvePalette({ base: 'dark', colors: {} }));
+  assert.equal(dark.length, CONTRAST_PAIRS.length);
+  assert.ok(dark.every((r) => r.pass && r.ratio > 1));
+  const low = contrastReport(resolvePalette({ base: 'dark', colors: { text: '#333333', overlay: '#22272e80' } }));
+  const win = low.find((r) => r.fg === 'text' && r.bg === 'window');
+  assert.equal(win.pass, false);
+  assert.ok(win.ratio < 4.5);
+  const menu = low.find((r) => r.bg === 'overlay');
+  assert.equal(menu.ratio, null);
+  assert.equal(menu.pass, true);
+});
+
+test('suggestContrast finds the nearest passing colour', async () => {
+  const { suggestContrast, contrastRatio } = await import('../src/js/theme-format.js');
+  for (const [fg, bg, min] of [['#555555', '#111111', 4.5], ['#e08080', '#ffffff', 4.5], ['#88aa00', '#99bb11', 3], ['#ffffff', '#ffffff', 4.5]]) {
+    const out = suggestContrast(fg, bg, min);
+    assert.match(out, /^#[0-9a-f]{6}$/);
+    assert.ok(contrastRatio(out, bg) >= min, `${fg} on ${bg} -> ${out}`);
+  }
+  // Lighter on a dark background, darker on a light one.
+  assert.ok(contrastRatio(suggestContrast('#555555', '#111111', 4.5), '#ffffff') < contrastRatio('#555555', '#ffffff'));
+  assert.equal(suggestContrast('#ffffff', '#000000', 4.5), '#ffffff');
+  // 21:1 is the most there is.
+  assert.equal(suggestContrast('#777777', '#777777', 22), null);
+});

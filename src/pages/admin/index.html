@@ -54,6 +54,7 @@
           <button type="button" class="queue-tab" data-filter="approved" aria-pressed="false">Approved <span data-count="approved">0</span></button>
           <button type="button" class="queue-tab" data-filter="rejected" aria-pressed="false">Not approved <span data-count="rejected">0</span></button>
           <button type="button" class="queue-tab" data-filter="updates" aria-pressed="false">Updates <span data-count="updates">0</span></button>
+          <button type="button" class="queue-tab" data-filter="reports" aria-pressed="false" hidden>Reports <span data-count="reports">0</span></button>
         </div>
         <p class="panel-note queue-empty" id="queue-empty" hidden></p>
         <ul class="mine-list" id="queue-list" aria-labelledby="queue-heading"></ul>
@@ -74,6 +75,10 @@
           <div class="checks review-checks">
             <h3 class="checks-title" id="review-checks-title">Checks</h3>
             <ul class="check-list" id="review-checks"></ul>
+            <div class="contrast" role="group" aria-labelledby="review-contrast-title">
+              <h3 class="checks-title" id="review-contrast-title">Contrast</h3>
+              <ul class="contrast-list" id="review-contrast"></ul>
+            </div>
           </div>
 
           <form class="form review-form" id="review-form" novalidate>
@@ -101,6 +106,35 @@
         <h2 class="d-heading">Palette</h2>
         <div class="d-palette" id="d-palette"></div>
         <p class="sr-only" id="d-copy-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="report-review" hidden aria-labelledby="report-name">
+        <div class="panel review">
+          <h2 class="mine-heading" id="report-name" tabindex="-1"></h2>
+          <p class="panel-note" id="report-meta"></p>
+          <span class="mine-swatch report-swatch" id="report-swatch" aria-hidden="true"></span>
+          <h3 class="checks-title report-list-title" id="report-list-title">Open reports</h3>
+          <ul class="report-list" id="report-list" aria-labelledby="report-list-title"></ul>
+
+          <form class="form review-form" id="report-form" novalidate>
+            <div class="field" id="report-note-field">
+              <label for="report-note">Note to the uploader</label>
+              <textarea class="input textarea" id="report-note" maxlength="500" rows="3" aria-describedby="report-note-hint"></textarea>
+              <p class="field-hint" id="report-note-hint">Sent with Take down, and shown next to the theme on their profile. Up to 500 characters.</p>
+            </div>
+            <p class="field-hint report-repo-hint" id="report-repo-hint" hidden>This is a built-in theme. To take it down, remove it from the site's repository, then mark these reports resolved.</p>
+            <div class="panel-actions review-actions">
+              <button type="button" class="btn-white" id="report-takedown">Take down</button>
+              <button type="button" class="btn-outline" id="report-resolve">Mark resolved</button>
+              <button type="button" class="btn-outline" id="report-dismiss">Dismiss</button>
+            </div>
+            <div class="review-links">
+              <a class="text-btn" id="report-view">View theme</a>
+              <button type="button" class="text-btn" id="report-open" hidden>Open in review queue</button>
+            </div>
+            <p class="form-status" id="report-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
       </section>
     </div>
   </main>

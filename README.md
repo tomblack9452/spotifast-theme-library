@@ -301,6 +301,15 @@ Function settings (`supabase secrets set`):
 | --- | --- |
 | `SITE_URL` | Deployed site address. Uploads cannot reuse a name already in `themes/`. |
 | `ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the functions. Empty allows any. |
+| `RESEND_API_KEY` | Optional. A [Resend](https://resend.com) API key, for the emails to uploaders when their theme is reviewed. Without it, no review emails are sent. |
+| `EMAIL_FROM` | Optional, needed with `RESEND_API_KEY`. The sender, on a domain verified in Resend, for example `Spotifast Themes <themes@tomblack.online>`. |
+
+Review emails can use the same Resend account as the sign-in emails in step
+4. Each user can turn them off on their profile ("Email me about reviews").
+
+```bash
+npx supabase secrets set RESEND_API_KEY=re_... "EMAIL_FROM=Spotifast Themes <themes@your-domain>"
+```
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are
 provided to the functions by Supabase automatically.
@@ -407,6 +416,12 @@ It can start from the dark or light defaults or from any theme in the library
 (**Open in editor** on a theme page links to `editor.html?from=<slug>`).
 Work is kept in the browser's local storage as you go.
 
+The **Contrast** panel shows each colour pair the checks look at (text on
+the window, panels, cards and menus, secondary text, text on accent buttons)
+with a sample, its ratio and the target. For a pair below target it offers
+the nearest colour that passes everywhere it is used, in one click. The upload
+page and the review queue show the same panel.
+
 When it looks right, **Download .json** saves the file for Spotifast, and
 **Upload to the library** opens the upload page with the theme already
 chosen. From the upload page (including when updating a theme), the editor
@@ -457,7 +472,8 @@ this week, Most downloaded, Most liked, Newest, Oldest or Name.
 Until the `stats_descriptions` migration has run, the site still works: it
 hides the counts and the Like button and reads uploads without descriptions.
 Likewise, before `tags_trending` it reads uploads without tags and disables
-the Trending sort.
+the Trending sort, and before `reports_emails` the review queue has no
+Reports tab and the profile has no email setting.
 
 ### Reviewing uploads
 
@@ -472,12 +488,25 @@ Selecting one shows:
   warnings;
 - an error if a theme in `themes/` already uses the same address. Approving is
   blocked until the uploader renames it;
-- a note field. The uploader sees the note on their profile page.
+- a **Contrast** panel: text samples for each checked colour pair, with the
+  ratio and the target;
+- a note field. The uploader sees the note on their profile page, and in the
+  review email when emails are set up.
 
 From there you can **approve**, **reject** (or **unpublish** an approved
 theme), **delete**, or download the file to inspect it. After each decision the
 queue moves on to the next upload. The page address includes `?id=<theme id>`,
 so you can link straight to one upload.
+
+**Reports.** Signed-in visitors can report any theme from its page
+(offensive, copied, broken, spam or something else, with optional details).
+Reports go into `public.theme_reports`: each person can have one open report
+per theme and send at most 20 a day, and only admins can read them. The
+**Reports** tab groups open reports by theme, most reported first. For an
+approved upload you can **Take down** (unpublish it with a note, which also
+resolves its reports); for any theme you can **Mark resolved** or
+**Dismiss**. Deleting an upload resolves its reports. Built-in themes are
+taken down by removing them from `themes/`.
 
 Anyone can open the page, but it only works for admins: everyone else gets
 just their own uploads from the database, and `manage-theme` refuses their

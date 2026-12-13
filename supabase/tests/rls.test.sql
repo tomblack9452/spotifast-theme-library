@@ -362,5 +362,93 @@ reset role;
 delete from public.themes where slug = 'updated-one';
 select pg_temp.check(not exists (select 1 from public.theme_downloads_daily where slug = 'updated-one'), 'daily counts removed with the theme');
 
+-- ---- reports and review emails (20261216000000_reports_emails) ----
+reset role;
+insert into public.themes (id, slug, name, base, colors, palette, file_size, owner_id, author_name, status) values
+  ('10000000-0000-0000-0000-000000000010', 'reported-one', 'Reported One', 'dark', '{}', '{}', 30, '00000000-0000-0000-0000-00000000000b', 'uploader', 'approved');
+
+select pg_temp.as_user(null);
+do $$ begin
+  insert into public.theme_reports (slug, reason) values ('reported-one', 'spam');
+  raise exception 'RLS TEST FAILED: anon reported a theme';
+exception when insufficient_privilege then null; end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+-- reporter_id, status and dates are set by the database, whatever is sent.
+insert into public.theme_reports (slug, reason, details) values ('reported-one', 'copied', '  Same as another theme.  ');
+insert into public.theme_reports (slug, reason) values ('katsu', 'broken');
+select pg_temp.check((select count(*) from public.theme_reports) = 2, 'reporter sees their own reports');
+select pg_temp.check((select reporter_id from public.theme_reports where slug = 'reported-one') = '00000000-0000-0000-0000-00000000000c', 'reporter is the caller');
+select pg_temp.check((select details from public.theme_reports where slug = 'reported-one') = 'Same as another theme.', 'details trimmed');
+do $$ begin
+  insert into public.theme_reports (slug, reason, status) values ('approved-one', 'spam', 'resolved');
+  raise exception 'RLS TEST FAILED: reporter set the status';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  insert into public.theme_reports (slug, reason) values ('reported-one', 'spam');
+  raise exception 'RLS TEST FAILED: two open reports for one theme';
+exception when unique_violation then null; end $$;
+do $$ begin
+  insert into public.theme_reports (slug, reason) values ('reported-one', 'rude');
+  raise exception 'RLS TEST FAILED: unknown reason';
+exception when check_violation then null; end $$;
+do $$ begin
+  insert into public.theme_reports (slug, reason) values ('Bad Slug', 'spam');
+  raise exception 'RLS TEST FAILED: invalid slug';
+exception when check_violation then null; end $$;
+update public.theme_reports set status = 'dismissed' where slug = 'reported-one';
+reset role;
+select pg_temp.check((select status from public.theme_reports where slug = 'reported-one') = 'open', 'reporter cannot close a report');
+
+-- Someone else sees none of them.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) from public.theme_reports) = 0, 'others cannot see reports');
+insert into public.theme_reports (slug, reason) values ('reported-one', 'offensive');
+
+-- At most 20 a day.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  for i in 1..18 loop
+    insert into public.theme_reports (slug, reason) values ('rate-' || i, 'spam');
+  end loop;
+end $$;
+do $$ begin
+  insert into public.theme_reports (slug, reason) values ('rate-19', 'spam');
+  raise exception 'RLS TEST FAILED: 21 reports in a day';
+exception when raise_exception then null; end $$;
+
+-- Admins see and close every report; closing is final.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) from public.theme_reports where slug = 'reported-one') = 2, 'admin sees all reports');
+update public.theme_reports set status = 'dismissed' where slug = 'katsu';
+select pg_temp.check((select closed_by from public.theme_reports where slug = 'katsu') = '00000000-0000-0000-0000-00000000000a', 'closing records who');
+select pg_temp.check((select closed_at is not null from public.theme_reports where slug = 'katsu'), 'closing records when');
+do $$ begin
+  update public.theme_reports set status = 'open' where slug = 'katsu';
+  raise exception 'RLS TEST FAILED: reopened a report';
+exception when raise_exception then null; end $$;
+do $$ begin
+  update public.theme_reports set reason = 'spam' where slug = 'katsu';
+  raise exception 'RLS TEST FAILED: admin edited a report';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  delete from public.theme_reports where slug = 'katsu';
+  raise exception 'RLS TEST FAILED: deleted a report';
+exception when insufficient_privilege then null; end $$;
+
+-- Deleting the theme resolves its open reports.
+reset role;
+delete from public.themes where slug = 'reported-one';
+select pg_temp.check((select count(*) from public.theme_reports where slug = 'reported-one' and status = 'resolved') = 2, 'deleting a theme resolves its reports');
+
+-- Review emails: on by default; each user changes only their own.
+select pg_temp.check((select review_emails from public.profiles where id = '00000000-0000-0000-0000-00000000000b'), 'review emails on by default');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+update public.profiles set review_emails = false where id = '00000000-0000-0000-0000-00000000000b';
+update public.profiles set review_emails = false where id = '00000000-0000-0000-0000-00000000000c';
+reset role;
+select pg_temp.check(not (select review_emails from public.profiles where id = '00000000-0000-0000-0000-00000000000b'), 'user turns review emails off');
+select pg_temp.check((select review_emails from public.profiles where id = '00000000-0000-0000-0000-00000000000c'), 'cannot change someone else''s');
+
 select 'All RLS tests passed' as result;
 rollback;

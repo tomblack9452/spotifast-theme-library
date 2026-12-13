@@ -88,19 +88,22 @@ export function hydrateArt(root) {
 
 /* ---------- placeholder content ---------- */
 
-const LIB = [['Liked Songs', 'Playlist · 214 songs', 1, true], ['Night Drive', 'Playlist · Alex', 2], ['Coffee and Rain', 'Playlist · Sam', 3], ['Sunday Reset', 'Playlist · You', 4], ['Gym Rotation', 'Playlist · You', 5], ['Focus Flow', 'Playlist · Spotify', 6], ['Road Trip 2026', 'Playlist · Jordan', 7], ['Study Beats', 'Playlist · You', 8], ['Late Night Jazz', 'Playlist · Riley', 9], ['Throwback Hits', 'Playlist · You', 10]];
-const QUICK = ['Midnight Run', 'Paper Lanterns', 'Slow Tide', 'Glass Garden', 'Afterglow', 'Static Bloom', 'Northern Lights', 'Velvet Hours'];
+// Real artists, albums, playlists and podcasts (names only; the cover art is
+// generated). Crowquill's "Slept with Canulla" is the featured album.
+const FEATURED = { album: 'Slept with Canulla', artist: 'Crowquill' };
+const LIB = [['Liked Songs', 'Playlist · 214 songs', 1, true], [FEATURED.album, `Album · ${FEATURED.artist}`, 2], ['Today’s Top Hits', 'Playlist · Spotify', 3], ['The Diary of a CEO', 'Podcast · Steven Bartlett', 4], ['brat', 'Album · Charli xcx', 5], ['RapCaviar', 'Playlist · Spotify', 6], ['Huberman Lab', 'Podcast · Andrew Huberman', 7], ['Peaceful Piano', 'Playlist · Spotify', 8], ['Arctic Monkeys', 'Artist', 9], ['Stuff You Should Know', 'Podcast · iHeartPodcasts', 10]];
+const QUICK = [FEATURED.album, 'Today’s Top Hits', 'Short n’ Sweet', 'The Diary of a CEO', 'GNX', 'Peaceful Piano', 'Currents', 'Stuff You Should Know'];
 const SHELVES = [
-  ['Made for you', [['Release Radar', 'Catch all the latest music from artists you follow, plus new picks.', 'RADAR'], ['Daily Mix 1', 'Neon Harbour, Low Orbit, Hollow Pines and more', '01'], ['Daily Mix 2', 'Paper Lanterns, Cedar and Sage and more', '02'], ['Daily Mix 3', 'Midnight Atlas, The Quiet Hours and more', '03'], ['Daily Mix 4', 'Static Bloom, Aurora Fields and more', '04'], ['Daily Mix 5', 'Glass Garden, Slow Tide and more', '05'], ['Discover Weekly', 'Your shortcut to hidden gems, deep cuts and new finds.', 'NEW']]],
-  ['Your top mixes', [['Chill Mix', 'Slow Tide, Cedar and Sage, Low Orbit and more'], ['Focus Mix', 'Hollow Pines, Aurora Fields and more'], ['Indie Mix', 'Paper Lanterns, The Quiet Hours and more'], ['Throwback Mix', 'Neon Harbour, Velvet Hours and more'], ['Workout Mix', 'Static Bloom, Midnight Atlas and more'], ['Electronic Mix', 'Low Orbit, Glass Garden and more'], ['Acoustic Mix', 'Cedar and Sage, Hollow Pines and more']]],
-  ['New releases', [['After Hours Atlas', 'Midnight Atlas'], ['Soft Static', 'Static Bloom'], ['Lantern Season', 'Paper Lanterns'], ['Tidal Notes', 'Slow Tide'], ['Harbour Lights', 'Neon Harbour'], ['Greenhouse', 'Glass Garden'], ['Quiet Roads', 'The Quiet Hours']]],
-  ['Recently played', [['Night Drive', 'Playlist'], ['Midnight Run', 'Neon Harbour'], ['Coffee and Rain', 'Playlist'], ['Velvet Hours', 'Velvet Hours'], ['Northern Lights', 'Aurora Fields'], ['Afterglow', 'Low Orbit'], ['Focus Flow', 'Playlist']]],
+  ['Made for you', [['Release Radar', 'Catch all the latest music from artists you follow, plus new picks.', 'RADAR'], ['Daily Mix 1', 'Arctic Monkeys, The Strokes, Tame Impala and more', '01'], ['Daily Mix 2', 'Kendrick Lamar, SZA, Frank Ocean and more', '02'], ['Daily Mix 3', 'Sabrina Carpenter, Chappell Roan, Olivia Rodrigo and more', '03'], ['Daily Mix 4', 'Daft Punk, Justice, Disclosure and more', '04'], ['Daily Mix 5', 'Fleetwood Mac, Queen, The Beatles and more', '05'], ['Discover Weekly', 'Your shortcut to hidden gems, deep cuts and new finds.', 'NEW']]],
+  ['Popular albums', [[FEATURED.album, FEATURED.artist, 'NEW'], ['GNX', 'Kendrick Lamar'], ['Short n’ Sweet', 'Sabrina Carpenter'], ['Hit Me Hard and Soft', 'Billie Eilish'], ['brat', 'Charli xcx'], ['Chromakopia', 'Tyler, The Creator'], ['Mayhem', 'Lady Gaga']]],
+  ['Popular podcasts', [['The Joe Rogan Experience', 'Joe Rogan'], ['Call Her Daddy', 'Alex Cooper'], ['The Diary of a CEO', 'Steven Bartlett'], ['Stuff You Should Know', 'iHeartPodcasts'], ['Crime Junkie', 'audiochuck'], ['Huberman Lab', 'Andrew Huberman'], ['SmartLess', 'Jason Bateman, Sean Hayes, Will Arnett']]],
+  ['Recently played', [['Liked Songs', 'Playlist'], [FEATURED.album, FEATURED.artist], ['Random Access Memories', 'Daft Punk'], ['Blonde', 'Frank Ocean'], ['Rumours', 'Fleetwood Mac'], ['AM', 'Arctic Monkeys'], ['In Rainbows', 'Radiohead']]],
 ];
 const TRACK_SECONDS = 342; // 5:42
 
 /* ---------- miniature ---------- */
 
-const MINI_TILES = [[11, 'Midnight Run'], [12, 'Slow Tide'], [13, 'Afterglow'], [14, 'Static Bloom'], [15, 'Glass Garden'], [16, 'Velvet Hours']];
+const MINI_TILES = [[11, FEATURED.album], [12, 'Short n’ Sweet'], [13, 'GNX'], [14, 'Currents'], [15, 'brat'], [16, 'Rumours']];
 
 /**
  * Markup for the card miniature. Colours come from the 17 CSS variables on
@@ -152,7 +155,7 @@ function appMarkup() {
  </section>
 </div>
 <footer class="player">
- <div class="np"><div class="cov" data-s="1"></div><div><b>Midnight Run</b><span>Neon Harbour</span></div><button type="button" class="heart" data-r="heart" aria-label="Like" aria-pressed="false">${ic('heart')}</button></div>
+ <div class="np"><div class="cov" data-s="1"></div><div><b>${FEATURED.album}</b><span>${FEATURED.artist}</span></div><button type="button" class="heart" data-r="heart" aria-label="Like" aria-pressed="false">${ic('heart')}</button></div>
  <div class="center">
   <div class="ctrls"><button type="button" data-r="shuffle" aria-label="Shuffle" aria-pressed="false">${ic('shuffle')}</button><button type="button" aria-label="Previous">${ic('prev')}</button><button type="button" class="pbtn" data-r="play" aria-label="Pause">${ic('pause')}</button><button type="button" aria-label="Next">${ic('next')}</button><button type="button" data-r="repeat" aria-label="Repeat" aria-pressed="false">${ic('repeat')}</button></div>
   <div class="seek"><span data-r="elapsed">2:16</span><div class="bar" data-r="seek" style="--p:40%" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><i></i><u></u></div><span>5:42</span></div>

@@ -2,6 +2,7 @@
 
 import { setCardStats } from './cards.js';
 import { recordDownload, statsFor } from './library.js';
+import { showInstallHint } from './download-hint.js';
 
 /**
  * Show counts on every card in `root` from a stats map (slug -> counts).
@@ -20,6 +21,7 @@ export function trackDownloads(root, onCount) {
     const link = e.target.closest('[data-download]');
     if (!link || !root.contains(link)) return;
     const slug = link.dataset.download;
+    showInstallHint(link.getAttribute('download') || `${slug}.json`);
     recordDownload(slug).then((total) => { if (total) onCount(slug, total); });
   });
 }

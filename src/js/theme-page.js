@@ -5,6 +5,7 @@
 // All theme text is set with textContent or attributes, never as HTML.
 
 import { initHeader, readManifest } from './site.js';
+import { showInstallHint } from './download-hint.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
 import { downloadName, fullCount, profileUrl, themeHref } from './cards.js';
@@ -264,6 +265,7 @@ function initStats(t) {
   });
 
   $('d-dl').addEventListener('click', () => {
+    showInstallHint(downloadName(t.slug));
     recordDownload(t.slug).then((n) => {
       if (n && counts) { counts = { ...counts, downloads: n }; paint(); }
     });

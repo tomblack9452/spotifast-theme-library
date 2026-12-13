@@ -9,6 +9,7 @@
 // work saved in this browser, or the dark defaults. Work is saved to
 // localStorage as it changes. All text from themes is set with textContent.
 
+import { showInstallHint } from './download-hint.js';
 import { initHeader, readManifest } from './site.js';
 import { createPreview } from './preview.js';
 import {
@@ -635,7 +636,8 @@ function download() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  say(`Downloaded ${fileName()}. Put it in Spotifast's themes folder to use it.`, 'ok');
+  say(`Downloaded ${fileName()}.`, 'ok');
+  showInstallHint(fileName());
 }
 
 async function copy() {

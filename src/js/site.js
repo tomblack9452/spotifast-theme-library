@@ -37,6 +37,19 @@ export function initHeader() {
     // The pill is a form so Enter can search from any page; keep the design's
     // "click anywhere on the pill to type" behaviour.
     form.addEventListener('click', (e) => { if (e.target !== input) input.focus(); });
+    // "/" jumps to search from anywhere, unless typing somewhere already. On
+    // the home page that is the gallery's own search box.
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const t = e.target;
+      if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest('dialog[open], [popover]:popover-open')) return;
+      const target = document.getElementById('gallery-search');
+      const box = target && target.offsetParent ? target : input;
+      e.preventDefault();
+      box.focus();
+      box.select();
+    });
+    input.setAttribute('aria-keyshortcuts', '/');
   }
   initLogin();
   initThemeSwitch();

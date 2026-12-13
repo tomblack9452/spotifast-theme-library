@@ -13,7 +13,7 @@ import { loadApprovedThemes, loadStats, recordDownload, statsFor } from './libra
 import {
   REPORT_REASONS, backendConfigured, hasOpenReport, hasSession, isLiked, reportTheme, setLiked, setReturnTo, storedUser,
 } from './backend.js';
-import { TAG_LABELS, isSlug } from './theme-format.js';
+import { TAG_LABELS, isSlug, parseHex, rgbToHsl } from './theme-format.js';
 
 initHeader();
 
@@ -29,8 +29,9 @@ const uploads = loadApprovedThemes(builtIn.map((t) => t.slug));
 if (theme) {
   render(theme);
   renderNav(theme, builtIn);
-  // Previous / next also run through the approved uploads.
-  uploads.then((list) => { if (list.length) renderNav(theme, [...builtIn, ...list]); });
+  renderPairs(theme, builtIn);
+  // Previous / next and pairs also run through the approved uploads.
+  uploads.then((list) => { if (list.length) { renderNav(theme, [...builtIn, ...list]); renderPairs(theme, [...builtIn, ...list]); } });
 } else if (isSlug(slug)) {
   $('view-theme').classList.add('d-missing');
   $('d-name').textContent = 'Loading theme…';
@@ -40,6 +41,7 @@ if (theme) {
     $('view-theme').classList.remove('d-missing');
     render(upload);
     renderNav(upload, [...builtIn, ...list]);
+    renderPairs(upload, [...builtIn, ...list]);
   });
 } else {
   renderMissing();
@@ -324,5 +326,58 @@ function renderNav(t, themes) {
     u.textContent = x.name;
     a.append(s, u);
     return a;
+  }));
+}
+
+/* ---------------- pairs ---------------- */
+
+/**
+ * Themes of the other base with the closest accent: a light theme to go with
+ * a dark one, for Spotifast's Follow system setting, or the other way round.
+ */
+function renderPairs(t, themes) {
+  const box = $('d-pairs');
+  const hsl = (hex) => rgbToHsl(parseHex(hex));
+  const a = hsl(t.palette.accent);
+  const score = (x) => {
+    const b = hsl(x.palette.accent);
+    const dh = Math.min(Math.abs(a.h - b.h), 1 - Math.abs(a.h - b.h)) * 2; // hue runs 0..1, so 0.5 is opposite
+    // Greys have no real hue: compare them on saturation instead.
+    const grey = Math.min(a.s, b.s) < 0.12;
+    return (grey ? Math.abs(a.s - b.s) * 2 : dh) + Math.abs(a.l - b.l) * 0.5;
+  };
+  const picks = themes.filter((x) => x.base !== t.base && x.palette)
+    .map((x) => [score(x), x]).sort((m, n) => m[0] - n[0]).slice(0, 3).map(([, x]) => x);
+  box.hidden = !picks.length;
+  if (!picks.length) return;
+  const other = t.base === 'light' ? 'dark' : 'light';
+  $('d-pairs-lead').textContent = `Set Spotifast’s Theme to Follow system and use one of these as the ${other} mode theme, with ${t.name} for ${t.base} mode.`;
+  $('d-pairs-list').replaceChildren(...picks.map((x) => {
+    const li = document.createElement('li');
+    li.className = 'pair';
+    const link = document.createElement('a');
+    link.className = 'pair-link';
+    link.href = themeHref(x, ROOT);
+    const strip = document.createElement('span');
+    strip.className = 'pair-strip';
+    strip.setAttribute('aria-hidden', 'true');
+    for (const k of ['window', 'panel', 'surface_hover', 'accent', 'text']) {
+      const i = document.createElement('i');
+      i.style.background = x.palette[k];
+      strip.append(i);
+    }
+    const name = document.createElement('b');
+    name.textContent = x.name;
+    const base = document.createElement('span');
+    base.className = 'theme-base';
+    base.textContent = x.base === 'light' ? 'Light' : 'Dark';
+    link.append(strip, name, base);
+    const cmp = document.createElement('a');
+    cmp.className = 'text-btn pair-compare';
+    cmp.href = `${ROOT}compare.html?a=${encodeURIComponent(t.slug)}&b=${encodeURIComponent(x.slug)}`;
+    cmp.textContent = 'Compare';
+    cmp.setAttribute('aria-label', `Compare ${t.name} with ${x.name}`);
+    li.append(link, cmp);
+    return li;
   }));
 }

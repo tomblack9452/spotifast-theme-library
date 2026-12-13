@@ -407,6 +407,24 @@ after sign-up, because users can edit that themselves.
    built-in theme, the built-in one wins. Unpublishing or deleting a theme
    removes it from the site on the next page load.
 
+## Install guide
+
+`install.html` walks through installing a theme step by step, with the paths
+and commands for the visitor's system (Windows, macOS or Linux, detected and
+switchable), copy buttons, a light/dark section, updating and removing, and
+troubleshooting. Step 1 uses a real screenshot of a theme page
+(`src/img/install/`); the Spotifast steps use labelled illustrations drawn in
+HTML. It is linked from the footer, the home page's install section and every
+theme page.
+
+## Preview content
+
+The previews show real music: albums, artists, podcasts, mixes and tracks from
+`src/js/preview-data.js`, with covers in `src/img/covers/` (WebP, from Deezer
+and iTunes). Each theme's preview and card picks its own selection, seeded by
+its slug; Crowquill's *Slept with Cannula* is always among the quick picks. In
+the full preview, Next and Previous step through the tracks.
+
 ## Theme editor
 
 `editor.html` makes a theme in the browser. On a desktop screen everything

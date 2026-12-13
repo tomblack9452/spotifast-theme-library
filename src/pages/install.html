@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+{{> head}}
+  <title>How to install a theme — spotifast themes</title>
+  <meta name="description" content="Step-by-step guide to installing a Spotifast theme on Windows, macOS and Linux, with pictures, folder locations and fixes for common problems.">
+</head>
+<body class="page-install">
+{{> header}}
+
+  <main class="container">
+    <section class="detail">
+      <div class="hero detail-hero">
+        <a href="./" class="d-back"><span class="link-underline">Home</span></a>
+        <h1 class="hero-title">How to install a theme</h1>
+        <p class="hero-desc">A theme is one small <code>.json</code> file. You put it in Spotifast’s themes folder and choose it in Settings. It takes about a minute and never interrupts the music.</p>
+      </div>
+    </section>
+
+    <div class="ig" id="install-guide">
+      <nav class="ig-toc" aria-label="On this page">
+        <p class="ig-toc-title">On this page</p>
+        <ol>
+          <li><a href="#step-1">Download a theme</a></li>
+          <li><a href="#step-2">Open the themes folder</a></li>
+          <li><a href="#step-3">Add the file</a></li>
+          <li><a href="#step-4">Reload the list</a></li>
+          <li><a href="#step-5">Pick your theme</a></li>
+        </ol>
+        <ul>
+          <li><a href="#light-dark">Light and dark themes</a></li>
+          <li><a href="#update-remove">Update or remove a theme</a></li>
+          <li><a href="#trouble">If something goes wrong</a></li>
+        </ul>
+      </nav>
+
+      <div class="ig-body">
+        <div class="ig-os" role="group" aria-label="Show steps for">
+          <span class="ig-os-label">Show steps for</span>
+          <div class="toolbar-group" data-os-switch>
+            <button type="button" class="toolbar-chip" data-os-pick="windows" aria-pressed="false">Windows</button>
+            <button type="button" class="toolbar-chip" data-os-pick="mac" aria-pressed="false">macOS</button>
+            <button type="button" class="toolbar-chip" data-os-pick="linux" aria-pressed="false">Linux</button>
+          </div>
+        </div>
+
+        <ol class="ig-steps">
+          <li class="ig-step" id="step-1">
+            <div class="ig-step-head"><span class="ig-num" aria-hidden="true">1</span><h2>Download a theme</h2></div>
+            <p>Open any theme in the <a href="./#themes">library</a> and press <b>Download</b>. Your browser saves one small file named after the theme, such as <code>katsu.json</code>, usually in your <b>Downloads</b> folder.</p>
+            <p>Want to change it first? <b>Customise</b> opens the theme in the <a href="editor.html">theme editor</a>, where <b>Download .json</b> saves your version.</p>
+            <figure class="ig-fig">
+              <img src="img/install/download.webp" width="1600" height="627" alt="A theme page on this site, with the Download button highlighted next to Customise." loading="lazy">
+              <figcaption>Screenshot: the Download button on a theme’s page.</figcaption>
+            </figure>
+          </li>
+
+          <li class="ig-step" id="step-2">
+            <div class="ig-step-head"><span class="ig-num" aria-hidden="true">2</span><h2>Open the themes folder</h2></div>
+            <p>In Spotifast, open <b>Settings</b>, go to <b>Appearance</b>, and press <b>Open themes folder</b> beside the Theme picker. Spotifast creates the folder if it doesn’t exist yet and opens it in
+              <span data-os="windows">File Explorer</span><span data-os="mac">Finder</span><span data-os="linux">your file manager</span>.</p>
+            <figure class="ig-fig">
+              <div class="ill ill-app" role="img" aria-label="Illustration of Spotifast Settings, Appearance page, with the Open themes folder button highlighted beside the Theme picker.">
+                <div class="ill-bar"><i></i><i></i><i></i><span>Settings</span></div>
+                <div class="ill-settings">
+                  <div class="ill-nav"><span class="ill-ghost"></span><span class="ill-ghost short"></span><span class="on">Appearance</span><span class="ill-ghost"></span></div>
+                  <div class="ill-pane">
+                    <p class="ill-h">Appearance</p>
+                    <div class="ill-row"><span>Theme</span><span class="ill-select"><span class="ill-ghost short"></span> ▾</span><span class="ill-btn ill-hot">Open themes folder</span></div>
+                    <div class="ill-row ill-dim"><span>Album-art tinting</span><span class="ill-toggle"></span></div>
+                  </div>
+                </div>
+              </div>
+              <figcaption>Illustration: your Spotifast may look a little different, but the button is always beside the Theme picker.</figcaption>
+            </figure>
+            <details class="ig-more">
+              <summary>Or find the folder yourself</summary>
+              <p>The themes folder sits beside Spotifast’s <code>settings.json</code>:</p>
+              <div class="ig-path" data-os="windows"><code>%APPDATA%\paolino\spotifast\config\themes\</code><button type="button" class="ig-copy" data-copy="%APPDATA%\paolino\spotifast\config\themes\">Copy</button></div>
+              <p class="ig-hint" data-os="windows">Paste it into File Explorer’s address bar, or press <kbd>Win</kbd>+<kbd>R</kbd>, paste, and press <kbd>Enter</kbd>.</p>
+              <div class="ig-path" data-os="mac"><code>~/Library/Application Support/me.paolino.spotifast/themes/</code><button type="button" class="ig-copy" data-copy="~/Library/Application Support/me.paolino.spotifast/themes/">Copy</button></div>
+              <p class="ig-hint" data-os="mac">In Finder, choose <b>Go → Go to Folder…</b> (<kbd>⇧</kbd><kbd>⌘</kbd><kbd>G</kbd>), paste, and press <kbd>Return</kbd>. The Library folder is hidden by default, so this is the easiest way in.</p>
+              <div class="ig-path" data-os="linux"><code>~/.config/spotifast/themes/</code><button type="button" class="ig-copy" data-copy="~/.config/spotifast/themes/">Copy</button></div>
+              <p class="ig-hint" data-os="linux">Most file managers open a typed path with <kbd>Ctrl</kbd>+<kbd>L</kbd>. Folders starting with a dot are hidden; <kbd>Ctrl</kbd>+<kbd>H</kbd> shows them.</p>
+            </details>
+          </li>
+
+          <li class="ig-step" id="step-3">
+            <div class="ig-step-head"><span class="ig-num" aria-hidden="true">3</span><h2>Add the file</h2></div>
+            <p>Move the <code>.json</code> file you downloaded into the themes folder, beside any theme files already there. Drag it from your Downloads folder, or copy and paste it.</p>
+            <ul class="ig-checks">
+              <li>Put it <b>directly</b> in the themes folder, not in a subfolder.</li>
+              <li>Keep the <code>.json</code> ending. <span data-os="windows">If Windows hides file endings, turn on <b>View → Show → File name extensions</b> to check.</span><span data-os="mac">If the file shows as <code>katsu.json.txt</code> or similar, rename it to end in <code>.json</code>.</span><span data-os="linux">A file manager may add nothing, but check it wasn’t saved as <code>katsu.json.txt</code>.</span></li>
+              <li>The file name becomes the theme’s name in Spotifast, so rename it if you like.</li>
+            </ul>
+            <figure class="ig-fig">
+              <div class="ill ill-files" role="img" aria-label="Illustration of the themes folder open in a file manager, with katsu.json just added.">
+                <div class="ill-bar"><i></i><i></i><i></i>
+                  <span data-os="windows">File Explorer</span><span data-os="mac">Finder</span><span data-os="linux">Files</span>
+                </div>
+                <div class="ill-address">
+                  <span data-os="windows">… › paolino › spotifast › config › <b>themes</b></span>
+                  <span data-os="mac">… › Application Support › me.paolino.spotifast › <b>themes</b></span>
+                  <span data-os="linux">~ › .config › spotifast › <b>themes</b></span>
+                </div>
+                <div class="ill-list">
+                  <div class="ill-file ill-new"><span class="ill-doc" aria-hidden="true"></span><span>katsu.json</span><em>just added</em></div>
+                  <div class="ill-file ill-dim"><span class="ill-doc" aria-hidden="true"></span><span class="ill-ghost"></span></div>
+                  <div class="ill-file ill-dim"><span class="ill-doc" aria-hidden="true"></span><span class="ill-ghost short"></span></div>
+                </div>
+              </div>
+              <figcaption>Illustration: the new file sits in the themes folder itself, alongside any others.</figcaption>
+            </figure>
+          </li>
+
+          <li class="ig-step" id="step-4">
+            <div class="ig-step-head"><span class="ig-num" aria-hidden="true">4</span><h2>Reload the list</h2></div>
+            <p data-os="linux">On Linux, Spotifast notices the new file by itself, so you can skip this step. If the theme doesn’t appear, run the command below or restart Spotifast.</p>
+            <p data-os="windows mac">Spotifast reads the themes folder when it starts. To pick up a new file straight away, run this in a terminal while Spotifast is open, or simply restart Spotifast:</p>
+            <div class="ig-path"><code>spotifast reload-themes</code><button type="button" class="ig-copy" data-copy="spotifast reload-themes">Copy</button></div>
+            <p class="ig-hint" data-os="windows">Open a terminal by right-clicking the Start button and choosing <b>Terminal</b> (or search for “PowerShell”).</p>
+            <p class="ig-hint" data-os="mac">Open <b>Terminal</b> from Applications → Utilities, or search for it with <kbd>⌘</kbd><kbd>Space</kbd>.</p>
+            <figure class="ig-fig">
+              <div class="ill ill-term" role="img" aria-label="Illustration of a terminal window with the command spotifast reload-themes typed in.">
+                <div class="ill-bar"><i></i><i></i><i></i><span data-os="windows">Terminal</span><span data-os="mac">Terminal</span><span data-os="linux">Terminal</span></div>
+                <pre><span class="ill-prompt" data-os="windows">PS C:\Users\you&gt;</span><span class="ill-prompt" data-os="mac">you@mac ~ %</span><span class="ill-prompt" data-os="linux">you@linux:~$</span> spotifast reload-themes<span class="ill-caret"></span></pre>
+              </div>
+              <figcaption>Illustration: one command, typed while Spotifast is running.</figcaption>
+            </figure>
+          </li>
+
+          <li class="ig-step" id="step-5">
+            <div class="ig-step-head"><span class="ig-num" aria-hidden="true">5</span><h2>Pick your theme</h2></div>
+            <p>Back in <b>Settings → Appearance</b>, open the <b>Theme</b> picker and choose your theme. It is listed by its file name without <code>.json</code>, so <code>katsu.json</code> appears as <b>katsu</b>.</p>
+            <figure class="ig-fig">
+              <div class="ill ill-app" role="img" aria-label="Illustration of the Theme picker open, with katsu selected.">
+                <div class="ill-bar"><i></i><i></i><i></i><span>Settings</span></div>
+                <div class="ill-settings">
+                  <div class="ill-nav"><span class="ill-ghost"></span><span class="ill-ghost short"></span><span class="on">Appearance</span><span class="ill-ghost"></span></div>
+                  <div class="ill-pane">
+                    <p class="ill-h">Appearance</p>
+                    <div class="ill-row"><span>Theme</span>
+                      <span class="ill-menu">
+                        <span>Follow system</span>
+                        <span class="ill-ghost"></span>
+                        <span class="ill-pick">katsu ✓</span>
+                        <span class="ill-ghost short"></span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <figcaption>Illustration: your theme in the Theme picker, by its file name.</figcaption>
+            </figure>
+            <p class="ig-done">That’s it. Enjoy your new look, and if you like the theme, give it a like so others can find it.</p>
+          </li>
+        </ol>
+
+        <section class="ig-section" id="light-dark">
+          <h2>Light and dark themes</h2>
+          <p>Every theme is made for either a light or a dark system appearance; the library shows a <b>Light</b> or <b>Dark</b> label on each. To switch automatically:</p>
+          <ol>
+            <li>Set <b>Theme</b> to <b>Follow system</b>.</li>
+            <li>Two more pickers appear: <b>Light mode theme</b> and <b>Dark mode theme</b>. Each lists only the themes made for it.</li>
+            <li>Choose one of each. Spotifast switches between them as your computer does.</li>
+          </ol>
+          <figure class="ig-fig ig-fig-small">
+            <div class="ill ill-app" role="img" aria-label="Illustration of Theme set to Follow system, with a light mode theme and a dark mode theme chosen.">
+              <div class="ill-pane ill-pane-solo">
+                <div class="ill-row"><span>Theme</span><span class="ill-select">Follow system ▾</span></div>
+                <div class="ill-row ill-sub"><span>Light mode theme</span><span class="ill-select">arctic-glass ▾</span></div>
+                <div class="ill-row ill-sub"><span>Dark mode theme</span><span class="ill-select">katsu ▾</span></div>
+              </div>
+            </div>
+            <figcaption>Illustration: one theme for light mode, one for dark.</figcaption>
+          </figure>
+          <p>Want a matching pair? Use <a href="./#themes">the Light and Dark filters</a>, or make your own in the <a href="editor.html">theme editor</a> with Dark and Light.</p>
+        </section>
+
+        <section class="ig-section" id="update-remove">
+          <h2>Update or remove a theme</h2>
+          <p><b>To update</b> a theme, download it again and replace the old file in the themes folder (keep the same name), then reload as in step 4.</p>
+          <p><b>To remove</b> one, choose a different theme first, then delete its file from the themes folder and reload.</p>
+          <p><b>Album-art tinting</b> can colour Spotifast from the cover of whatever is playing. Turn it off in Appearance if you want the theme’s colours to stay fixed.</p>
+        </section>
+
+        <section class="ig-section" id="trouble">
+          <h2>If something goes wrong</h2>
+          <details class="ig-faq" open>
+            <summary>The theme doesn’t appear in the list</summary>
+            <ul>
+              <li>Check the file ends in <code>.json</code> and sits directly in the themes folder, not in a subfolder, a zip file, or as a shortcut.</li>
+              <li>Run <code>spotifast reload-themes</code> while the app is open, or restart Spotifast.</li>
+              <li>If you use <b>Follow system</b>, a dark theme only shows under <b>Dark mode theme</b>, and a light one under <b>Light mode theme</b>.</li>
+            </ul>
+          </details>
+          <details class="ig-faq">
+            <summary>Spotifast says the file is invalid, or ignores it</summary>
+            <p>Invalid files are skipped with a warning in Spotifast’s log. This usually means the file was changed or only partly downloaded. Download it again from its page. If you edited it by hand, open it in the <a href="editor.html">theme editor</a> with <b>Import</b>, which lists any problems.</p>
+          </details>
+          <details class="ig-faq">
+            <summary>The download opened as text in the browser</summary>
+            <p>Some browsers show <code>.json</code> files instead of saving them. Go back and right-click <b>Download</b>, then choose <b>Save link as…</b>.</p>
+          </details>
+          <details class="ig-faq">
+            <summary>The colours keep changing with each song</summary>
+            <p>That is album-art tinting. Turn it off in <b>Settings → Appearance</b> for fixed colours.</p>
+          </details>
+          <details class="ig-faq">
+            <summary>The command <code>spotifast</code> is not found</summary>
+            <p>Restarting Spotifast does the same job: it reads the themes folder each time it starts.</p>
+          </details>
+          <details class="ig-faq">
+            <summary>I can’t find the Library folder on my Mac</summary>
+            <p>It is hidden by default. Use <b>Open themes folder</b> in Spotifast, or Finder’s <b>Go → Go to Folder…</b> with the path in step 2.</p>
+          </details>
+          <p class="ig-still">Still stuck? Check the theme’s page for notes from its creator, or try another theme to see whether the problem is with one file or with the setup.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+{{> footer}}
+  <script type="application/json" id="theme-manifest">{{manifest}}</script>
+  <script type="module" src="js/install-page.js"></script>
+</body>
+</html>

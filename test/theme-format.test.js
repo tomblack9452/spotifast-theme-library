@@ -4,8 +4,8 @@ import { mkdtemp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  MAX_BYTES, RESERVED_NAMES, resolvePalette, slugify, suggestDisplayName, validateDisplayName, validateName,
-  validateThemeBytes, validateThemeObject,
+  MAX_BYTES, RESERVED_NAMES, TAGS, TAG_LABELS, resolvePalette, slugify, suggestDisplayName, validateDisplayName,
+  validateName, validateTags, validateThemeBytes, validateThemeObject,
 } from '../src/js/theme-format.js';
 import { loadThemes } from '../scripts/lib/load-themes.js';
 
@@ -135,4 +135,20 @@ test('display names: the database uses the same reserved list', async () => {
   const sql = await readFile(new URL('../supabase/migrations/20261212120000_display_names.sql', import.meta.url), 'utf8');
   const list = sql.match(/lower\(name\) not in \(([^)]*)\)/)[1].match(/'([^']+)'/g).map((q) => q.slice(1, -1));
   assert.deepEqual([...list].sort(), [...RESERVED_NAMES].sort());
+});
+
+test('tags: fixed list, at most four, tidied into list order', () => {
+  assert.deepEqual(validateTags(['Warm', 'retro', 'warm']).tags, ['warm', 'retro']);
+  assert.deepEqual(validateTags('cool, pastel').tags, ['pastel', 'cool']);
+  assert.deepEqual(validateTags(undefined), { ok: true, tags: [], errors: [] });
+  assert.equal(validateTags(['warm', 'cool', 'neon', 'retro', 'cozy']).ok, false);
+  assert.match(validateTags(['spooky']).errors[0], /Unknown tag: spooky/);
+  assert.equal(validateTags({ a: 1 }).ok, false);
+  for (const t of TAGS) assert.ok(TAG_LABELS[t], `label for ${t}`);
+});
+
+test('tags: the database uses the same list', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261215000000_tags_trending.sql', import.meta.url), 'utf8');
+  const list = sql.match(/tags <@ array\[([^\]]*)\]/)[1].match(/'([^']+)'/g).map((q) => q.slice(1, -1));
+  assert.deepEqual(list, TAGS);
 });

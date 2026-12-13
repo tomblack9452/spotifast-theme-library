@@ -3,78 +3,133 @@
     "name": "Blood Slab",
     "author": "Reynum",
     "description": "Deep oxblood panels and a bright crimson accent. Heavy, warm and dark.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "warm",
+      "muted"
+    ]
   },
   "touge-night": {
     "name": "Touge Night",
     "author": "Reynum",
     "description": "Midnight navy with a hot pink-red accent, like tail lights on a mountain pass.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "neon",
+      "cool"
+    ]
   },
   "sakura-soda": {
     "name": "Sakura Soda",
     "author": "Reynum",
     "description": "Soft cherry-blossom pinks with a bold raspberry accent. A light theme with plenty of colour.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "pastel",
+      "vibrant"
+    ]
   },
   "memory-card": {
     "name": "Memory Card",
     "author": "Reynum",
     "description": "Inky blue-black with a clean cornflower accent, inspired by old console menus.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "retro",
+      "cool"
+    ]
   },
   "toxxxic": {
     "name": "Toxxxic",
     "author": "Reynum",
     "description": "Near-black greens with an acid lime accent that glows off the screen.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "vibrant",
+      "neon"
+    ]
   },
   "newsprint": {
     "name": "Newsprint",
     "author": "Reynum",
     "description": "Off-white paper, black ink and a single red accent. High contrast and easy to read.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "monochrome",
+      "high-contrast"
+    ]
   },
   "blue-screen": {
     "name": "Blue Screen",
     "author": "Reynum",
     "description": "Saturated console blue from edge to edge, with crisp white text.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "vibrant",
+      "cool",
+      "retro"
+    ]
   },
   "gore-red": {
     "name": "Gore Red",
     "author": "Reynum",
     "description": "Pitch black with a loud blood-red accent. Dark and aggressive.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "warm",
+      "high-contrast",
+      "oled"
+    ]
   },
   "bone-and-ink": {
     "name": "Bone and Ink",
     "author": "Reynum",
     "description": "Warm bone-white backgrounds with dark ink text. A calm, bookish light theme.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "muted",
+      "monochrome",
+      "cozy"
+    ]
   },
   "gamecube-indigo": {
     "name": "GameCube Indigo",
     "author": "Reynum",
     "description": "Rich indigo and violet, with a lavender accent.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "vibrant",
+      "retro"
+    ]
   },
   "arctic-glass": {
     "name": "Arctic Glass",
     "author": "Reynum",
     "description": "Icy blue-whites and a clear ocean-blue accent. Cool, bright and crisp.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "pastel",
+      "cool"
+    ]
   },
   "citrus-grove": {
     "name": "Citrus Grove",
     "author": "Reynum",
     "description": "Sunny lemon-cream backgrounds with an olive-green accent. A warm light theme.",
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "tags": [
+      "warm",
+      "nature"
+    ]
   },
   "katsu": {
     "name": "Katsu",
     "author": "bronte",
     "description": "Katsu curry in theme form: rich curry-brown panels, golden panko highlights and a little pickled-red heat.",
-    "added": "2026-12-13"
+    "added": "2026-12-13",
+    "tags": [
+      "warm",
+      "cozy"
+    ]
   }
 }

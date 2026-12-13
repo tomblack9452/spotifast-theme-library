@@ -9,14 +9,16 @@ import { SWATCH_KEYS, isHex } from './theme-format.js';
 export const STATUS_LABEL = { pending: 'Pending review', approved: 'Published', rejected: 'Not approved' };
 
 const COLUMNS = 'id, slug, name, base, colors, palette, status, review_note, created_at';
-// With descriptions and waiting updates, once those migrations have run.
-const COLUMNS_FULL = `${COLUMNS}, description, revision, revision_note, revised_at`;
+// With descriptions, waiting updates and tags, once those migrations have run.
+const COLUMNS_UPDATES = `${COLUMNS}, description, revision, revision_note, revised_at`;
+const COLUMNS_FULL = `${COLUMNS_UPDATES}, tags`;
 
 /** The user's uploads, newest first. Throws on failure. */
 export async function loadMyUploads(userId) {
   const client = await getClient();
   const query = (columns) => client.from('themes').select(columns).eq('owner_id', userId).order('created_at', { ascending: false });
   let { data, error } = await query(COLUMNS_FULL);
+  if (error) ({ data, error } = await query(COLUMNS_UPDATES));
   if (error) ({ data, error } = await query(COLUMNS));
   if (error) throw error;
   return data || [];

@@ -10,6 +10,7 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './config.js';
 import {
   BASES, DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH, SWATCH_KEYS, THEME_KEYS, isHex, isSlug, validateDisplayName,
+  validateTags,
 } from './theme-format.js';
 
 const TIMEOUT_MS = 8000;
@@ -22,7 +23,7 @@ export const uploadFileUrl = (slug) =>
 /** A manifest entry for one database row, or null if anything about it is off. */
 export function themeFromRow(row) {
   if (!row || typeof row !== 'object') return null;
-  const { slug, name, base, palette, author_name: author, description, created_at: created } = row;
+  const { slug, name, base, palette, author_name: author, description, tags, created_at: created } = row;
   if (!isSlug(slug) || !BASES.includes(base)) return null;
   if (typeof name !== 'string' || !name.trim() || name.length > NAME_MAX_LENGTH) return null;
   // Names in the database already follow these rules; anything else is left out.
@@ -40,6 +41,7 @@ export function themeFromRow(row) {
     description: typeof description === 'string' && description.trim() && [...description].length <= DESCRIPTION_MAX_LENGTH
       ? description.trim() : null,
     created: typeof created === 'string' && !Number.isNaN(Date.parse(created)) ? created : null,
+    tags: validateTags(Array.isArray(tags) ? tags : []).tags,
     base,
     accent: clean.accent,
     palette: clean,
@@ -67,9 +69,13 @@ async function rest(path, { method = 'GET', body, keepalive = false } = {}) {
   }
 }
 
-// Columns visitors may read. The second list is for a database that has not
-// had the stats_descriptions migration yet.
-const COLUMNS = ['slug,name,base,palette,author_name,description,created_at', 'slug,name,base,palette,author_name,created_at'];
+// Columns visitors may read. The later lists are for a database that has not
+// had the tags_trending or stats_descriptions migrations yet.
+const COLUMNS = [
+  'slug,name,base,palette,author_name,description,tags,created_at',
+  'slug,name,base,palette,author_name,description,created_at',
+  'slug,name,base,palette,author_name,created_at',
+];
 
 /** Rows to manifest entries: invalid rows, repeats and slugs in `skip` are left out. */
 function toThemes(rows, skip) {
@@ -121,17 +127,29 @@ export async function loadAuthorThemes(name, skip = []) {
 
 let stats = null;
 
+const count = (n) => Math.max(0, Number(n) || 0);
+
 /**
- * Like and download counts: Map slug -> { likes, downloads }. Resolves to
- * null when they cannot be loaded, and the counts stay hidden.
+ * Like and download counts: Map slug -> { likes, downloads, recent }, where
+ * recent is downloads over the last 7 days. Resolves to null when they cannot
+ * be loaded, and the counts stay hidden. map.trending is false when recent
+ * downloads are unavailable (before the tags_trending migration).
  */
 export function loadStats() {
   if (!SUPABASE_URL || !SUPABASE_KEY) return Promise.resolve(null);
-  stats ??= rest('theme_stats?select=slug,likes,downloads&limit=10000').then((rows) => {
+  stats ??= Promise.all([
+    rest('theme_stats?select=slug,likes,downloads&limit=10000'),
+    rest('rpc/theme_trending').catch(() => null),
+  ]).then(([rows, trending]) => {
     if (!Array.isArray(rows)) return null;
     const map = new Map();
     for (const r of rows) {
-      if (r && isSlug(r.slug)) map.set(r.slug, { likes: Math.max(0, Number(r.likes) || 0), downloads: Math.max(0, Number(r.downloads) || 0) });
+      if (r && isSlug(r.slug)) map.set(r.slug, { likes: count(r.likes), downloads: count(r.downloads), recent: 0 });
+    }
+    map.trending = Array.isArray(trending);
+    for (const r of map.trending ? trending : []) {
+      const s = r && map.get(r.slug);
+      if (s) s.recent = count(r.downloads);
     }
     return map;
   }).catch(() => null);
@@ -139,7 +157,7 @@ export function loadStats() {
 }
 
 /** Counts for one theme from loaded stats: zeros when it has none yet, null when stats are unavailable. */
-export const statsFor = (map, slug) => (map ? map.get(slug) || { likes: 0, downloads: 0 } : null);
+export const statsFor = (map, slug) => (map ? map.get(slug) || { likes: 0, downloads: 0, recent: 0 } : null);
 
 /**
  * Count a download. The database counts each visitor once a day per theme, so

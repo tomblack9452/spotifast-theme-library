@@ -13,6 +13,14 @@ export const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
 /** Link to a theme's page, relative to the site root. */
 export const themeUrl = (slug, root = '') => `${root}theme.html?theme=${encodeURIComponent(slug)}`;
 
+/**
+ * The best link to a theme: the built-in themes have their own page, t/<slug>/
+ * (written by the build, with a link preview image for sharing); uploads use
+ * theme.html?theme=<slug>.
+ */
+export const themeHref = (theme, root = '') =>
+  (theme.source === 'repo' ? `${root}t/${theme.slug}/` : themeUrl(theme.slug, root));
+
 /** File name offered by the Download link. */
 export const downloadName = (slug) => `${slug}.json`;
 
@@ -44,13 +52,14 @@ const stat = (kind, icon) =>
 export function cardHTML(theme, { root = '' } = {}) {
   if (!isSlug(theme.slug)) throw new Error(`Invalid slug: ${theme.slug}`);
   const name = escapeHtml(theme.name);
-  const href = escapeHtml(themeUrl(theme.slug, root));
+  const href = escapeHtml(themeHref(theme, root));
+  const tags = escapeHtml((theme.tags || []).join(' '));
   const file = escapeHtml(theme.file.startsWith('http') ? theme.file : root + theme.file);
   const base = theme.base === 'light' ? 'light' : 'dark';
   const author = theme.author
     ? `  <p class="theme-author">by <a class="author-link" href="${escapeHtml(profileUrl(theme.author, root))}">@${escapeHtml(theme.author)}</a></p>\n`
     : '';
-  return `<article class="theme-card mini-host" data-name="${name}" data-slug="${theme.slug}" data-base="${base}" style="${cssVars(theme.palette)}">
+  return `<article class="theme-card mini-host" data-name="${name}" data-slug="${theme.slug}" data-base="${base}" data-tags="${tags}" style="${cssVars(theme.palette)}">
   <a class="theme-link" href="${href}" aria-label="Preview ${name}">
     <div class="theme-field">
       ${miniMarkup()}

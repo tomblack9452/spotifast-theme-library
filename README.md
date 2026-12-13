@@ -67,6 +67,7 @@ environment variable at build time:
 | `supabaseUrl` | `SUPABASE_URL` | Supabase project URL |
 | `supabasePublishableKey` | `SUPABASE_PUBLISHABLE_KEY` | Publishable (anon) key |
 | `appDownloadUrl` | `APP_DOWNLOAD_URL` | Where the "Get Spotifast" buttons point |
+| `siteUrl` | `SITE_URL` | The site's public address, used for link previews (`og:url`, `og:image`) |
 | `turnstileSiteKey` | `TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key for the email sign-in CAPTCHA (the secret key goes in Supabase, never here) |
 
 The project URL and publishable key are public by design: they are shipped to
@@ -85,16 +86,25 @@ and uploads.
      "name": "Your Theme",
      "author": "your-display-name",
      "description": "One or two sentences, at most 500 characters.",
-     "added": "2026-12-12"
+     "added": "2026-12-12",
+     "tags": ["warm", "cozy"]
    }
    ```
 
    Only `name` is needed. `author` is a display name (same rules as the site's
    usernames) and links to that creator's profile page, which also lists their
    uploads, so use the name they have on the site. `added` (YYYY-MM-DD) is used
-   by the **Newest** and **Oldest** sorts. The order of `_meta.json` is the
-   **Featured** order.
+   by the **Newest** and **Oldest** sorts. `tags` is up to four of `pastel`,
+   `vibrant`, `muted`, `neon`, `warm`, `cool`, `monochrome`, `high-contrast`,
+   `oled`, `retro`, `nature` and `cozy` (the list is `TAGS` in
+   `src/js/theme-format.js`). The order of `_meta.json` is the **Featured**
+   order.
 3. Run `npm run validate`.
+
+Each built-in theme gets its own page at `t/<slug>/` with a link preview
+image (`og/<slug>.png`, drawn at build time from the theme's colours), so a
+shared link shows the theme in chats and on social sites. Uploaded themes use
+`theme.html?theme=<slug>` and the site-wide preview image.
 
 The build fails on unknown keys, invalid hex colours, a `base` other than
 `dark` or `light`, a see-through `overlay`, and files over 64 KiB.
@@ -428,12 +438,26 @@ and the home page can sort by them.
 - Deleting an upload deletes its likes and counts too, so a later theme with
   the same name starts from zero.
 
-The home page toolbar searches names, creators and descriptions (it stays in
-step with the header search), filters by Dark or Light, and sorts by
-Featured, Most downloaded, Most liked, Newest, Oldest or Name.
+The home page toolbar searches names, creators, descriptions and tags (it
+stays in step with the header search), filters by Dark or Light and by a
+style tag (link to one with `?tag=warm`), and sorts by Featured, Trending
+this week, Most downloaded, Most liked, Newest, Oldest or Name.
+**Surprise me** opens a random theme from the ones on show.
+
+- **Trending** ranks by downloads over the last seven days, from
+  `public.theme_trending()`. Daily totals per theme are kept in
+  `public.theme_downloads_daily` (not readable directly) for 30 days.
+- **Tags:** uploaders pick up to four on the upload page; they are checked by
+  the database as well as the upload function. An update can change them.
+- **Compare** (`compare.html?a=<slug>&b=<slug>`, linked from each theme page)
+  shows two themes side by side with all 17 colours in a table.
+- **Share** on a theme page copies its link (or opens the phone's share
+  sheet).
 
 Until the `stats_descriptions` migration has run, the site still works: it
 hides the counts and the Like button and reads uploads without descriptions.
+Likewise, before `tags_trending` it reads uploads without tags and disables
+the Trending sort.
 
 ### Reviewing uploads
 

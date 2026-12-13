@@ -5,13 +5,13 @@
   <title>Theme — spotifast themes</title>
   <meta name="description" content="Preview, palette and download for a community Spotifast theme.">
 </head>
-<body>
+<body data-theme-slug="{{themeSlug}}" data-root="{{root}}">
 {{> header}}
 
   <main class="container">
     <section class="detail" id="view-theme">
       <div class="hero detail-hero">
-        <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
+        <a href="{{home}}#themes" class="d-back"><span class="link-underline">All themes</span></a>
         <h1 class="hero-title" id="d-name">Theme</h1>
         <p class="d-author" id="d-author" hidden></p>
         <div class="hero-cta-wrap d-actions">
@@ -20,13 +20,19 @@
             <svg class="like-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.6 2.9 8.7a3.1 3.1 0 0 1 4.4-4.4l.7.7.7-.7a3.1 3.1 0 0 1 4.4 4.4z"/></svg>
             <span id="d-like-label">Like</span>
           </button>
-          <a class="btn-like" id="d-remix" href="editor.html">Open in editor</a>
         </div>
+        <p class="d-more">
+          <a class="text-btn" id="d-remix" href="{{root}}editor.html">Open in editor</a>
+          <a class="text-btn" id="d-compare" href="{{root}}compare.html">Compare</a>
+          <button type="button" class="text-btn" id="d-share">Share</button>
+        </p>
+        <p class="sr-only" id="d-share-status" role="status" aria-live="polite"></p>
         <p class="d-stats is-loading" id="d-stats">&nbsp;</p>
         <p class="sr-only" id="d-like-status" role="status" aria-live="polite"></p>
         <p class="d-desc" id="d-desc" hidden></p>
+        <ul class="d-tags" id="d-tags" aria-label="Tags" hidden></ul>
         <p class="hero-desc" id="d-meta"></p>
-        <noscript><p class="noscript-note">The preview and palette need JavaScript. Every theme can still be downloaded from the <a href="./#themes">theme list</a>.</p></noscript>
+        <noscript><p class="noscript-note">The preview and palette need JavaScript. Every theme can still be downloaded from the <a href="{{home}}#themes">theme list</a>.</p></noscript>
       </div>
       <div class="d-stagewrap" id="d-wrap"></div>
       <p class="d-hint">Scroll the preview, hover over tiles and cards, and right-click a card for the menu. Artwork and names are placeholders.</p>
@@ -40,6 +46,6 @@
 {{> footer}}
 
   <script type="application/json" id="theme-manifest">{{manifest}}</script>
-  <script type="module" src="js/theme-page.js"></script>
+  <script type="module" src="{{root}}js/theme-page.js"></script>
 </body>
 </html>

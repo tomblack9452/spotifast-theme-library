@@ -12,7 +12,7 @@ import {
   accessToken, backendConfigured, callFunction, currentSession, getClient, isAdmin, loadProfile, safeAvatar, signOut,
 } from './backend.js';
 import { initSignIn } from './signin.js';
-import { SWATCH_KEYS, isHex, resolvePalette, serializeTheme, validateThemeObject } from './theme-format.js';
+import { SWATCH_KEYS, TAG_LABELS, isHex, resolvePalette, serializeTheme, validateThemeObject } from './theme-format.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
 import { downloadName, themeUrl } from './cards.js';
@@ -29,6 +29,7 @@ const COLUMNS = 'id, slug, name, base, colors, palette, file_size, status, revie
 // waiting updates once the theme_updates one has.
 const COLUMNS_FULL = `${COLUMNS}, description`;
 const COLUMNS_UPDATES = `${COLUMNS_FULL}, revision, revision_note`;
+const COLUMNS_TAGS = `${COLUMNS_UPDATES}, tags`;
 const STATUS_LABEL = { pending: 'Pending review', approved: 'Approved', rejected: 'Not approved' };
 const EMPTY = {
   pending: 'Nothing to review. New uploads will appear here.',
@@ -113,7 +114,8 @@ async function load() {
   const client = await getClient();
   // Newest 1000, so a long history never pushes new uploads out of the queue.
   const query = (columns) => client.from('themes').select(columns).order('created_at', { ascending: false }).limit(1000);
-  let { data, error } = await query(COLUMNS_UPDATES);
+  let { data, error } = await query(COLUMNS_TAGS);
+  if (error) ({ data, error } = await query(COLUMNS_UPDATES));
   if (error) ({ data, error } = await query(COLUMNS_FULL));
   if (error) ({ data, error } = await query(COLUMNS));
   if (error) {
@@ -247,6 +249,8 @@ function renderReview(t) {
   $('review-meta').textContent = upd
     ? `By @${t.author_name || 'unknown'} · sent ${formatDate(t.revision.submitted_at)} · ${theme.base} base · ${formatSize(t.revision.file_size)} · stays at theme.html?theme=${t.slug}, with its likes and downloads`
     : `By @${t.author_name || 'unknown'} · uploaded ${formatDate(t.created_at)} · ${t.base} base · ${formatSize(t.file_size)} · address theme.html?theme=${t.slug}`;
+  const tagList = (upd && source.tags ? source.tags : t.tags) || [];
+  if (tagList.length) $('review-meta').textContent += ` · tags: ${tagList.map((x) => TAG_LABELS[x] || x).join(', ')}`;
   const desc = upd ? source.description : t.description;
   $('review-desc').textContent = desc || '';
   $('review-desc').hidden = !desc;

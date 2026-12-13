@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+{{> head}}
+  <title>Compare themes — spotifast themes</title>
+  <meta name="description" content="Put two Spotifast themes side by side: live previews and every colour compared.">
+</head>
+<body>
+{{> header}}
+
+  <main class="container">
+    <section class="hero detail-hero">
+      <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
+      <h1 class="hero-title">Compare themes</h1>
+      <p class="hero-desc">Two themes side by side, with every colour compared. Choose any theme from the library on either side.</p>
+    </section>
+
+    <noscript><p class="noscript-note">Comparing themes needs JavaScript.</p></noscript>
+
+    <div class="compare" id="compare" hidden>
+      <div class="compare-side" data-side="a">
+        <label class="sr-only" for="cmp-a">First theme</label>
+        <select class="input compare-select" id="cmp-a"></select>
+        <p class="compare-meta" id="cmp-a-meta"></p>
+        <div class="d-stagewrap compare-stage" id="cmp-a-wrap"></div>
+        <div class="compare-actions">
+          <a class="text-btn" id="cmp-a-view">Theme page</a>
+          <a class="text-btn" id="cmp-a-dl" download>Download</a>
+        </div>
+      </div>
+      <button type="button" class="compare-swap" id="cmp-swap" aria-label="Swap the two themes" title="Swap">⇄</button>
+      <div class="compare-side" data-side="b">
+        <label class="sr-only" for="cmp-b">Second theme</label>
+        <select class="input compare-select" id="cmp-b"></select>
+        <p class="compare-meta" id="cmp-b-meta"></p>
+        <div class="d-stagewrap compare-stage" id="cmp-b-wrap"></div>
+        <div class="compare-actions">
+          <a class="text-btn" id="cmp-b-view">Theme page</a>
+          <a class="text-btn" id="cmp-b-dl" download>Download</a>
+        </div>
+      </div>
+    </div>
+
+    <section class="compare-colours" id="cmp-colours" aria-labelledby="cmp-colours-heading" hidden>
+      <h2 class="d-heading" id="cmp-colours-heading">Colours</h2>
+      <p class="d-hint" id="cmp-summary"></p>
+      <div class="compare-table-wrap">
+        <table class="compare-table">
+          <thead><tr><th scope="col">Colour</th><th scope="col" id="cmp-head-a">First</th><th scope="col" id="cmp-head-b">Second</th></tr></thead>
+          <tbody id="cmp-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+{{> footer}}
+
+  <script type="application/json" id="theme-manifest">{{manifest}}</script>
+  <script type="module" src="js/compare-page.js"></script>
+</body>
+</html>

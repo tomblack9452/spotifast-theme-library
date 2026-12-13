@@ -7,16 +7,19 @@
 import { initHeader, readManifest } from './site.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
-import { downloadName, fullCount, profileUrl, themeUrl } from './cards.js';
+import { downloadName, fullCount, profileUrl, themeHref } from './cards.js';
 import { loadApprovedThemes, loadStats, recordDownload, statsFor } from './library.js';
 import { backendConfigured, hasSession, isLiked, setLiked, setReturnTo, storedUser } from './backend.js';
-import { isSlug } from './theme-format.js';
+import { TAG_LABELS, isSlug } from './theme-format.js';
 
 initHeader();
 
 const $ = (id) => document.getElementById(id);
 const builtIn = readManifest();
-const slug = new URLSearchParams(location.search).get('theme') || '';
+// theme.html?theme=<slug>, or a built-in theme's own page t/<slug>/ (two
+// folders down, so links start from ROOT).
+const ROOT = document.body.dataset.root || '';
+const slug = document.body.dataset.themeSlug || new URLSearchParams(location.search).get('theme') || '';
 const theme = builtIn.find((t) => t.slug === slug);
 const uploads = loadApprovedThemes(builtIn.map((t) => t.slug));
 
@@ -58,24 +61,39 @@ function render(t) {
   if (t.author) {
     const link = document.createElement('a');
     link.className = 'author-link';
-    link.href = profileUrl(t.author);
+    link.href = profileUrl(t.author, ROOT);
     link.textContent = `@${t.author}`;
     author.replaceChildren('by ', link);
   }
 
   $('d-desc').textContent = t.description || '';
   $('d-desc').hidden = !t.description;
+  const tags = t.tags || [];
+  $('d-tags').hidden = !tags.length;
+  $('d-tags').replaceChildren(...tags.map((tag) => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.className = 'tag-chip';
+    a.href = `${ROOT || './'}?tag=${encodeURIComponent(tag)}#themes`;
+    a.textContent = TAG_LABELS[tag] || tag;
+    a.setAttribute('aria-label', `More ${TAG_LABELS[tag] || tag} themes`);
+    li.appendChild(a);
+    return li;
+  }));
   const added = t.created ? new Date(t.created) : null;
   const when = added && !Number.isNaN(added.getTime())
     ? ` Added ${added.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
   $('d-meta').textContent = `${t.base === 'light' ? 'Light' : 'Dark'} theme. All 17 colours are set in a single .json file.${when}`;
 
   const dl = $('d-dl');
-  dl.setAttribute('href', t.file);
+  dl.setAttribute('href', /^https?:/.test(t.file) ? t.file : ROOT + t.file);
   dl.setAttribute('download', downloadName(t.slug));
   dl.setAttribute('aria-label', `Download ${t.name}`);
   const remix = $('d-remix');
-  remix.href = `editor.html?from=${encodeURIComponent(t.slug)}`;
+  remix.href = `${ROOT}editor.html?from=${encodeURIComponent(t.slug)}`;
+  $('d-compare').href = `${ROOT}compare.html?a=${encodeURIComponent(t.slug)}`;
+  $('d-compare').setAttribute('aria-label', `Compare ${t.name} with another theme`);
+  initShare(t);
   remix.setAttribute('aria-label', `Open ${t.name} in the theme editor`);
 
   createPreview($('d-wrap'), { palette: p, base: t.base, label: `Interactive preview of ${t.name}` });
@@ -126,7 +144,7 @@ function initStats(t) {
     if (!storedUser() || !(await hasSession())) {
       // Log in on the upload page, then come back here.
       setReturnTo(location.href);
-      location.href = 'profile.html';
+      location.href = `${ROOT}profile.html`;
       return;
     }
     busy = true;
@@ -157,6 +175,40 @@ function initStats(t) {
   });
 }
 
+/* ---------------- sharing ---------------- */
+
+/**
+ * Share the theme's address: the phone's share sheet where there is one,
+ * otherwise copy it. Built-in themes share their own page (t/<slug>/), which
+ * has a link preview image.
+ */
+function initShare(t) {
+  const btn = $('d-share');
+  const url = new URL(themeHref(t, ROOT), location.href).href;
+  btn.setAttribute('aria-label', `Share ${t.name}`);
+  btn.addEventListener('click', async () => {
+    const say = (text) => {
+      $('d-share-status').textContent = text;
+      btn.textContent = text === 'Link copied.' ? 'Link copied' : 'Share';
+      setTimeout(() => { btn.textContent = 'Share'; }, 1800);
+    };
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ title: `${t.name} — Spotifast theme`, url });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      say('Link copied.');
+    } catch {
+      window.prompt('Copy this link:', url);
+    }
+  });
+}
+
 /** Previous / next links through `themes` (wraps around). */
 function renderNav(t, themes) {
   const i = themes.indexOf(t);
@@ -165,7 +217,7 @@ function renderNav(t, themes) {
   const nav = $('d-nav');
   nav.replaceChildren(...[[prev, 'Previous', 'prev'], [next, 'Next', 'next']].map(([x, label, rel]) => {
     const a = document.createElement('a');
-    a.href = themeUrl(x.slug);
+    a.href = themeHref(x, ROOT);
     a.rel = rel;
     const s = document.createElement('span');
     s.textContent = `${label}: `;

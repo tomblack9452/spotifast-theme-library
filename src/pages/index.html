@@ -35,6 +35,7 @@
           <span>Sort by</span>
           <select id="gallery-sort" class="toolbar-select">
             <option value="featured">Featured</option>
+            <option value="trending">Trending this week</option>
             <option value="downloads">Most downloaded</option>
             <option value="likes">Most liked</option>
             <option value="newest">Newest</option>
@@ -42,6 +43,14 @@
             <option value="name">Name (A–Z)</option>
           </select>
         </label>
+        <button type="button" class="toolbar-surprise" id="surprise" title="Open a random theme from the ones shown">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.6" cy="5.6" r=".9"/><circle cx="10.4" cy="10.4" r=".9"/><circle cx="8" cy="8" r=".9"/></svg>
+          <span>Surprise me</span>
+        </button>
+      </div>
+      <div class="tag-row" role="group" aria-label="Filter by style" id="tag-row">
+        <button type="button" class="tag-chip" data-tag="" aria-pressed="true">All styles</button>
+{{tagChips}}
       </div>
       <div class="theme-grid" id="theme-grid">
 {{cards}}

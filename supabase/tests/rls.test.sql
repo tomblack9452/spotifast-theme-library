@@ -328,5 +328,39 @@ do $$ begin
   raise exception 'RLS TEST FAILED: admin changed revision directly';
 exception when insufficient_privilege then null; end $$;
 
+-- ---- tags and trending (20261215000000_tags_trending) ----
+reset role;
+update public.themes set tags = '{warm,retro}' where slug = 'updated-one';
+do $$ begin
+  update public.themes set tags = '{spooky}' where slug = 'updated-one';
+  raise exception 'RLS TEST FAILED: stored an unknown tag';
+exception when check_violation then null; end $$;
+do $$ begin
+  update public.themes set tags = '{warm,cool,neon,retro,cozy}' where slug = 'updated-one';
+  raise exception 'RLS TEST FAILED: stored five tags';
+exception when check_violation then null; end $$;
+do $$ begin
+  update public.themes set revision = '{"base":"dark","colors":{},"palette":{},"tags":["spooky"]}' where slug = 'updated-one';
+  raise exception 'RLS TEST FAILED: stored a revision with an unknown tag';
+exception when check_violation then null; end $$;
+update public.themes set revision = '{"base":"dark","colors":{},"palette":{},"tags":["cool"]}' where slug = 'updated-one';
+
+select pg_temp.as_user(null);
+select pg_temp.check((select tags from public.themes where slug = 'updated-one') = '{warm,retro}', 'anon reads tags');
+select pg_temp.check((select tags from public.themes_by_author('UPLOADER') where slug = 'updated-one') = '{warm,retro}', 'profile list has tags');
+select pg_temp.check(public.record_download('updated-one') = 1, 'download counted');
+select pg_temp.check((select downloads from public.theme_trending() where slug = 'updated-one') = 1, 'trending counts this week');
+do $$ begin
+  perform 1 from public.theme_downloads_daily;
+  raise exception 'RLS TEST FAILED: anon read daily downloads';
+exception when insufficient_privilege then null; end $$;
+reset role;
+update public.theme_downloads_daily set day = current_date - 8 where slug = 'updated-one';
+select pg_temp.as_user(null);
+select pg_temp.check(not exists (select 1 from public.theme_trending() where slug = 'updated-one'), 'old downloads leave trending');
+reset role;
+delete from public.themes where slug = 'updated-one';
+select pg_temp.check(not exists (select 1 from public.theme_downloads_daily where slug = 'updated-one'), 'daily counts removed with the theme');
+
 select 'All RLS tests passed' as result;
 rollback;

@@ -5,11 +5,11 @@ import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   MAX_BYTES, SWATCH_KEYS, isSlug, nameFromSlug, resolvePalette, validateDescription, validateDisplayName,
-  validateName, validateThemeBytes,
+  validateName, validateTags, validateThemeBytes,
 } from '../../src/js/theme-format.js';
 
 export const META_FILE = '_meta.json';
-const META_KEYS = ['name', 'author', 'description', 'added'];
+const META_KEYS = ['name', 'author', 'description', 'added', 'tags'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -63,6 +63,7 @@ export async function loadThemes(dir) {
       author: m.author || null,
       description: m.description || null,
       created: m.added || null,
+      tags: m.tags || [],
       base: result.theme.base,
       accent: palette.accent,
       palette,
@@ -105,7 +106,7 @@ async function loadMeta(dir, exists, error) {
     return meta;
   }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    error(META_FILE, '', 'Must be an object mapping slug to { "name", "author", "description", "added" }.');
+    error(META_FILE, '', 'Must be an object mapping slug to { "name", "author", "description", "added", "tags" }.');
     return meta;
   }
   for (const [slug, entry] of Object.entries(obj)) {
@@ -134,6 +135,11 @@ async function loadMeta(dir, exists, error) {
       const d = validateDescription(entry.description);
       if (!d.ok) d.errors.forEach((m) => error(META_FILE, `${slug}.description`, m));
       else if (d.description) out.description = d.description;
+    }
+    if ('tags' in entry) {
+      const t = Array.isArray(entry.tags) ? validateTags(entry.tags) : { ok: false, errors: ['Tags must be a list, such as ["warm", "retro"].'] };
+      if (!t.ok) t.errors.forEach((m) => error(META_FILE, `${slug}.tags`, m));
+      else out.tags = t.tags;
     }
     if ('added' in entry) {
       const ok = typeof entry.added === 'string' && DATE_RE.test(entry.added)

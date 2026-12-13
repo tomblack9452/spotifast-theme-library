@@ -95,9 +95,11 @@ export function createStore() {
 
     /** One theme with everything the update flow needs, or null. */
     async getTheme(id) {
-      return check(await service.from('themes')
-        .select('id, slug, name, status, owner_id, base, colors, description, revision')
-        .eq('id', id).maybeSingle());
+      const query = (columns) => service.from('themes').select(columns).eq('id', id).maybeSingle();
+      const columns = 'id, slug, name, status, owner_id, base, colors, description, revision';
+      const res = await query(`${columns}, tags`);
+      // Before the tags migration there is no tags column.
+      return check(res.error ? await query(columns) : res);
     },
 
     async updateThemeAsService(id, fields) {

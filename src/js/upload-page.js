@@ -14,8 +14,8 @@ import { initAccount } from './account.js';
 import { loadMyUploads } from './my-uploads.js';
 import { initSignIn } from './signin.js';
 import {
-  DESCRIPTION_MAX_LENGTH, MAX_BYTES, nameFromSlug, resolvePalette, serializeTheme, slugify, validateDescription,
-  validateName, validateThemeBytes, validateThemeObject,
+  DESCRIPTION_MAX_LENGTH, MAX_BYTES, MAX_TAGS, TAGS, TAG_LABELS, nameFromSlug, resolvePalette, serializeTheme, slugify,
+  validateDescription, validateName, validateThemeBytes, validateThemeObject,
 } from './theme-format.js';
 import { saveDraft, takeDraft } from './editor-draft.js';
 import { createPreview } from './preview.js';
@@ -39,6 +39,7 @@ let preview = null;
 const updateId = new URLSearchParams(location.search).get('update');
 let updating = null; // the upload being updated, once loaded
 let draft = null; // a theme handed over from the editor
+let tags = new Set();
 
 main();
 
@@ -123,6 +124,7 @@ function startUpdate(id) {
   const current = row.revision || row;
   $('theme-description').value = current.description || '';
   updateDescription();
+  setTags(current.tags || row.tags || []);
   $('file-chosen').textContent = 'Keep the current colours';
   $('file-hint').textContent = 'or choose or drop a new .json file to replace them.';
   $('submit').textContent = row.status === 'approved' ? 'Submit update for review' : 'Resubmit for review';
@@ -194,6 +196,7 @@ function setupForm() {
   });
 
   $('upload-form').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  buildTagPicker();
   // Opening the editor takes a file already chosen along.
   $('editor-link').replaceWith(editorLink('Make one in the theme editor'));
   updateName();
@@ -322,6 +325,7 @@ async function submit() {
   } else if (description.description) {
     form.set('description', description.description);
   }
+  form.set('tags', [...tags].join(','));
   const file = chosenFile || $('theme-file').files[0];
   if (file && !(updating && fileCheck && fileCheck.current)) form.set('file', file);
   const res = await callFunction('upload-theme', form, token);
@@ -348,6 +352,7 @@ async function submit() {
     link.textContent = 'your profile';
     $('form-status').append(link, '.');
     $('upload-form').reset();
+    setTags([]);
     updateDescription();
     $('file-chosen').textContent = 'Choose a .json file';
     fileCheck = null;
@@ -372,6 +377,11 @@ async function submit() {
     $('name-error').textContent = res.status === 409 ? res.data.error : nameErr.message;
     $('name-error').hidden = false;
   }
+  const tagErr = errs.find((e) => e.field === 'tags');
+  if (tagErr) {
+    $('tags-error').textContent = tagErr.message;
+    $('tags-error').hidden = false;
+  }
   const descErr = errs.find((e) => e.field === 'description');
   if (descErr) {
     $('description-error').textContent = descErr.message;
@@ -381,6 +391,40 @@ async function submit() {
   if (fileErrs.length) renderChecks(fileErrs);
   setStatus(res.data.error || 'Upload failed.', 'error');
   updateSubmit();
+}
+
+/* ---------------- tags ---------------- */
+
+function buildTagPicker() {
+  $('tag-picker').replaceChildren(...TAGS.map((tag) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tag-chip';
+    b.dataset.pick = tag;
+    b.textContent = TAG_LABELS[tag];
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => {
+      if (tags.has(tag)) tags.delete(tag);
+      else if (tags.size < MAX_TAGS) tags.add(tag);
+      paintTags();
+    });
+    return b;
+  }));
+}
+
+function setTags(list) {
+  tags = new Set(list.filter((t) => TAGS.includes(t)).slice(0, MAX_TAGS));
+  paintTags();
+}
+
+function paintTags() {
+  const full = tags.size >= MAX_TAGS;
+  for (const b of document.querySelectorAll('[data-pick]')) {
+    const on = tags.has(b.dataset.pick);
+    b.setAttribute('aria-pressed', String(on));
+    b.disabled = full && !on;
+  }
+  $('tags-error').hidden = true;
 }
 
 /* ---------------- description ---------------- */

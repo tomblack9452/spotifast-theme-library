@@ -30,7 +30,7 @@ function fakeStore({ reserved = [], failUpload = false } = {}) {
     async countPending(owner) { return [...themes.values()].filter((t) => t.owner_id === owner && t.status === 'pending').length; },
     async insertTheme(row) {
       const id = `bbbbbbbb-0000-0000-0000-${String(++n).padStart(12, '0')}`;
-      themes.set(id, { ...row, id, status: 'pending' });
+      themes.set(id, { tags: [], ...row, id, status: 'pending' });
       return { id, slug: row.slug };
     },
     async getTheme(id) { const t = themes.get(id); return t ? structuredClone(t) : null; },
@@ -72,8 +72,9 @@ function fakeStore({ reserved = [], failUpload = false } = {}) {
 
 const GOOD = JSON.stringify({ base: 'dark', colors: { accent: '#FF0000', text: '#111111', window: '#121212' }, extra: undefined });
 
-function uploadReq({ token = 'tok-alice', name = 'My Theme', file = GOOD, headers = {}, description = null, replace = null } = {}) {
+function uploadReq({ token = 'tok-alice', name = 'My Theme', file = GOOD, headers = {}, description = null, replace = null, tags = null } = {}) {
   const form = new FormData();
+  if (tags !== null) form.set('tags', tags);
   if (replace !== null) form.set('replace', replace);
   if (name !== null) form.set('name', name);
   if (description !== null) form.set('description', description);
@@ -368,6 +369,31 @@ test('update: description only, rejecting and withdrawing an update', async () =
   await call(handleUpload, uploadReq({ replace: id, file: NEW }), store);
   await call(handleManage, manageReq({ id, action: 'delete' }, 'tok-alice'), store);
   assert.equal(store.files.size, 0);
+});
+
+test('tags: stored when valid, refused when not, and changed by updates', async () => {
+  const store = fakeStore();
+  const r = await call(handleUpload, uploadReq({ name: 'Tagged', tags: 'Retro, warm' }), store);
+  assert.equal(r.status, 201);
+  assert.deepEqual(store.themes.get(r.body.theme.id).tags, ['warm', 'retro']);
+  const bad = await call(handleUpload, uploadReq({ name: 'Bad Tags', tags: 'spooky' }), store);
+  assert.equal(bad.status, 422);
+  assert.equal(bad.body.errors[0].field, 'tags');
+  const many = await call(handleUpload, uploadReq({ name: 'Many Tags', tags: 'warm,cool,neon,retro,cozy' }), store);
+  assert.equal(many.status, 422);
+
+  const id = r.body.theme.id;
+  await call(handleManage, manageReq({ id, action: 'approve' }), store);
+  // Tags alone count as a change; leaving them out keeps them.
+  const upd = await call(handleUpload, uploadReq({ replace: id, file: null, tags: 'cool' }), store);
+  assert.equal(upd.status, 200, JSON.stringify(upd.body));
+  assert.deepEqual(store.themes.get(id).revision.tags, ['cool']);
+  assert.deepEqual(store.themes.get(id).tags, ['warm', 'retro'], 'published tags unchanged until approved');
+  await call(handleManage, manageReq({ id, action: 'approve_update' }), store);
+  assert.deepEqual(store.themes.get(id).tags, ['cool']);
+  const keep = await call(handleUpload, uploadReq({ replace: id, file: NEW }), store);
+  assert.equal(keep.status, 200);
+  assert.deepEqual(store.themes.get(id).revision.tags, ['cool']);
 });
 
 test('CORS: restricted to configured origins when set', () => {

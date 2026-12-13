@@ -4,7 +4,8 @@
 
 import { canReveal, initHeader, onceVisible, readManifest } from './site.js';
 import { hydrateArt } from './preview.js';
-import { createCard, setCardStats } from './cards.js';
+import { createCard, setCardStats, themeHref } from './cards.js';
+import { TAG_LABELS } from './theme-format.js';
 import { loadApprovedThemes, loadStats, statsFor } from './library.js';
 import { showStats, trackDownloads } from './gallery.js';
 
@@ -65,7 +66,9 @@ let stats = null;
 let statsLoaded = false; // stats stays null when counts are unavailable
 
 function addEntry(theme, card) {
-  const text = [theme.name, theme.author ? `@${theme.author}` : '', theme.description || ''].join('\n').toLowerCase();
+  const tags = theme.tags || [];
+  const text = [theme.name, theme.author ? `@${theme.author}` : '', theme.description || '', ...tags.map((t) => TAG_LABELS[t] || t)]
+    .join('\n').toLowerCase();
   const entry = { theme, card, order: entries.length, text, time: Date.parse(theme.created || '') || 0 };
   entries.push(entry);
   bySlug.set(theme.slug, entry);
@@ -83,11 +86,14 @@ const search = document.getElementById('gallery-search');
 const sort = document.getElementById('gallery-sort');
 const chips = Array.from(document.querySelectorAll('[data-base-filter]'));
 const status = document.getElementById('search-status');
+const tagChips = Array.from(document.querySelectorAll('[data-tag]'));
 let base = 'all';
+let tag = '';
 
-const count = (e, kind) => (stats ? statsFor(stats, e.theme.slug)[kind] : 0);
+const count = (e, kind) => (stats ? statsFor(stats, e.theme.slug)[kind] || 0 : 0);
 const SORTS = {
   featured: (a, b) => a.order - b.order,
+  trending: (a, b) => count(b, 'recent') - count(a, 'recent') || count(b, 'downloads') - count(a, 'downloads') || a.order - b.order,
   downloads: (a, b) => count(b, 'downloads') - count(a, 'downloads') || a.order - b.order,
   likes: (a, b) => count(b, 'likes') - count(a, 'likes') || a.order - b.order,
   newest: (a, b) => b.time - a.time || a.order - b.order,
@@ -142,7 +148,8 @@ function update({ announce = true, animate = true } = {}) {
   const sorted = [...entries].sort(SORTS[sort.value] || SORTS.featured);
   let visible = 0;
   for (const e of sorted) {
-    const match = (base === 'all' || e.theme.base === base) && words.every((w) => e.text.includes(w));
+    const match = (base === 'all' || e.theme.base === base) && (!tag || (e.theme.tags || []).includes(tag))
+      && words.every((w) => e.text.includes(w));
     e.card.classList.toggle('is-hidden', !match);
     if (match) visible += 1;
     grid.insertBefore(e.card, empty); // reorder; the "no themes" message stays last
@@ -150,10 +157,22 @@ function update({ announce = true, animate = true } = {}) {
   empty.classList.toggle('is-shown', visible === 0);
   if (before) glide(before);
   // "Show all themes" under the grid, while a search or filter hides some.
-  if (viewAll) viewAll.parentElement.hidden = !(query || base !== 'all');
+  const filtered = Boolean(query || base !== 'all' || tag);
+  if (viewAll) viewAll.parentElement.hidden = !filtered;
   if (announce) {
-    status.textContent = query || base !== 'all' ? `${visible} ${visible === 1 ? 'theme' : 'themes'} found` : '';
+    status.textContent = filtered ? `${visible} ${visible === 1 ? 'theme' : 'themes'} found` : '';
   }
+}
+
+function setTag(value) {
+  tag = tagChips.some((c) => c.dataset.tag === value) ? value : '';
+  tagChips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.tag === tag)));
+}
+
+/** Hide style chips no theme uses (uploads can add some later). */
+function pruneTagChips() {
+  const used = new Set(entries.flatMap((e) => e.theme.tags || []));
+  for (const c of tagChips) if (c.dataset.tag) c.hidden = !used.has(c.dataset.tag) && c.dataset.tag !== tag;
 }
 
 function setQuery(value, from) {
@@ -172,6 +191,25 @@ for (const chip of chips) {
   });
 }
 
+for (const chip of tagChips) {
+  chip.addEventListener('click', () => {
+    setTag(chip.dataset.tag === tag ? '' : chip.dataset.tag);
+    update();
+  });
+}
+
+/* ---- surprise me: a random theme among the ones shown ---- */
+const surprise = document.getElementById('surprise');
+if (surprise) {
+  surprise.addEventListener('click', () => {
+    const shown = entries.filter((e) => !e.card.classList.contains('is-hidden'));
+    const pool = shown.length ? shown : entries;
+    if (!pool.length) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    location.href = themeHref(pick.theme);
+  });
+}
+
 if (headerInput) {
   headerInput.addEventListener('input', () => setQuery(headerInput.value, headerInput));
   headerForm.addEventListener('submit', (e) => {
@@ -186,6 +224,7 @@ if (viewAll) {
     e.preventDefault();
     base = 'all';
     chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.baseFilter === 'all')));
+    setTag('');
     setQuery('', null);
     document.getElementById('themes').scrollIntoView({ behavior: canReveal ? 'smooth' : 'auto' });
     search.focus({ preventScroll: true });
@@ -203,9 +242,12 @@ if (toolbar && 'IntersectionObserver' in window) {
     .observe(sentinel);
 }
 
-// Arriving from another page's search: /?q=term#themes
-const q = new URLSearchParams(location.search).get('q');
+// Arriving from another page's search or a tag: /?q=term#themes, /?tag=warm#themes
+const params = new URLSearchParams(location.search);
+const q = params.get('q');
+if (params.get('tag')) { setTag(params.get('tag')); update({ animate: false }); }
 if (q) { search.value = q.slice(0, 100); setQuery(search.value, null); }
+pruneTagChips();
 
 /* ---- counts ---- */
 trackDownloads(grid, (slug, total) => {
@@ -219,10 +261,10 @@ loadStats().then((map) => {
   stats = map;
   statsLoaded = true;
   showStats(grid, stats);
-  if (!stats) {
-    // Without counts, sorting by them would do nothing.
-    for (const value of ['downloads', 'likes']) sort.querySelector(`option[value="${value}"]`).disabled = true;
-  }
+  // Without counts, sorting by them would do nothing.
+  const off = !stats ? ['trending', 'downloads', 'likes'] : stats.trending ? [] : ['trending'];
+  for (const value of off) sort.querySelector(`option[value="${value}"]`).disabled = true;
+  if (off.includes(sort.value)) sort.value = 'featured';
   if (sort.value !== 'featured') update({ announce: false, animate: false });
 });
 
@@ -237,5 +279,6 @@ loadApprovedThemes(readManifest().map((t) => t.slug)).then((uploads) => {
     if (statsLoaded) setCardStats(card, stats && statsFor(stats, theme.slug));
     revealCard(card);
   }
+  pruneTagChips();
   update({ announce: false, animate: false });
 });

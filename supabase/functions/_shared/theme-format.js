@@ -104,6 +104,38 @@ export function validateDescription(raw) {
 }
 
 /*
+ * Tags: a fixed set of styles a theme can be filed under, at most MAX_TAGS
+ * each. The database checks the same list (themes.tags), so keep the two in
+ * step: test/theme-format.test.js compares them.
+ */
+export const TAGS = [
+  'pastel', 'vibrant', 'muted', 'neon', 'warm', 'cool',
+  'monochrome', 'high-contrast', 'oled', 'retro', 'nature', 'cozy',
+];
+export const TAG_LABELS = {
+  pastel: 'Pastel', vibrant: 'Vibrant', muted: 'Muted', neon: 'Neon', warm: 'Warm', cool: 'Cool',
+  monochrome: 'Monochrome', 'high-contrast': 'High contrast', oled: 'OLED black', retro: 'Retro',
+  nature: 'Nature', cozy: 'Cozy',
+};
+export const MAX_TAGS = 4;
+
+/**
+ * Check tags: an array of tag ids, or a comma-separated string. Returns
+ * { ok, tags, errors } with the tags unique and in TAGS order.
+ */
+export function validateTags(raw) {
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : raw == null ? [] : null;
+  if (!list) return { ok: false, tags: [], errors: ['Tags must be a list.'] };
+  const wanted = new Set(list.map((t) => (typeof t === 'string' ? t.trim().toLowerCase() : '')).filter(Boolean));
+  const unknown = [...wanted].filter((t) => !TAGS.includes(t));
+  const tags = TAGS.filter((t) => wanted.has(t));
+  const errors = [];
+  if (unknown.length) errors.push(`Unknown tag${unknown.length > 1 ? 's' : ''}: ${unknown.slice(0, 3).join(', ')}.`);
+  else if (tags.length > MAX_TAGS) errors.push(`Choose at most ${MAX_TAGS} tags.`);
+  return { ok: errors.length === 0, tags: errors.length ? [] : tags, errors };
+}
+
+/*
  * Display names: the public "@name" shown as a theme's author. GitHub users
  * start with their GitHub username; others choose one. The database repeats
  * these rules (public.is_valid_username), so keep the two in step:

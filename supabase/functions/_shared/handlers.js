@@ -6,7 +6,7 @@
 // `store` object (see store.js) so the tests can swap it for a fake.
 
 import {
-  MAX_BYTES, resolvePalette, serializeTheme, validateDescription, validateName, validateThemeBytes,
+  MAX_BYTES, resolvePalette, serializeTheme, validateDescription, validateName, validateTags, validateThemeBytes,
   validateThemeObject,
 } from './theme-format.js';
 
@@ -86,6 +86,7 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
   for (const message of name.errors) errors.push({ field: 'name', path: '', message });
 
   const description = readDescription(form, errors);
+  const tags = readTags(form, errors);
   const result = await readFile(form, errors, { required: true });
 
   const warnings = result ? result.warnings : [];
@@ -112,6 +113,7 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
       slug: name.slug,
       name: name.name,
       description: description.description || null,
+      ...(tags.length ? { tags } : {}),
       base: theme.base,
       colors: theme.colors,
       palette: resolvePalette(theme),
@@ -146,6 +148,16 @@ function readDescription(form, errors) {
   for (const message of description.errors) errors.push({ field: 'description', path: '', message });
   return description;
 }
+
+/** The form's tags (comma-separated), checked; problems go into `errors`. */
+function readTags(form, errors) {
+  const raw = form.get('tags');
+  const t = raw == null || typeof raw === 'string' ? validateTags(raw || '') : { ok: false, tags: [], errors: ['Tags must be text.'] };
+  for (const message of t.errors) errors.push({ field: 'tags', path: '', message });
+  return t.tags;
+}
+
+const sameList = (a, b) => (a || []).join(',') === (b || []).join(',');
 
 /** The form's theme file, validated (null when absent or too big); problems go into `errors`. */
 async function readFile(form, errors, { required }) {
@@ -183,6 +195,8 @@ async function replaceTheme(form, store, user, id) {
 
   const errors = [];
   const description = readDescription(form, errors);
+  // Tags are only changed when the form sends them (an older page may not).
+  const tags = form.get('tags') == null ? (row.revision && row.revision.tags) || row.tags || [] : readTags(form, errors);
   const result = await readFile(form, errors, { required: false });
   const warnings = result ? result.warnings : [];
   if (errors.length) return [422, { ok: false, error: 'The theme did not pass validation.', errors, warnings }];
@@ -207,11 +221,13 @@ async function replaceTheme(form, store, user, id) {
     palette: resolvePalette(theme),
     file_size: bytes.byteLength,
     description: text,
+    ...('tags' in row ? { tags } : {}), // before the tags migration, there is no column
     validation: { warnings: checked.warnings },
   };
 
   if (row.status === 'approved') {
-    if (row.base === theme.base && sameColors(row.colors, theme.colors) && (row.description || null) === text) {
+    if (row.base === theme.base && sameColors(row.colors, theme.colors) && (row.description || null) === text
+      && sameList(row.tags, tags)) {
       return [400, { ok: false, error: 'Nothing has changed. Choose a new file or edit the description.' }];
     }
     await store.uploadFile(PRIVATE_BUCKET, `${row.id}.next.json`, bytes, { upsert: true });
@@ -301,10 +317,11 @@ async function manageUpdate(store, asUser, user, id, action, note) {
     const bytes = await store.downloadFile(PRIVATE_BUCKET, next);
     if (row.status === 'approved') await store.uploadFile(PUBLIC_BUCKET, `${row.slug}.json`, bytes, { upsert: true });
     await store.uploadFile(PRIVATE_BUCKET, `${row.id}.json`, bytes, { upsert: true });
-    const { base, colors, palette, file_size: fileSize, description, validation } = row.revision;
+    const { base, colors, palette, file_size: fileSize, description, validation, tags } = row.revision;
     const revisedAt = new Date().toISOString();
     await store.updateThemeAsService(row.id, {
       base, colors, palette, file_size: fileSize, description: description || null, validation: validation || { warnings: [] },
+      ...(Array.isArray(tags) ? { tags } : {}),
       revision: null, revision_note: null, revised_at: revisedAt,
     });
     await store.removeFile(PRIVATE_BUCKET, next).catch(() => {});

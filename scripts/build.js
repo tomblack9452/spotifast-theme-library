@@ -13,7 +13,9 @@ import { cp, copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/p
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatProblems, loadThemes } from './lib/load-themes.js';
-import { cardHTML } from '../src/js/cards.js';
+import { OG_HEIGHT, OG_WIDTH, siteImage, themeImage } from './lib/og-image.js';
+import { cardHTML, escapeHtml } from '../src/js/cards.js';
+import { TAGS, TAG_LABELS } from '../src/js/theme-format.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const THEMES_DIR = path.join(ROOT, 'themes');
@@ -28,12 +30,17 @@ const DIST = path.join(ROOT, 'dist');
 async function loadConfig() {
   const file = JSON.parse(await readFile(path.join(ROOT, 'site.config.json'), 'utf8'));
   const config = {
+    siteUrl: (process.env.SITE_URL ?? file.siteUrl ?? '').replace(/\/+$/, ''),
     supabaseUrl: process.env.SUPABASE_URL ?? file.supabaseUrl ?? '',
     supabaseKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? file.supabasePublishableKey ?? '',
     appDownloadUrl: process.env.APP_DOWNLOAD_URL ?? file.appDownloadUrl ?? '',
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY ?? file.turnstileSiteKey ?? '',
     googleClientId: process.env.GOOGLE_CLIENT_ID ?? file.googleClientId ?? '',
   };
+  // The public address of the site, for link previews (absolute image URLs).
+  if (config.siteUrl && !/^https?:\/\/[a-z0-9.-]+(:\d+)?(\/[\w.-]+)*$/i.test(config.siteUrl)) {
+    throw new Error(`SITE_URL looks wrong: ${config.siteUrl}`);
+  }
   // The OAuth client ID of the Google sign-in (public, not the client secret).
   if (config.googleClientId && !/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(config.googleClientId)) {
     throw new Error(`GOOGLE_CLIENT_ID looks wrong: ${config.googleClientId}`);
@@ -117,6 +124,37 @@ function contentSecurityPolicy(html, supabaseUrl) {
   ].join('; ');
 }
 
+/**
+ * Link preview tags (Open Graph and Twitter). `page` is { title, description,
+ * path, image } for a theme page; without it, the site's own preview image.
+ * Image and page URLs must be absolute, so they need siteUrl.
+ */
+function previewMeta(siteUrl, page = null) {
+  const tags = [
+    '<meta property="og:site_name" content="spotifast themes">',
+    `<meta property="og:type" content="${page ? 'article' : 'website'}">`,
+    '<meta name="twitter:card" content="summary_large_image">',
+  ];
+  if (page) {
+    tags.push(`<meta property="og:title" content="${escapeHtml(page.title)}">`);
+    tags.push(`<meta property="og:description" content="${escapeHtml(page.description)}">`);
+  }
+  if (siteUrl) {
+    if (page) {
+      tags.push(`<meta property="og:url" content="${escapeHtml(siteUrl + page.path)}">`);
+      tags.push(`<link rel="canonical" href="${escapeHtml(siteUrl + page.path)}">`);
+    }
+    tags.push(`<meta property="og:image" content="${escapeHtml(siteUrl + (page ? page.image : '/og/site.png'))}">`);
+    tags.push(`<meta property="og:image:width" content="${OG_WIDTH}">`, `<meta property="og:image:height" content="${OG_HEIGHT}">`);
+    tags.push(`<meta property="og:image:alt" content="${escapeHtml(page ? `The ${page.name} theme in Spotifast` : 'Spotifast themes from the library')}">`);
+  }
+  return tags.map((t) => `  ${t}`).join('\n');
+}
+
+/** A built-in theme's one-line summary for link previews. */
+const themeSummary = (t) => t.description
+  || `A ${t.base} theme for Spotifast${t.author ? ` by @${t.author}` : ''}. Preview it and download the .json file.`;
+
 async function main() {
   const config = await loadConfig();
   const { themes, problems } = await loadThemes(THEMES_DIR);
@@ -142,17 +180,40 @@ async function main() {
     appDownloadUrl: config.appDownloadUrl,
     cards: themes.map((t) => cardHTML(t).replace(/^/gm, '        ')).join('\n\n'),
     manifest: scriptJson(manifest),
+    tagChips: TAGS.map((t) => `        <button type="button" class="tag-chip" data-tag="${t}" aria-pressed="false">${escapeHtml(TAG_LABELS[t])}</button>`).join('\n'),
+    meta: previewMeta(config.siteUrl),
+    themeSlug: '',
   };
-  // Pages in subfolders (admin/index.html) link back up with {{root}} = "../".
-  for (const page of await pagesIn(path.join(SRC, 'pages'))) {
-    const depth = page.split('/').length - 1;
-    const root = '../'.repeat(depth);
-    let html = await renderTemplate(path.join(SRC, 'pages', page), { ...shared, root, home: root || './' });
+  const writePage = async (page, html) => {
     const csp = contentSecurityPolicy(html, config.supabaseUrl);
     html = html.replace('<meta charset="UTF-8">',
       `<meta charset="UTF-8">\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`);
     await mkdir(path.dirname(path.join(DIST, page)), { recursive: true });
     await writeFile(path.join(DIST, page), html);
+  };
+  // Pages in subfolders (admin/index.html) link back up with {{root}} = "../".
+  for (const page of await pagesIn(path.join(SRC, 'pages'))) {
+    const depth = page.split('/').length - 1;
+    const root = '../'.repeat(depth);
+    await writePage(page, await renderTemplate(path.join(SRC, 'pages', page), { ...shared, root, home: root || './' }));
+  }
+
+  // Each built-in theme also gets its own page, t/<slug>/, with a link
+  // preview: title, description and an image drawn from its colours.
+  await mkdir(path.join(DIST, 'og'), { recursive: true });
+  await writeFile(path.join(DIST, 'og', 'site.png'), siteImage(themes.slice(0, 6).map((t) => t.palette)));
+  for (const t of themes) {
+    await writeFile(path.join(DIST, 'og', `${t.slug}.png`), themeImage(t.palette));
+    const title = `${t.name}${t.author ? ` by @${t.author}` : ''} — Spotifast theme`;
+    const meta = previewMeta(config.siteUrl, {
+      name: t.name, title, description: themeSummary(t), path: `/t/${t.slug}/`, image: `/og/${t.slug}.png`,
+    });
+    let html = await renderTemplate(path.join(SRC, 'pages', 'theme.html'),
+      { ...shared, root: '../../', home: '../../', themeSlug: t.slug, meta });
+    html = html
+      .replace('<title>Theme — spotifast themes</title>', `<title>${escapeHtml(t.name)} — spotifast themes</title>`)
+      .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeHtml(themeSummary(t))}">`);
+    await writePage(`t/${t.slug}/index.html`, html);
   }
 
   for (const dir of ['js', 'css']) {

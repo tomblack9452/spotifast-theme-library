@@ -69,7 +69,8 @@ let state = { base: 'dark', colors: { ...DEFAULTS.dark } };
 let name = '';
 let update = null; // an upload being updated, when the upload page sent us here
 let preview = null;
-const rows = new Map(); // key -> { picker, hex, alpha, reset, row }
+const rows = new Map(); // key -> { picker, hex, alpha, reset, lock, row }
+const locked = new Set(); // keys that Random, Generate, Adjust and Fix contrast leave alone
 
 const HISTORY_MAX = 100;
 const past = [];
@@ -137,6 +138,7 @@ function init() {
   $('ed-fix').addEventListener('click', fixAll);
   $('ed-reset').addEventListener('click', () => {
     if (!window.confirm('Start over from the dark defaults? Your colours and name will be cleared.')) return;
+    for (const k of [...locked]) toggleLock(k, false);
     load({ base: 'dark', colors: {} }, '');
     update = null;
     $('ed-upload').textContent = 'Upload to the library';
@@ -202,7 +204,16 @@ function colourTile(key, label, hint) {
   reset.title = 'Back to the base colour';
   reset.setAttribute('aria-label', `Reset ${label} to the base colour`);
 
-  row.append(picker, meta, reset);
+  const lock = document.createElement('button');
+  lock.type = 'button';
+  lock.className = 'ed-lock';
+  lock.setAttribute('aria-pressed', 'false');
+  lock.setAttribute('aria-label', `Lock ${label}`);
+  lock.title = 'Lock: Random, Generate, Adjust and Fix contrast leave it alone';
+  lock.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path class="shackle" d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+  lock.addEventListener('click', () => { toggleLock(key); save(); });
+
+  row.append(picker, meta, reset, lock);
 
   let alpha = null;
   if (ALPHA_KEYS.includes(key)) {
@@ -233,8 +244,25 @@ function colourTile(key, label, hint) {
   }
   reset.addEventListener('click', () => set(key, DEFAULTS[state.base][key], {}));
 
-  rows.set(key, { picker, hex, alpha, reset, row });
+  rows.set(key, { picker, hex, alpha, reset, lock, row });
   return row;
+}
+
+/** Lock or unlock one colour (force: true/false to set it). */
+function toggleLock(key, force) {
+  const on = force ?? !locked.has(key);
+  if (on) locked.add(key); else locked.delete(key);
+  const r = rows.get(key);
+  r.lock.setAttribute('aria-pressed', String(on));
+  r.row.classList.toggle('is-locked', on);
+}
+
+/** A tool's result with the locked colours kept as they are now. */
+function withLocks(t) {
+  if (!locked.size) return t;
+  const colors = { ...t.colors };
+  for (const k of locked) colors[k] = state.colors[k];
+  return { ...t, colors };
 }
 
 /** The alpha suffix of a key's colour ('' when opaque). */
@@ -304,7 +332,7 @@ const theme = () => ({ base: state.base, colors: { ...state.colors } });
 
 function save() {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ theme: theme(), name, at: Date.now() }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ theme: theme(), name, locked: [...locked], at: Date.now() }));
   } catch { /* private mode: not kept */ }
 }
 
@@ -315,6 +343,7 @@ function restore() {
     const check = saved && validateThemeObject(saved.theme);
     if (!check || !check.ok) return false;
     load(check.theme, typeof saved.name === 'string' ? saved.name.slice(0, 48) : '');
+    if (Array.isArray(saved.locked)) for (const k of saved.locked) if (rows.has(k)) toggleLock(k, true);
     return true;
   } catch {
     return false;
@@ -374,18 +403,21 @@ function onKey(e) {
 
 function random() {
   const r = randomPalette(state.base);
-  setTheme(r.theme);
+  setTheme(withLocks(r.theme));
   commit();
   say(`Random ${INTENSITIES[r.intensity].toLowerCase()} theme from ${r.seed} (${HARMONIES[r.harmony].toLowerCase()} background hue). Press again for another, or Undo.`, 'ok');
 }
 
 function fixAll() {
-  const fixes = contrastFixes(resolvePalette(state));
-  if (!fixes.size) { say('All text already reaches its contrast target.'); return; }
-  setTheme(fixAllContrast(theme()));
+  const all = contrastFixes(resolvePalette(state));
+  if (!all.size) { say('All text already reaches its contrast target.'); return; }
+  const fixes = new Map([...all].filter(([k]) => !locked.has(k)));
+  if (!fixes.size) { say('The colours that need fixing are locked. Unlock one to fix it.'); return; }
+  setTheme(withLocks(fixAllContrast(theme())));
   commit();
   flash([...fixes.keys()]);
-  say(`Fixed contrast: ${[...fixes].map(([k, v]) => `${k} is now ${v}`).join(', ')}.`, 'ok');
+  const skipped = all.size - fixes.size;
+  say(`Fixed contrast: ${[...fixes].map(([k, v]) => `${k} is now ${v}`).join(', ')}.${skipped ? ` ${skipped} locked ${skipped === 1 ? 'colour was' : 'colours were'} left alone.` : ''}`, 'ok');
 }
 
 /** Apply a suggested colour from the contrast panel. */
@@ -477,7 +509,7 @@ function setupGenerate() {
   const gen = { seed: '#1ed760', harmony: 'analogous', intensity: 'balanced' };
   let markHarmony = () => {};
   let markIntensity = () => {};
-  const apply = () => setTheme(generatePalette({ ...gen, base: state.base }));
+  const apply = () => setTheme(withLocks(generatePalette({ ...gen, base: state.base })));
   const run = () => {
     $('gen-seed').value = gen.seed;
     $('gen-seed-hex').value = gen.seed;
@@ -522,9 +554,9 @@ function setupAdjust() {
   const run = () => {
     if (!start) return;
     for (const [id, unit] of sliders) $(`${id}-out`).textContent = `${Number($(id).value) > 0 ? '+' : ''}${$(id).value}${unit}`;
-    setTheme(adjustPalette(start, {
+    setTheme(withLocks(adjustPalette(start, {
       hue: Number($('adj-hue').value), saturation: Number($('adj-sat').value), lightness: Number($('adj-light').value), scope: scope.value,
-    }));
+    })));
   };
   for (const [id] of sliders) $(id).addEventListener('input', run);
   scope.addEventListener('change', run);

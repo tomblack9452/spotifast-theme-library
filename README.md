@@ -447,6 +447,8 @@ Tools:
   the backgrounds, text or accent.
 - **Random** makes a fresh readable palette. **Fix contrast** lifts every
   pair below target in one go.
+- **Locks**: the padlock on a colour keeps it as it is through Random,
+  Generate, Adjust and Fix contrast.
 - **Import** takes a `.json` file, pasted JSON or a share link.
 - **Share link** copies a link with the theme in it (`editor.html#t=...`);
   opening it loads that theme into the editor.

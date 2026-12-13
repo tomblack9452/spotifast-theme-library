@@ -1657,3 +1657,16 @@ a[href],button:not(:disabled),summary,label[for],select{cursor:pointer}
 .search-key{flex:none;display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;border:1px solid var(--border-strong);color:var(--ink-placeholder);font-family:inherit;font-size:11px;font-weight:500;line-height:1;transition:opacity 150ms ease}
 .search-pill:focus-within .search-key{opacity:0}
 @media (hover:none),(max-width:960px){.search-key{display:none}}
+
+/* Editor: colour locks */
+.ed-lock{position:absolute;right:3px;bottom:3px;width:18px;height:18px;display:grid;place-items:center;border-radius:5px;color:var(--ink-muted);opacity:0;transition:opacity 150ms ease,color 150ms ease,background-color 150ms ease}
+.ed-lock svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.ed-lock .shackle{transition:transform 150ms ease}
+.ed-lock[aria-pressed="false"] .shackle{transform:translate(2.5px,-1px)}
+.ed-swatch:hover .ed-lock,.ed-lock:focus-visible,.ed-swatch.is-locked .ed-lock{opacity:1}
+.ed-lock:hover{color:var(--ink-primary);background:var(--bg-pill)}
+.ed-swatch.is-locked{border-color:var(--border-strong)}
+.ed-swatch.is-locked .ed-lock{color:var(--ink-primary)}
+.ed-swatch.is-locked .ed-lock svg rect{fill:currentColor}
+.ed-swatch.has-alpha .ed-lock{bottom:auto;top:2px;right:22px}
+@media (hover:none){.ed-lock{opacity:.55}}

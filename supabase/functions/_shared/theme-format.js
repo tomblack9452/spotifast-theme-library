@@ -226,7 +226,8 @@ export function contrastReport(palette) {
 
 const toHex2 = (n) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, '0');
 
-function rgbToHsl({ r, g, b }) {
+/** {r,g,b} (0..255) to {h,s,l}, each 0..1. */
+export function rgbToHsl({ r, g, b }) {
   const [R, G, B] = [r / 255, g / 255, b / 255];
   const max = Math.max(R, G, B);
   const min = Math.min(R, G, B);
@@ -238,7 +239,8 @@ function rgbToHsl({ r, g, b }) {
   return { h: h / 6, s, l };
 }
 
-function hslToHex({ h, s, l }) {
+/** {h,s,l} (each 0..1) to #rrggbb. */
+export function hslToHex({ h, s, l }) {
   const f = (t) => {
     let x = t;
     if (x < 0) x += 1;

@@ -3,69 +3,133 @@
 <head>
 {{> head}}
   <title>Theme editor — spotifast themes</title>
-  <meta name="description" content="Make a Spotifast theme in your browser: pick colours, see them live, then download the file or share it.">
+  <meta name="description" content="Make a Spotifast theme in your browser: generate one from a colour or pick all 17 colours, see them live, then download the file or share it.">
 </head>
-<body>
+<body class="page-editor">
 {{> header}}
 
-  <main class="container">
-    <section class="hero detail-hero">
-      <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
-      <h1 class="hero-title">Theme editor</h1>
-      <p class="hero-desc">Pick colours and watch the preview change as you go. When you like it, download the file for Spotifast or send it to the library.</p>
-    </section>
-
+  <main class="editor-app" id="main">
     <noscript><p class="noscript-note">The theme editor needs JavaScript.</p></noscript>
 
     <div class="editor" id="editor" hidden>
-      <div class="editor-side">
-        <div class="editor-sticky">
-          <div class="d-stagewrap" id="d-wrap"></div>
-          <div class="editor-actions">
-            <button type="button" class="btn-white" id="ed-download">Download .json</button>
-            <button type="button" class="btn-outline" id="ed-upload">Upload to the library</button>
-            <button type="button" class="text-btn" id="ed-copy">Copy JSON</button>
-          </div>
-          <p class="form-status" id="ed-status" role="status" aria-live="polite"></p>
-          <div class="checks" id="ed-checks">
-            <h2 class="checks-title" id="ed-checks-title">Checks</h2>
-            <ul class="check-list" id="ed-check-list"></ul>
-          </div>
-          <div class="contrast" aria-labelledby="ed-contrast-title" role="group">
-            <h2 class="checks-title" id="ed-contrast-title" tabindex="-1">Contrast</h2>
-            <ul class="contrast-list" id="ed-contrast"></ul>
-          </div>
+      <div class="ed-bar">
+        <h1 class="ed-title">Theme editor</h1>
+        <input class="input ed-name" id="ed-name" type="text" maxlength="48" autocomplete="off" placeholder="Name your theme" aria-label="Theme name (used for the file name)">
+        <div class="toolbar-group" role="group" aria-label="Base: tells Spotifast whether this is a light or dark theme">
+          <button type="button" class="toolbar-chip" data-base="dark" aria-pressed="true">Dark</button>
+          <button type="button" class="toolbar-chip" data-base="light" aria-pressed="false">Light</button>
+        </div>
+        <div class="ed-history" role="group" aria-label="History">
+          <button type="button" class="ed-icon" id="ed-undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4.5 9H12a4 4 0 0 1 0 8H9"/></svg>
+          </button>
+          <button type="button" class="ed-icon" id="ed-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5 4 4-4 4"/><path d="M15.5 9H8a4 4 0 0 0 0 8h3"/></svg>
+          </button>
+        </div>
+        <div class="ed-out">
+          <button type="button" class="text-btn" id="ed-share">Share link</button>
+          <button type="button" class="text-btn" id="ed-copy">Copy JSON</button>
+          <button type="button" class="btn-outline" id="ed-download">Download .json</button>
+          <button type="button" class="btn-white" id="ed-upload">Upload to the library</button>
         </div>
       </div>
 
-      <form class="panel form editor-controls" id="editor-form" novalidate>
-        <div class="field">
-          <label for="ed-name">Theme name</label>
-          <input class="input" id="ed-name" type="text" maxlength="48" autocomplete="off" placeholder="My theme">
-          <p class="field-hint">Used for the file name, and filled in for you if you upload it.</p>
-        </div>
-
-        <div class="field">
-          <label for="ed-start">Start from</label>
-          <select class="input" id="ed-start"></select>
-          <p class="field-hint">Replaces every colour below. Your work is kept in this browser as you go.</p>
-        </div>
-
-        <div class="field">
-          <span class="field-label" id="ed-base-label">Base</span>
-          <div class="toolbar-group" role="group" aria-labelledby="ed-base-label">
-            <button type="button" class="toolbar-chip" data-base="dark" aria-pressed="true">Dark</button>
-            <button type="button" class="toolbar-chip" data-base="light" aria-pressed="false">Light</button>
+      <div class="ed-main">
+        <div class="ed-left">
+          <div class="ed-stage"><div class="d-stagewrap" id="d-wrap"></div></div>
+          <p class="form-status ed-status" id="ed-status" role="status" aria-live="polite"></p>
+          <div class="ed-health">
+            <div class="ed-health-checks">
+              <h2 class="sr-only" id="ed-checks-title">Checks</h2>
+              <ul class="check-list" id="ed-check-list" aria-labelledby="ed-checks-title"></ul>
+            </div>
+            <div class="contrast" role="group" aria-labelledby="ed-contrast-title">
+              <h2 class="checks-title" id="ed-contrast-title" tabindex="-1">Contrast</h2>
+              <ul class="contrast-list is-compact" id="ed-contrast"></ul>
+            </div>
           </div>
-          <p class="field-hint">Tells Spotifast whether this is a light or dark theme. Switching it keeps your colours.</p>
         </div>
 
-        <div id="ed-groups"></div>
+        <div class="ed-right">
+          <div class="ed-tools" role="group" aria-label="Tools">
+            <select class="input ed-start" id="ed-start" aria-label="Start from a theme or the defaults"></select>
+            <button type="button" class="ed-tool" id="ed-tool-generate" popovertarget="ed-pop-generate" aria-haspopup="dialog">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3M4.7 4.7l2.1 2.1M13.2 13.2l2.1 2.1M4.7 15.3l2.1-2.1M13.2 6.8l2.1-2.1"/></svg>Generate
+            </button>
+            <button type="button" class="ed-tool" id="ed-tool-adjust" popovertarget="ed-pop-adjust" aria-haspopup="dialog">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="8" cy="5" r="1.8"/><circle cx="13" cy="10" r="1.8"/><circle cx="7" cy="15" r="1.8"/></svg>Adjust
+            </button>
+            <button type="button" class="ed-tool" id="ed-random">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><circle cx="7" cy="7" r="1" class="fill"/><circle cx="13" cy="13" r="1" class="fill"/><circle cx="10" cy="10" r="1" class="fill"/></svg>Random
+            </button>
+            <button type="button" class="ed-tool" id="ed-fix">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" class="fill"/></svg>Fix contrast
+            </button>
+            <button type="button" class="ed-tool" id="ed-tool-import" popovertarget="ed-pop-import" aria-haspopup="dialog">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5"/><path d="M4 13.5V16h12v-2.5"/></svg>Import
+            </button>
+          </div>
 
-        <div class="editor-reset">
-          <button type="button" class="text-btn text-btn-danger" id="ed-reset">Start over</button>
+          <form class="ed-colours" id="editor-form" novalidate>
+            <div id="ed-groups"></div>
+            <div class="ed-foot">
+              <span class="ed-foot-hint">Saved in this browser as you go.</span>
+              <button type="button" class="text-btn text-btn-danger" id="ed-reset">Start over</button>
+            </div>
+          </form>
         </div>
-      </form>
+      </div>
+
+      <div class="ed-pop" id="ed-pop-generate" popover role="dialog" aria-labelledby="gen-title">
+        <h2 class="ed-pop-title" id="gen-title">Generate from one colour</h2>
+        <p class="ed-pop-lead">Pick a colour for the accent. Backgrounds and text are made to match, and checked for contrast.</p>
+        <div class="ed-pop-row">
+          <input type="color" class="ed-picker" id="gen-seed" aria-label="Accent colour">
+          <input type="text" class="input ed-hex" id="gen-seed-hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Accent colour hex value">
+          <button type="button" class="text-btn" id="gen-use-accent">Use current accent</button>
+        </div>
+        <fieldset class="ed-pop-field">
+          <legend>Background hue</legend>
+          <div class="toolbar-group ed-seg" id="gen-harmony"></div>
+        </fieldset>
+        <fieldset class="ed-pop-field">
+          <legend>Intensity</legend>
+          <div class="toolbar-group ed-seg" id="gen-intensity"></div>
+        </fieldset>
+        <p class="ed-pop-note">Makes a <span id="gen-base">dark</span> theme; switch Dark or Light above for the other. The preview updates as you choose.</p>
+        <div class="ed-pop-actions">
+          <button type="button" class="btn-white" id="gen-keep">Keep</button>
+          <button type="button" class="btn-outline" id="gen-cancel">Cancel</button>
+        </div>
+      </div>
+
+      <div class="ed-pop" id="ed-pop-adjust" popover role="dialog" aria-labelledby="adj-title">
+        <h2 class="ed-pop-title" id="adj-title">Adjust colours</h2>
+        <p class="ed-pop-lead">Shift many colours at once. The preview updates as you drag.</p>
+        <label class="ed-pop-label" for="adj-scope">Change</label>
+        <select class="input" id="adj-scope"></select>
+        <div class="ed-slider"><label for="adj-hue">Hue</label><input type="range" id="adj-hue" min="-180" max="180" value="0"><output id="adj-hue-out" for="adj-hue">0°</output></div>
+        <div class="ed-slider"><label for="adj-sat">Saturation</label><input type="range" id="adj-sat" min="-100" max="100" value="0"><output id="adj-sat-out" for="adj-sat">0%</output></div>
+        <div class="ed-slider"><label for="adj-light">Lightness</label><input type="range" id="adj-light" min="-60" max="60" value="0"><output id="adj-light-out" for="adj-light">0%</output></div>
+        <div class="ed-pop-actions">
+          <button type="button" class="btn-white" id="adj-keep">Keep</button>
+          <button type="button" class="btn-outline" id="adj-cancel">Cancel</button>
+        </div>
+      </div>
+
+      <div class="ed-pop" id="ed-pop-import" popover role="dialog" aria-labelledby="imp-title">
+        <h2 class="ed-pop-title" id="imp-title">Import a theme</h2>
+        <p class="ed-pop-lead">Open a Spotifast theme file, or paste its JSON or a share link.</p>
+        <label class="btn-outline ed-file">Choose a .json file<input type="file" id="imp-file" accept=".json,application/json"></label>
+        <label class="ed-pop-label" for="imp-text">Or paste</label>
+        <textarea class="input textarea" id="imp-text" rows="5" spellcheck="false" placeholder='{ "base": "dark", "colors": { … } }'></textarea>
+        <p class="field-error" id="imp-error" hidden></p>
+        <div class="ed-pop-actions">
+          <button type="button" class="btn-white" id="imp-load">Load</button>
+          <button type="button" class="btn-outline" id="imp-cancel">Cancel</button>
+        </div>
+      </div>
     </div>
   </main>
 

@@ -30,7 +30,7 @@ export function foldContrast(warnings) {
   const low = warnings.filter(isContrast).length;
   const rest = warnings.filter((w) => !isContrast(w));
   if (!low) return rest;
-  return [{ path: '', message: `${low} colour ${low === 1 ? 'pair is' : 'pairs are'} below the contrast target. See Contrast below.` }, ...rest];
+  return [{ path: '', message: `${low} colour ${low === 1 ? 'pair is' : 'pairs are'} below the contrast target (see Contrast).` }, ...rest];
 }
 
 /**

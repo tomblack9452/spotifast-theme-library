@@ -1,20 +1,28 @@
-// Theme editor: pick the 17 colours with live preview and checks, then
-// download the file, copy it, or hand it to the upload page.
+// Theme editor: all 17 colours in a compact panel next to a live preview,
+// with tools to generate a theme from one colour, adjust many colours at
+// once, pick a random theme, fix contrast, import a file and share a link.
+// Undo and redo cover every colour change. Output: download the file, copy
+// it, or hand it to the upload page.
 //
-// Starts from (in order): a theme handed over by the upload page, ?from=<slug>
-// (any built-in theme or approved upload), the work saved in this browser,
-// or the dark defaults. Work is saved to localStorage as it changes.
-// All text from themes is set with textContent.
+// Starts from (in order): a theme handed over by the upload page, a share
+// link (#t=...), ?from=<slug> (any built-in theme or approved upload), the
+// work saved in this browser, or the dark defaults. Work is saved to
+// localStorage as it changes. All text from themes is set with textContent.
 
 import { initHeader, readManifest } from './site.js';
 import { createPreview } from './preview.js';
 import {
-  DEFAULTS, THEME_KEYS, isHex, parseHex, resolvePalette, serializeTheme, slugify, validateName, validateThemeObject,
+  DEFAULTS, THEME_KEYS, isHex, parseHex, resolvePalette, serializeTheme, slugify, validateName, validateThemeBytes,
+  validateThemeObject,
 } from './theme-format.js';
 import { loadApprovedThemes } from './library.js';
 import { saveDraft, takeDraft } from './editor-draft.js';
 import { foldContrast, renderChecks } from './checks.js';
 import { renderContrast } from './contrast.js';
+import {
+  ADJUST_SCOPES, HARMONIES, INTENSITIES, adjustPalette, contrastFixes, decodeShare, encodeShare, fixAllContrast,
+  generatePalette, randomPalette,
+} from './palette-tools.js';
 
 initHeader();
 
@@ -22,20 +30,20 @@ const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'sf-editor';
 const builtIn = readManifest();
 
-/** The colours, grouped as Spotifast uses them. */
+/** The colours, grouped as Spotifast uses them: key, label, what it colours. */
 const GROUPS = [
   ['Backgrounds', [
     ['window', 'Window', 'The outermost background, behind everything else.'],
     ['panel', 'Panels', 'The sidebar, the main page and the player bar.'],
     ['surface', 'Surfaces', 'Cards, tiles, buttons and fields.'],
-    ['surface_hover', 'Surface hover', 'A surface under the pointer.'],
-    ['surface_active', 'Surface selected', 'A surface that is pressed or selected.'],
+    ['surface_hover', 'Hover', 'A surface under the pointer.'],
+    ['surface_active', 'Selected', 'A surface that is pressed or selected.'],
     ['outline', 'Outlines', 'Borders and dividers.'],
   ]],
   ['Text', [
     ['text', 'Text', 'Titles and most of the words.'],
-    ['secondary', 'Secondary text', 'Artists, captions and labels.'],
-    ['dim', 'Dim text', 'Times, counts and hints.'],
+    ['secondary', 'Secondary', 'Artists, captions and labels.'],
+    ['dim', 'Dim', 'Times, counts and hints.'],
   ]],
   ['Accent', [
     ['accent', 'Accent', 'Progress, active items and highlights.'],
@@ -48,8 +56,8 @@ const GROUPS = [
   ]],
   ['Menus and effects', [
     ['overlay', 'Menus', 'Menus, tooltips and dialogs. Must be solid.'],
-    ['shadow', 'Shadow', 'Under menus and popups. Its alpha is the strength.'],
-    ['tint', 'Header tint', 'The colour page headers fade from when album art does not tint them. Its alpha is the strength; transparent turns it off.'],
+    ['shadow', 'Shadow', 'Under menus and popups. Its opacity is the strength.'],
+    ['tint', 'Header tint', 'The colour page headers fade from when album art does not tint them. Its opacity is the strength; 0 turns it off.'],
   ]],
 ];
 // Keys whose alpha has a slider. Any other key may still be given #RRGGBBAA
@@ -60,7 +68,15 @@ let state = { base: 'dark', colors: { ...DEFAULTS.dark } };
 let name = '';
 let update = null; // an upload being updated, when the upload page sent us here
 let preview = null;
-const rows = new Map(); // key -> { picker, hex, alpha, reset }
+const rows = new Map(); // key -> { picker, hex, alpha, reset, row }
+
+const HISTORY_MAX = 100;
+const past = [];
+let at = -1;
+let previewing = false; // a tool is showing a preview that is not kept yet
+let frame = 0;
+let commitTimer = 0;
+const startOptions = new Map(); // option value -> theme entry
 
 function init() {
   $('editor').hidden = false;
@@ -68,16 +84,21 @@ function init() {
   preview = createPreview($('d-wrap'), { palette: resolvePalette(state), base: state.base, label: 'Live preview of your theme' });
 
   const draft = takeDraft();
+  const shared = location.hash.startsWith('#t=') ? decodeShare(location.hash.slice(3)) : null;
   const from = new URLSearchParams(location.search).get('from');
   if (draft) {
     load(draft.theme, draft.name);
     update = draft.update;
     if (update) $('ed-upload').textContent = 'Back to your update';
     say('Opened your theme from the upload page.', 'ok');
+  } else if (shared) {
+    load(shared.theme, shared.name);
+    say(`Opened ${shared.name ? `“${shared.name}”` : 'a theme'} from a shared link. Change anything you like.`, 'ok');
   } else if (from) {
     const t = builtIn.find((x) => x.slug === from);
     if (t) startFrom(t);
     else {
+      render();
       loadApprovedThemes(builtIn.map((x) => x.slug)).then((list) => {
         const u = list.find((x) => x.slug === from);
         if (u) startFrom(u);
@@ -87,26 +108,46 @@ function init() {
   } else if (!restore()) {
     render();
   }
+  if (location.hash.startsWith('#t=')) {
+    if (!shared) say('That share link is not a valid theme, so it was not opened.', 'error');
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  commit();
   fillStartList();
 
   $('ed-name').addEventListener('input', () => { name = $('ed-name').value; save(); });
   for (const b of document.querySelectorAll('[data-base]')) {
-    b.addEventListener('click', () => { state.base = b.dataset.base; render(); save(); });
+    b.addEventListener('click', () => {
+      if (state.base === b.dataset.base) return;
+      state.base = b.dataset.base;
+      render();
+      save();
+      commit();
+    });
   }
   $('ed-start').addEventListener('change', onStart);
   $('ed-download').addEventListener('click', download);
   $('ed-copy').addEventListener('click', copy);
+  $('ed-share').addEventListener('click', share);
   $('ed-upload').addEventListener('click', toUpload);
+  $('ed-undo').addEventListener('click', undo);
+  $('ed-redo').addEventListener('click', redo);
+  $('ed-random').addEventListener('click', random);
+  $('ed-fix').addEventListener('click', fixAll);
   $('ed-reset').addEventListener('click', () => {
     if (!window.confirm('Start over from the dark defaults? Your colours and name will be cleared.')) return;
     load({ base: 'dark', colors: {} }, '');
     update = null;
     $('ed-upload').textContent = 'Upload to the library';
-    say('Started over.');
+    say('Started over. Undo brings your colours back.');
   });
+  document.addEventListener('keydown', onKey);
+  setupGenerate();
+  setupAdjust();
+  setupImport();
 }
 
-/* ---------------- controls ---------------- */
+/* ---------------- colour controls ---------------- */
 
 function buildControls() {
   const groups = GROUPS.map(([title, keys]) => {
@@ -114,17 +155,20 @@ function buildControls() {
     fs.className = 'ed-group';
     const legend = document.createElement('legend');
     legend.textContent = title;
-    fs.appendChild(legend);
-    for (const [key, label, hint] of keys) fs.appendChild(colourRow(key, label, hint));
+    const grid = document.createElement('div');
+    grid.className = 'ed-grid';
+    for (const [key, label, hint] of keys) grid.appendChild(colourTile(key, label, hint));
+    fs.append(legend, grid);
     return fs;
   });
   $('ed-groups').replaceChildren(...groups);
 }
 
-function colourRow(key, label, hint) {
+function colourTile(key, label, hint) {
   const row = document.createElement('div');
-  row.className = 'ed-row';
+  row.className = 'ed-swatch';
   row.dataset.key = key;
+  row.title = `${label} (${key}): ${hint}`;
 
   const picker = document.createElement('input');
   picker.type = 'color';
@@ -132,31 +176,32 @@ function colourRow(key, label, hint) {
   picker.id = `ed-${key}`;
   picker.setAttribute('aria-describedby', `ed-${key}-hint`);
 
-  const text = document.createElement('div');
-  text.className = 'ed-text';
+  const meta = document.createElement('div');
+  meta.className = 'ed-meta';
   const lab = document.createElement('label');
   lab.htmlFor = picker.id;
   lab.textContent = label;
-  const code = document.createElement('code');
-  code.textContent = key;
-  lab.append(' ', code);
   const h = document.createElement('span');
-  h.className = 'ed-hint';
+  h.className = 'sr-only';
   h.id = `ed-${key}-hint`;
-  h.textContent = hint;
-  text.append(lab, h);
-
+  h.textContent = `${key}. ${hint}`;
   const hex = document.createElement('input');
   hex.type = 'text';
-  hex.className = 'input ed-hex';
+  hex.className = 'ed-hex';
   hex.spellcheck = false;
   hex.autocomplete = 'off';
   hex.maxLength = 9;
   hex.setAttribute('aria-label', `${label} hex value`);
+  meta.append(lab, h, hex);
 
-  const tools = document.createElement('div');
-  tools.className = 'ed-tools';
-  tools.appendChild(hex);
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.className = 'ed-reset-key';
+  reset.textContent = '↺';
+  reset.title = 'Back to the base colour';
+  reset.setAttribute('aria-label', `Reset ${label} to the base colour`);
+
+  row.append(picker, meta, reset);
 
   let alpha = null;
   if (ALPHA_KEYS.includes(key)) {
@@ -166,23 +211,11 @@ function colourRow(key, label, hint) {
     alpha.max = '100';
     alpha.className = 'ed-alpha';
     alpha.setAttribute('aria-label', `${label} strength (opacity)`);
-    tools.appendChild(alpha);
+    row.appendChild(alpha);
+    row.classList.add('has-alpha');
   }
 
-  const reset = document.createElement('button');
-  reset.type = 'button';
-  reset.className = 'ed-reset-key';
-  reset.textContent = '↺';
-  reset.title = 'Back to the base colour';
-  reset.setAttribute('aria-label', `Reset ${label} to the base colour`);
-  tools.appendChild(reset);
-
-  row.append(picker, text, tools);
-
-  picker.addEventListener('input', () => {
-    const a = currentAlpha(key);
-    set(key, picker.value + a, { from: 'picker' });
-  });
+  picker.addEventListener('input', () => set(key, picker.value + currentAlpha(key), { from: 'picker' }));
   hex.addEventListener('input', () => {
     let v = hex.value.trim();
     if (v && v[0] !== '#') v = `#${v}`;
@@ -221,19 +254,27 @@ function paintRow(key, from) {
   r.reset.hidden = v.toLowerCase() === DEFAULTS[state.base][key];
 }
 
-let frame = 0;
 function schedule() {
-  if (frame) return;
-  frame = requestAnimationFrame(() => { frame = 0; refresh(); save(); });
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; refresh(); save(); });
+  // A drag or typing run becomes one undo step.
+  clearTimeout(commitTimer);
+  if (!previewing) commitTimer = setTimeout(commit, 400);
 }
 
 /* ---------------- state ---------------- */
 
-/** Load a theme ({ base, colors }): missing keys take the base's defaults. */
+/** Load a theme ({ base, colors }) as one undo step; missing keys take the base's defaults. */
 function load(theme, newName) {
-  const palette = resolvePalette(theme);
-  state = { base: theme.base === 'light' ? 'light' : 'dark', colors: { ...palette } };
-  name = newName || '';
+  setTheme(theme);
+  if (newName !== undefined) name = newName || '';
+  $('ed-name').value = name;
+  save();
+  commit();
+}
+
+/** Show a theme without touching the name or the history. */
+function setTheme(t) {
+  state = { base: t.base === 'light' ? 'light' : 'dark', colors: { ...resolvePalette(t) } };
   render();
   save();
 }
@@ -249,25 +290,12 @@ function render() {
 function refresh() {
   const palette = resolvePalette(state);
   preview.setPalette(palette, state.base);
-  const low = renderContrast($('ed-contrast'), palette, { onFix: fixContrast });
-  $('ed-contrast-title').textContent = low ? `Contrast: ${low} below target` : 'Contrast';
+  const low = renderContrast($('ed-contrast'), palette, { onFix: fixOne, compact: true });
+  $('ed-contrast-title').textContent = low ? `Contrast: ${low} below target` : 'Contrast: all pass';
+  $('ed-fix').disabled = contrastFixes(palette).size === 0;
   const check = validateThemeObject(theme());
-  renderChecks($('ed-check-list'), { ...check, warnings: foldContrast(check.warnings) }, {
-    okText: check.warnings.length ? 'Valid theme file.' : 'Valid theme: no contrast or readability warnings.',
-  });
-  $('ed-checks-title').textContent = check.ok ? (check.warnings.length ? 'Checks: look at the warnings' : 'Checks') : 'This theme needs fixing';
-  for (const b of ['ed-download', 'ed-copy', 'ed-upload']) $(b).disabled = !check.ok;
-}
-
-/** Apply a suggested colour from the contrast panel. */
-function fixContrast(key, hex) {
-  set(key, hex, { from: null });
-  say(`Set ${key} to ${hex}.`, 'ok');
-  // The button goes away once the pair passes, so keep focus in the panel.
-  setTimeout(() => $('ed-contrast-title').focus({ preventScroll: true }), 50);
-  const r = rows.get(key);
-  if (r) r.row.classList.add('is-flash');
-  setTimeout(() => r && r.row.classList.remove('is-flash'), 900);
+  renderChecks($('ed-check-list'), { ...check, warnings: foldContrast(check.warnings) }, { okText: 'Valid theme file.' });
+  for (const b of ['ed-download', 'ed-copy', 'ed-upload', 'ed-share']) $(b).disabled = !check.ok;
 }
 
 /** The theme file object: every colour is written out, so it looks the same everywhere. */
@@ -292,9 +320,265 @@ function restore() {
   }
 }
 
-/* ---------------- start from ---------------- */
+/* ---------------- undo and redo ---------------- */
 
-const startOptions = new Map(); // option value -> theme entry or base defaults
+const snapshot = () => JSON.stringify({ base: state.base, colors: state.colors });
+
+function commit() {
+  clearTimeout(commitTimer);
+  const s = snapshot();
+  if (past[at] === s) return;
+  past.splice(at + 1);
+  past.push(s);
+  if (past.length > HISTORY_MAX) past.shift();
+  at = past.length - 1;
+  paintHistory();
+}
+
+function restoreSnapshot(s) {
+  setTheme(JSON.parse(s));
+  paintHistory();
+}
+
+function undo() {
+  commit(); // anything still waiting to be recorded
+  if (at <= 0) return;
+  at -= 1;
+  restoreSnapshot(past[at]);
+  say('Undone.');
+}
+
+function redo() {
+  if (at >= past.length - 1) return;
+  at += 1;
+  restoreSnapshot(past[at]);
+  say('Redone.');
+}
+
+function paintHistory() {
+  $('ed-undo').disabled = at <= 0;
+  $('ed-redo').disabled = at >= past.length - 1;
+}
+
+function onKey(e) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const t = e.target;
+  // Text fields keep their own undo.
+  if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /^(text|search|email|url)$/.test(t.type)))) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+}
+
+/* ---------------- tools ---------------- */
+
+function random() {
+  const r = randomPalette(state.base);
+  setTheme(r.theme);
+  commit();
+  say(`Random ${INTENSITIES[r.intensity].toLowerCase()} theme from ${r.seed} (${HARMONIES[r.harmony].toLowerCase()} background hue). Press again for another, or Undo.`, 'ok');
+}
+
+function fixAll() {
+  const fixes = contrastFixes(resolvePalette(state));
+  if (!fixes.size) { say('All text already reaches its contrast target.'); return; }
+  setTheme(fixAllContrast(theme()));
+  commit();
+  flash([...fixes.keys()]);
+  say(`Fixed contrast: ${[...fixes].map(([k, v]) => `${k} is now ${v}`).join(', ')}.`, 'ok');
+}
+
+/** Apply a suggested colour from the contrast panel. */
+function fixOne(key, hex) {
+  set(key, hex, { from: null });
+  commit();
+  say(`Set ${key} to ${hex}.`, 'ok');
+  // The button goes away once the pair passes, so keep focus in the panel.
+  setTimeout(() => $('ed-contrast-title').focus({ preventScroll: true }), 50);
+  flash([key]);
+}
+
+function flash(keys) {
+  for (const key of keys) {
+    const r = rows.get(key);
+    if (!r) continue;
+    r.row.classList.remove('is-flash');
+    void r.row.offsetWidth; // restart the animation
+    r.row.classList.add('is-flash');
+    setTimeout(() => r.row.classList.remove('is-flash'), 900);
+  }
+}
+
+/** Move focus into a popover that has just opened. */
+const focusFirst = (pop) => {
+  const first = pop.querySelector('input, select, textarea, button');
+  if (first) first.focus({ preventScroll: true });
+};
+
+/** Put a popover under its button, inside the window. */
+function place(pop, button, align = 'left') {
+  const r = button.getBoundingClientRect();
+  const w = Math.min(380, innerWidth - 24);
+  const left = align === 'right' ? r.right - w : r.left;
+  pop.style.top = `${Math.round(Math.min(r.bottom + 8, Math.max(12, innerHeight - pop.offsetHeight - 12)))}px`;
+  pop.style.left = `${Math.round(Math.max(12, Math.min(left, innerWidth - 12 - w)))}px`;
+}
+
+/**
+ * A tool popover that previews changes live: opening it remembers the
+ * colours, Cancel puts them back, and Keep (or closing it any other way)
+ * keeps the change as one undo step.
+ */
+function toolPopover(popId, buttonId, { onOpen, keepId, cancelId, done }) {
+  const pop = $(popId);
+  const button = $(buttonId);
+  let before = null;
+  let cancelled = false;
+  // beforetoggle runs at once (toggle is queued and can be merged), so the
+  // tool is ready before anything can be clicked in it.
+  pop.addEventListener('beforetoggle', (e) => {
+    if (e.newState === 'open') {
+      before = snapshot();
+      cancelled = false;
+      previewing = true;
+      onOpen();
+      return;
+    }
+    previewing = false;
+    if (cancelled) restoreSnapshot(before);
+    else if (snapshot() !== before) { commit(); if (done) say(done(), 'ok'); }
+  });
+  pop.addEventListener('toggle', (e) => {
+    if (e.newState === 'open') {
+      place(pop, button);
+      focusFirst(pop);
+    } else button.focus({ preventScroll: true });
+  });
+  $(keepId).addEventListener('click', () => pop.hidePopover());
+  $(cancelId).addEventListener('click', () => { cancelled = true; pop.hidePopover(); });
+}
+
+/** A row of toggle chips; calls onPick(value). Returns a function that marks the chosen one. */
+function chips(el, options, onPick) {
+  const buttons = Object.entries(options).map(([value, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toolbar-chip';
+    b.dataset.value = value;
+    b.textContent = label;
+    b.addEventListener('click', () => onPick(value));
+    return b;
+  });
+  el.replaceChildren(...buttons);
+  return (value) => buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === value)));
+}
+
+function setupGenerate() {
+  const gen = { seed: '#1ed760', harmony: 'analogous', intensity: 'balanced' };
+  let markHarmony = () => {};
+  let markIntensity = () => {};
+  const apply = () => setTheme(generatePalette({ ...gen, base: state.base }));
+  const run = () => {
+    $('gen-seed').value = gen.seed;
+    $('gen-seed-hex').value = gen.seed;
+    $('gen-seed-hex').removeAttribute('aria-invalid');
+    markHarmony(gen.harmony);
+    markIntensity(gen.intensity);
+    apply();
+  };
+  markHarmony = chips($('gen-harmony'), HARMONIES, (v) => { gen.harmony = v; run(); });
+  markIntensity = chips($('gen-intensity'), INTENSITIES, (v) => { gen.intensity = v; run(); });
+  $('gen-seed').addEventListener('input', () => { gen.seed = $('gen-seed').value; run(); });
+  $('gen-seed-hex').addEventListener('input', () => {
+    let v = $('gen-seed-hex').value.trim();
+    if (v && v[0] !== '#') v = `#${v}`;
+    const ok = /^#[0-9a-f]{6}$/i.test(v);
+    $('gen-seed-hex').setAttribute('aria-invalid', String(!ok));
+    if (ok) { gen.seed = v.toLowerCase(); $('gen-seed').value = gen.seed; apply(); }
+  });
+  $('gen-use-accent').addEventListener('click', () => { gen.seed = state.colors.accent.slice(0, 7); run(); });
+  toolPopover('ed-pop-generate', 'ed-tool-generate', {
+    keepId: 'gen-keep',
+    cancelId: 'gen-cancel',
+    onOpen: () => {
+      $('gen-base').textContent = state.base;
+      gen.seed = state.colors.accent.slice(0, 7);
+      run();
+    },
+    done: () => `Generated a ${state.base} theme from ${gen.seed}. Fine-tune any colour, or Undo.`,
+  });
+}
+
+function setupAdjust() {
+  const scope = $('adj-scope');
+  scope.replaceChildren(...Object.entries(ADJUST_SCOPES).map(([value, { label }]) => {
+    const o = document.createElement('option');
+    o.value = value;
+    o.textContent = label;
+    return o;
+  }));
+  let start = null;
+  const sliders = [['adj-hue', '°'], ['adj-sat', '%'], ['adj-light', '%']];
+  const run = () => {
+    if (!start) return;
+    for (const [id, unit] of sliders) $(`${id}-out`).textContent = `${Number($(id).value) > 0 ? '+' : ''}${$(id).value}${unit}`;
+    setTheme(adjustPalette(start, {
+      hue: Number($('adj-hue').value), saturation: Number($('adj-sat').value), lightness: Number($('adj-light').value), scope: scope.value,
+    }));
+  };
+  for (const [id] of sliders) $(id).addEventListener('input', run);
+  scope.addEventListener('change', run);
+  toolPopover('ed-pop-adjust', 'ed-tool-adjust', {
+    keepId: 'adj-keep',
+    cancelId: 'adj-cancel',
+    onOpen: () => {
+      start = theme();
+      for (const [id] of sliders) $(id).value = '0';
+      run();
+    },
+    done: () => `Adjusted ${ADJUST_SCOPES[scope.value].label.toLowerCase()}.`,
+  });
+}
+
+function setupImport() {
+  const pop = $('ed-pop-import');
+  const err = (text) => { $('imp-error').textContent = text; $('imp-error').hidden = !text; };
+  const loadResult = (check, newName, where) => {
+    if (!check.ok) {
+      err(`Not a valid theme. ${check.errors.slice(0, 3).map((e) => (e.path ? `${e.path}: ` : '') + e.message).join(' ')}`);
+      return;
+    }
+    err('');
+    load(check.theme, newName === null ? undefined : newName);
+    pop.hidePopover();
+    say(`Imported ${where}. Undo brings back what you had.`, 'ok');
+  };
+  $('imp-file').addEventListener('change', async () => {
+    const f = $('imp-file').files[0];
+    $('imp-file').value = '';
+    if (!f) return;
+    if (f.size > 64 * 1024) { err('That file is over 64 KiB, so it is not a theme file.'); return; }
+    const fromFile = f.name.replace(/\.json$/i, '').replace(/[-_]+/g, ' ').trim();
+    loadResult(validateThemeBytes(new Uint8Array(await f.arrayBuffer())), fromFile.slice(0, 48), f.name);
+  });
+  $('imp-load').addEventListener('click', () => {
+    const text = $('imp-text').value.trim();
+    if (!text) { err('Paste a theme file or a share link first.'); return; }
+    const link = text.match(/#t=([A-Za-z0-9_-]+)/);
+    if (link) {
+      const s = decodeShare(link[1]);
+      if (!s) { err('That share link is not a valid theme.'); return; }
+      loadResult({ ok: true, theme: s.theme }, s.name || null, 'the shared theme');
+      return;
+    }
+    loadResult(validateThemeBytes(new TextEncoder().encode(text)), null, 'the pasted theme');
+  });
+  $('imp-cancel').addEventListener('click', () => pop.hidePopover());
+  pop.addEventListener('toggle', (e) => {
+    if (e.newState === 'open') { err(''); place(pop, $('ed-tool-import'), 'right'); focusFirst(pop); } else $('ed-tool-import').focus({ preventScroll: true });
+  });
+}
+
+/* ---------------- start from ---------------- */
 
 function fillStartList() {
   const select = $('ed-start');
@@ -304,7 +588,7 @@ function fillStartList() {
     o.textContent = text;
     return o;
   };
-  const head = opt('', 'Choose a starting point…');
+  const head = opt('', 'Start from…');
   const defaults = document.createElement('optgroup');
   defaults.label = 'Blank';
   defaults.append(opt('base:dark', 'Dark defaults'), opt('base:light', 'Light defaults'));
@@ -324,8 +608,8 @@ function onStart() {
   $('ed-start').value = '';
   if (!value) return;
   if (value.startsWith('base:')) {
-    load({ base: value.slice(5), colors: {} }, name);
-    say(`Started from the ${value.slice(5)} defaults.`);
+    load({ base: value.slice(5), colors: {} });
+    say(`Started from the ${value.slice(5)} defaults. Undo brings back what you had.`);
     return;
   }
   const t = startOptions.get(value);
@@ -360,6 +644,16 @@ async function copy() {
     say('Copied the theme file to the clipboard.', 'ok');
   } catch {
     say('Could not copy. Use Download instead.', 'error');
+  }
+}
+
+async function share() {
+  const url = `${location.origin}${location.pathname}#t=${encodeShare(theme(), name)}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    say('Link copied. Anyone who opens it gets these colours in the editor.', 'ok');
+  } catch {
+    window.prompt('Copy this link to share your theme:', url);
   }
 }
 

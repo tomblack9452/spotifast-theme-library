@@ -16,13 +16,16 @@
         <p class="d-author" id="d-author" hidden></p>
         <div class="hero-cta-wrap d-actions">
           <a class="btn-hero-dark" id="d-dl" href="#" download>Download</a>
+          <a class="btn-like" id="d-remix" href="{{root}}editor.html">
+            <svg class="like-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 2.75a7.25 7.25 0 1 0 0 14.5c1.1 0 1.6-.75 1.6-1.5 0-.95-.75-1.25-.75-2.05 0-.85.7-1.45 1.6-1.45h1.8a3.5 3.5 0 0 0 3.5-3.5c0-3.3-3.45-6-7.75-6Z"/></svg>
+            <span>Customise</span>
+          </a>
           <button class="btn-like is-loading" id="d-like" type="button" aria-pressed="false">
             <svg class="like-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.6 2.9 8.7a3.1 3.1 0 0 1 4.4-4.4l.7.7.7-.7a3.1 3.1 0 0 1 4.4 4.4z"/></svg>
             <span id="d-like-label">Like</span>
           </button>
         </div>
         <p class="d-more">
-          <a class="text-btn" id="d-remix" href="{{root}}editor.html">Open in editor</a>
           <a class="text-btn" id="d-compare" href="{{root}}compare.html">Compare</a>
           <button type="button" class="text-btn" id="d-share">Share</button>
           <button type="button" class="text-btn" id="d-report" aria-haspopup="dialog" hidden>Report</button>

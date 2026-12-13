@@ -409,11 +409,32 @@ after sign-up, because users can edit that themselves.
 
 ## Theme editor
 
-`editor.html` makes a theme in the browser: 17 colour pickers grouped by
-what they colour (with hex fields, and opacity sliders for `shadow` and
-`tint`), the live preview, and the same checks as uploads, contrast included.
-It can start from the dark or light defaults or from any theme in the library
-(**Open in editor** on a theme page links to `editor.html?from=<slug>`).
+`editor.html` makes a theme in the browser. On a desktop screen everything
+fits without scrolling: the live preview and its checks on the left, the tools
+and all 17 colours (grouped by what they colour, with hex fields and opacity
+sliders for `shadow` and `tint`) on the right, and naming, Dark/Light, undo
+and the outputs in the bar above. On small screens the parts stack.
+
+Ways in: **Create a theme** in the site header, the hero button and the
+"Make your own theme" band on the home page, and **Customise** on every theme
+page (`editor.html?from=<slug>`).
+
+Tools:
+
+- **Start from** loads the dark or light defaults or any library theme.
+- **Generate** builds a full palette from one colour, with a background hue
+  (one hue, neighbouring, opposite or three-way) and an intensity (muted,
+  balanced or vivid). The preview updates as you choose; Cancel puts it back.
+- **Adjust** shifts hue, saturation and lightness for all colours, or just
+  the backgrounds, text or accent.
+- **Random** makes a fresh readable palette. **Fix contrast** lifts every
+  pair below target in one go.
+- **Import** takes a `.json` file, pasted JSON or a share link.
+- **Share link** copies a link with the theme in it (`editor.html#t=...`);
+  opening it loads that theme into the editor.
+- **Undo** and **Redo** (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y) keep the last 100
+  steps.
+
 Work is kept in the browser's local storage as you go.
 
 The **Contrast** panel shows each colour pair the checks look at (text on

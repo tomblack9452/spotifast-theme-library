@@ -40,7 +40,7 @@ function choose(side, theme, { push = true } = {}) {
   const meta = $(`cmp-${side}-meta`);
   meta.textContent = `${theme.base === 'light' ? 'Light' : 'Dark'} theme${theme.author ? ` by @${theme.author}` : ''}`;
   const label = `Preview of ${theme.name}`;
-  if (!previews[side]) previews[side] = createPreview($(`cmp-${side}-wrap`), { palette: theme.palette, base: theme.base, label });
+  if (!previews[side]) previews[side] = createPreview($(`cmp-${side}-wrap`), { palette: theme.palette, base: theme.base, label, seed: 'compare' });
   else {
     previews[side].setPalette(theme.palette, theme.base);
     previews[side].app.setAttribute('aria-label', label);

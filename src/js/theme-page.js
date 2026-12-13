@@ -98,7 +98,7 @@ function render(t) {
   initShare(t);
   remix.setAttribute('aria-label', `Open ${t.name} in the theme editor`);
 
-  createPreview($('d-wrap'), { palette: p, base: t.base, label: `Interactive preview of ${t.name}` });
+  createPreview($('d-wrap'), { palette: p, base: t.base, label: `Interactive preview of ${t.name}`, seed: t.slug });
 
   renderPalette($('d-palette'), p, $('d-copy-status'));
   initStats(t);

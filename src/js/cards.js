@@ -62,7 +62,7 @@ export function cardHTML(theme, { root = '' } = {}) {
   return `<article class="theme-card mini-host" data-name="${name}" data-slug="${theme.slug}" data-base="${base}" data-tags="${tags}" style="${cssVars(theme.palette)}">
   <a class="theme-link" href="${href}" aria-label="Preview ${name}">
     <div class="theme-field">
-      ${miniMarkup()}
+      ${miniMarkup(theme.slug)}
       ${swatchStrip()}
     </div>
   </a>

@@ -179,3 +179,6 @@
   .sf-app .playbtn,.sf-app .playbtn:hover,.sf-app .ctrls .pbtn:hover{transform:none!important}
   .m-tile em{transform:none}
 }
+
+/* Artists have round photos, as in the app. */
+.sf-app .cov.round,.mini u.round{border-radius:50%}

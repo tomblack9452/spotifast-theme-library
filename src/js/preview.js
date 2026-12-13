@@ -7,13 +7,16 @@
 //   createPreview(host, options)     full interactive 1280x720 mock, scaled
 //                                    to fit its host
 //
-// Artwork is generated SVG and every name is a placeholder. No user text is
-// ever placed in the mock, so the markup strings below are constants.
+// The music shown is real (src/js/preview-data.js); each preview picks its
+// own selection, seeded by the theme, with real covers from img/covers and
+// generated SVG art for anything without one. No user text is ever placed in
+// the mock.
 //
 // This module touches the DOM only inside its functions, so the build script
 // can import it in Node to render card markup ahead of time.
 
 import { THEME_KEYS, cssVar, resolvePalette } from './theme-format.js';
+import { FEATURED, ALBUMS, ARTISTS, PODCASTS, EPISODES, TRACKS, DAILY_MIXES, TOP_MIXES } from './preview-data.js';
 
 export { resolvePalette };
 
@@ -96,51 +99,97 @@ export function hydrateArt(root) {
 /** data-s (and data-img when a real cover exists) for one cover element. */
 const coverAttrs = (seed, img) => `data-s="${seed}"${img ? ` data-img="${img}"` : ''}`;
 
-/* ---------- placeholder content ---------- */
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-// Real albums, podcasts and playlists. Covers live in img/covers (the last
-// field of an entry); an entry without one gets generated art. Crowquill's
-// "Slept with Cannula" is the featured album and what's playing.
-// cover: file name in img/covers without .webp; empty uses generated art.
-const FEATURED = { album: 'Slept with Cannula', artist: 'Crowquill', cover: '' };
-// [title, subtitle, art seed, pinned, cover]
-const LIB = [['Liked Songs', 'Playlist · 214 songs', 1, true], [FEATURED.album, `Album · ${FEATURED.artist}`, 2, false, FEATURED.cover], ['Your Episodes', 'Saved episodes', 3], ['The AutoAlex Podcast', 'Podcast · The AutoAlex Podcast', 4, false, 'autoalex'], ['[id]', 'Album · Veil Of Maya', 5, false, 'id'], ['The WAN Show', 'Podcast · Linus Tech Tips', 6, false, 'wan-show'], ['Cold Visions', 'Album · Bladee', 7, false, 'cold-visions'], ['Beyond Cops. Beyond God.', 'Album · Waking the Cadaver', 8, false, 'beyond-cops'], ['JaackMaate’s Happy Hour', 'Podcast · Spotify Studios', 9, false, 'happy-hour'], ['The Weak’s End', 'Album · Emery', 10, false, 'weaks-end']];
-// [title, cover]
-const QUICK = [[FEATURED.album, FEATURED.cover], ['The Weak’s End', 'weaks-end'], ['Cold Visions', 'cold-visions'], ['[id]', 'id'], ['Sulfur Surfer 3Dlux', 'sulfur-surfer'], ['Beyond Cops. Beyond God.', 'beyond-cops'], ['Foreshadowing Our Demise', 'foreshadowing'], ['PROTOTYPE', 'prototype']];
-// [title, subtitle, tag, cover]
-const SHELVES = [
-  ['Recents', [[FEATURED.album, `Album · ${FEATURED.artist}`, 'NEW', FEATURED.cover], ['PROTOTYPE', 'Single · Bring Me The Horizon', '', 'prototype'], ['The Weak’s End', 'Album · Emery', '', 'weaks-end'], ['Cold Visions', 'Album · Bladee', '', 'cold-visions'], ['Is Jensen Going To Jail?', 'Episode · The WAN Show', '', 'wan-show'], ['Sulfur Surfer 3Dlux', 'Album · Bladee', '', 'sulfur-surfer'], ['Beyond Cops. Beyond God.', 'Album · Waking the Cadaver', '', 'beyond-cops'], ['Alan Carr: Castle Life, Chatty Man & a Great Big Bucket List', 'Episode · The Romesh Ranganathan Show', '', 'alan-carr'], ['Foreshadowing Our Demise', 'Album · Skinless', '', 'foreshadowing'], ['Demo 2006', 'Album · Waking the Cadaver', '', 'demo-2006'], ['Authority Through Intimidation', 'Album · Waking the Cadaver', '', 'authority'], ['[id]', 'Album · Veil Of Maya', '', 'id']]],
-  ['Your shows', [['JaackMaate’s Happy Hour', 'Spotify Studios', '', 'happy-hour'], ['C.R.E.A.M. (The TDC Podcast)', 'Cars Rule Ltd', '', 'cream'], ['The WAN Show', 'Linus Tech Tips', '', 'wan-show'], ['100 Questions with Tom Simons', 'Tom Simons', '', '100-questions'], ['jackass the podcast', 'Headgum', '', 'jackass'], ['The AutoAlex Podcast', 'The AutoAlex Podcast', '', 'autoalex']]],
-  ['Made for you', [['Release Radar', 'Catch all the latest music from artists you follow, plus new picks.', 'RADAR'], ['Daily Mix 1', 'Veil Of Maya, Bring Me The Horizon, Emery and more', '01'], ['Daily Mix 2', 'Skinless, Waking the Cadaver, Disengagement and more', '02'], ['Daily Mix 3', 'Kreator, Type O Negative and more', '03'], ['Daily Mix 4', 'Bladee and more', '04'], ['Discover Weekly', 'Your shortcut to hidden gems, deep cuts and new finds.', 'NEW']]],
-];
-const TRACK_SECONDS = 342; // 5:42
+/* ---------- content ---------- */
+
+/** Small seeded random generator (mulberry32) from a string. */
+function seededRandom(key) {
+  let h = 1779033703;
+  for (const ch of String(key)) h = Math.imul(h ^ ch.charCodeAt(0), 3432918353), h = (h << 13) | (h >>> 19);
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const shuffled = (list, rand) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+
+// Everything a preview shows, as { title, sub, cover, round, tag }.
+const album = (x) => ({ title: x.title, sub: `${x.kind} · ${x.artist}`, cover: x.cover });
+const artist = (x) => ({ title: x.name, sub: 'Artist', cover: x.cover, round: true });
+const podcast = (x) => ({ title: x.title, sub: `Podcast · ${x.by}`, cover: x.cover });
+const show = (x) => ({ title: x.title, sub: x.by, cover: x.cover });
+const episode = (x) => ({ title: x.title, sub: `Episode · ${x.show}`, cover: x.cover });
+const mix = ([title, sub, tag]) => ({ title, sub, tag });
+
+/**
+ * The selection for one preview. The same key always gives the same music,
+ * different keys (theme slugs) give different music. The featured album is
+ * always one of the first six quick picks, so the miniatures show it too.
+ */
+export function pickContent(key = 'spotifast') {
+  const rand = seededRandom(key);
+  const others = ALBUMS.filter((x) => x !== FEATURED);
+  const quick = shuffled([...others.map(album), ...PODCASTS.map(podcast)], rand).slice(0, 7);
+  quick.splice(Math.floor(rand() * 6), 0, album(FEATURED));
+  const lib = [
+    { title: 'Liked Songs', sub: 'Playlist · 214 songs', pinned: true },
+    { title: 'Your Episodes', sub: 'Saved & downloaded episodes' },
+    ...shuffled([...ALBUMS.map(album), ...ARTISTS.map(artist), ...PODCASTS.map(podcast)], rand).slice(0, 8),
+  ];
+  const extra = shuffled([
+    ['Your shows', shuffled(PODCASTS, rand).slice(0, 7).map(show)],
+    ['Your favorite artists', shuffled(ARTISTS.filter((x) => x.cover), rand).slice(0, 7).map(artist)],
+    ['Made for you', [mix(['Release Radar', 'Catch all the latest music from artists you follow, plus new picks.', 'RADAR']), ...shuffled(DAILY_MIXES, rand).slice(0, 5).map(mix), mix(['Discover Weekly', 'Your shortcut to hidden gems, deep cuts and new finds.', 'NEW'])]],
+    ['Your top mixes', shuffled(TOP_MIXES, rand).slice(0, 7).map(mix)],
+    ['Albums featuring songs you like', shuffled(others, rand).slice(0, 7).map(album)],
+  ], rand).slice(0, 3);
+  const recents = shuffled([...ALBUMS.map(album), ...EPISODES.map(episode), ...PODCASTS.map(podcast)], rand).slice(0, 8);
+  return {
+    quick,
+    lib,
+    shelves: [['Recents', recents], ...extra],
+    tracks: shuffled(TRACKS, rand),
+  };
+}
 
 /* ---------- miniature ---------- */
-
-const MINI_TILES = [[11, FEATURED.album, FEATURED.cover], [12, 'The Weak’s End', 'weaks-end'], [13, 'Cold Visions', 'cold-visions'], [14, '[id]', 'id'], [15, 'Sulfur Surfer 3Dlux', 'sulfur-surfer'], [16, 'PROTOTYPE', 'prototype']];
 
 /**
  * Markup for the card miniature. Colours come from the 17 CSS variables on
  * any ancestor; call hydrateArt() on it (or an ancestor) to paint the art.
  * Hover/focus effects apply when an ancestor has the class "mini-host".
+ * `key` (the theme slug) picks the music, as in the full preview.
  */
-export function miniMarkup() {
-  return '<div class="mini" aria-hidden="true"><div class="m-body"><div class="m-side"><i class="m-nav"></i><i class="m-nav"></i><u data-s="1"></u><u data-s="2"></u><u data-s="3"></u></div>' +
+export function miniMarkup(key) {
+  const c = pickContent(key);
+  const side = c.lib.slice(2, 5).map((x, i) => `<u ${coverAttrs(i + 1, x.cover)}${x.round ? ' class="round"' : ''}></u>`).join('');
+  const cards = c.shelves[0][1].slice(0, 2).map((x, i) => `<div class="m-card"><u ${coverAttrs(31 + i, x.cover)}></u><b></b><s></s></div>`).join('');
+  return `<div class="mini" aria-hidden="true"><div class="m-body"><div class="m-side"><i class="m-nav"></i><i class="m-nav"></i>${side}</div>` +
     '<div class="m-main"><div class="m-h">Good afternoon</div><div class="m-tiles">' +
-    MINI_TILES.map(([s, n, img]) => `<div class="m-tile"><u ${coverAttrs(s, img)}></u><span>${n}</span><em></em></div>`).join('') +
-    '</div><div class="m-cards"><div class="m-card"><u data-s="31" data-img="happy-hour"></u><b></b><s></s></div><div class="m-card"><u data-s="32" data-img="wan-show"></u><b></b><s></s></div></div></div></div>' +
-    '<div class="m-player"><u ' + coverAttrs(1, FEATURED.cover) + '></u><div class="m-meta"><b></b><s></s></div><i class="m-heart"></i><i class="m-play"></i><div class="m-prog"></div></div></div>';
+    c.quick.slice(0, 6).map((x, i) => `<div class="m-tile"><u ${coverAttrs(11 + i, x.cover)}></u><span>${esc(x.title)}</span><em></em></div>`).join('') +
+    `</div><div class="m-cards">${cards}</div></div></div>` +
+    `<div class="m-player"><u ${coverAttrs(1, c.tracks[0].cover)}></u><div class="m-meta"><b></b><s></s></div><i class="m-heart"></i><i class="m-play"></i><div class="m-prog"></div></div></div>`;
 }
 
 /* ---------- full preview ---------- */
 
-function appMarkup() {
+function appMarkup(c) {
   let seed = 3;
-  const rows = LIB.map((r) => `<div class="row"><div class="cov" ${coverAttrs(r[2], r[4])}></div><div class="t"><b>${r[0]}</b><span>${r[1]}</span></div>${r[3] ? ic('pin', 'ic pin') : ''}</div>`).join('');
-  const chips = ['Playlists', 'Albums', 'Artists', 'Podcasts'].map((c, i) => `<button type="button" class="softbtn${i ? '' : ' sel'}" aria-pressed="${!i}">${c}</button>`).join('');
-  const quick = QUICK.map(([q, img], i) => `<div class="tile"><div class="cov" ${coverAttrs(i + 11, img)}></div><b>${q}</b><button type="button" class="playbtn" aria-label="Play ${q}">${ic('play')}</button></div>`).join('');
-  const shelves = SHELVES.map(([h, items]) => `<div class="shelf"><h3>${h}</h3><div class="cards">${items.map((it) => `<div class="card"><div class="cov" ${coverAttrs((seed += 1) + 20, it[3])}>${it[2] ? `<span class="tag">${it[2]}</span>` : ''}<button type="button" class="playbtn" aria-label="Play ${it[0]}">${ic('play')}</button></div><b>${it[0]}</b><span>${it[1]}</span></div>`).join('')}</div></div>`).join('');
-
+  const cov = (x, n, extra = '') => `<div class="cov${x.round ? ' round' : ''}" ${coverAttrs(n, x.cover)}>${extra}</div>`;
+  const rows = c.lib.map((x, i) => `<div class="row">${cov(x, i + 1)}<div class="t"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>${x.pinned ? ic('pin', 'ic pin') : ''}</div>`).join('');
+  const chips = ['Playlists', 'Albums', 'Artists', 'Podcasts'].map((ch, i) => `<button type="button" class="softbtn${i ? '' : ' sel'}" aria-pressed="${!i}">${ch}</button>`).join('');
+  const quick = c.quick.map((x, i) => `<div class="tile">${cov(x, i + 11)}<b>${esc(x.title)}</b><button type="button" class="playbtn" aria-label="Play ${esc(x.title)}">${ic('play')}</button></div>`).join('');
+  const shelves = c.shelves.map(([h, items]) => `<div class="shelf"><h3>${h}</h3><div class="cards">${items.map((x) => `<div class="card">${cov(x, (seed += 1) + 20, `${x.tag ? `<span class="tag">${x.tag}</span>` : ''}<button type="button" class="playbtn" aria-label="Play ${esc(x.title)}">${ic('play')}</button>`)}<b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>`).join('')}</div></div>`).join('');
+  const t = c.tracks[0];
   return `
 <div class="titlebar"><div class="logo"><i>${ic('play', 'ic', 'width:8px;height:8px')}</i>Spotifast</div><div class="win"><span>${ic('min')}</span><span>${ic('max')}</span><span>${ic('x')}</span></div></div>
 <div class="body">
@@ -152,7 +201,7 @@ function appMarkup() {
    <div class="sortrow"><button type="button" class="softbtn">Recently played</button><button type="button" class="softbtn">By You</button></div>
    <div class="rows">${rows}</div>
   </div>
-  <div class="nowart" ${coverAttrs(1, FEATURED.cover)}></div>
+  <div class="nowart" data-r="nowart" ${coverAttrs(1, t.cover)}></div>
  </aside>
  <section class="main">
   <div class="wash" data-r="wash"></div>
@@ -169,10 +218,10 @@ function appMarkup() {
  </section>
 </div>
 <footer class="player">
- <div class="np"><div class="cov" ${coverAttrs(1, FEATURED.cover)}></div><div><b>${FEATURED.album}</b><span>${FEATURED.artist}</span></div><button type="button" class="heart" data-r="heart" aria-label="Like" aria-pressed="false">${ic('heart')}</button></div>
+ <div class="np"><div class="cov" data-r="npcov" ${coverAttrs(1, t.cover)}></div><div><b data-r="nptitle">${esc(t.title)}</b><span data-r="npartist">${esc(t.artist)}</span></div><button type="button" class="heart" data-r="heart" aria-label="Like" aria-pressed="false">${ic('heart')}</button></div>
  <div class="center">
-  <div class="ctrls"><button type="button" data-r="shuffle" aria-label="Shuffle" aria-pressed="false">${ic('shuffle')}</button><button type="button" aria-label="Previous">${ic('prev')}</button><button type="button" class="pbtn" data-r="play" aria-label="Pause">${ic('pause')}</button><button type="button" aria-label="Next">${ic('next')}</button><button type="button" data-r="repeat" aria-label="Repeat" aria-pressed="false">${ic('repeat')}</button></div>
-  <div class="seek"><span data-r="elapsed">2:16</span><div class="bar" data-r="seek" style="--p:40%" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><i></i><u></u></div><span>5:42</span></div>
+  <div class="ctrls"><button type="button" data-r="shuffle" aria-label="Shuffle" aria-pressed="false">${ic('shuffle')}</button><button type="button" data-r="prev" aria-label="Previous">${ic('prev')}</button><button type="button" class="pbtn" data-r="play" aria-label="Pause">${ic('pause')}</button><button type="button" data-r="next" aria-label="Next">${ic('next')}</button><button type="button" data-r="repeat" aria-label="Repeat" aria-pressed="false">${ic('repeat')}</button></div>
+  <div class="seek"><span data-r="elapsed">0:00</span><div class="bar" data-r="seek" style="--p:40%" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><i></i><u></u></div><span data-r="total">${fmtTime(t.seconds)}</span></div>
  </div>
  <div class="right"><button type="button" aria-label="Friends">${ic('user')}</button><button type="button" aria-label="Lyrics">${ic('mic')}</button><button type="button" aria-label="Queue">${ic('queue')}</button><button type="button" aria-label="Devices">${ic('dev')}</button><button type="button" aria-label="Volume">${ic('vol')}</button><div class="bar" data-r="vol" style="--p:65%" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65"><i></i><u></u></div><button type="button" aria-label="Full screen">${ic('full')}</button></div>
 </footer>
@@ -190,8 +239,9 @@ const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padSt
  * down, so it always fills the frame.
  *
  * @param {HTMLElement} host
- * @param {{ palette?: object, base?: 'dark'|'light', theme?: object, label?: string }} [options]
+ * @param {{ palette?: object, base?: 'dark'|'light', theme?: object, label?: string, seed?: string }} [options]
  *   Pass a resolved `palette` (+ `base`) or a raw `theme` file object.
+ *   `seed` (the theme slug) picks the music shown; see pickContent.
  * @returns {{ app: HTMLElement, setPalette(p: object, base?: string): void, setTheme(t: object): void, destroy(): void }}
  */
 export function createPreview(host, options = {}) {
@@ -201,7 +251,8 @@ export function createPreview(host, options = {}) {
   app.className = 'sf-app';
   app.setAttribute('role', 'region');
   app.setAttribute('aria-label', options.label || 'Interactive Spotifast preview');
-  app.innerHTML = appMarkup();
+  const content = pickContent(options.seed);
+  app.innerHTML = appMarkup(content);
   stage.appendChild(app);
   host.replaceChildren(stage);
   hydrateArt(app);
@@ -259,6 +310,10 @@ export function createPreview(host, options = {}) {
     b.setAttribute('aria-pressed', 'true');
   }));
 
+  /* now playing: Next and Previous step through this preview's tracks */
+  let trackAt = 0;
+  const track = () => content.tracks[trackAt];
+
   /* seek and volume */
   const seek = $('seek'), vol = $('vol'), elapsed = $('elapsed');
   const setBar = (bar, pct) => {
@@ -266,9 +321,9 @@ export function createPreview(host, options = {}) {
     bar.style.setProperty('--p', `${p.toFixed(1)}%`);
     bar.setAttribute('aria-valuenow', String(Math.round(p)));
     if (bar === seek) {
-      const t = fmtTime((p / 100) * TRACK_SECONDS);
+      const t = fmtTime((p / 100) * track().seconds);
       elapsed.textContent = t;
-      bar.setAttribute('aria-valuetext', `${t} of ${fmtTime(TRACK_SECONDS)}`);
+      bar.setAttribute('aria-valuetext', `${t} of ${fmtTime(track().seconds)}`);
     } else {
       bar.setAttribute('aria-valuetext', `${Math.round(p)}%`);
     }
@@ -298,13 +353,29 @@ export function createPreview(host, options = {}) {
     });
   });
 
+  const playTrack = (i) => {
+    trackAt = (i + content.tracks.length) % content.tracks.length;
+    const t = track();
+    $('nptitle').textContent = t.title;
+    $('npartist').textContent = t.artist;
+    $('total').textContent = fmtTime(t.seconds);
+    for (const el of [$('npcov'), $('nowart')]) { el.dataset.img = t.cover; }
+    hydrateArt(app.querySelector('.np'));
+    hydrateArt($('nowart').parentElement);
+    setBar(seek, 0);
+  };
+  // Previous restarts the track unless it has only just begun, as in the app.
+  on($('prev'), 'click', () => (barValue(seek) > 5 ? setBar(seek, 0) : playTrack(trackAt - 1)));
+  on($('next'), 'click', () => playTrack(trackAt + 1));
+
   /* play / pause: the seek bar advances once a second while playing */
   const pp = $('play');
   let playing = true;
   const tick = setInterval(() => {
     if (!playing || document.hidden || !app.isConnected) return;
-    const next = barValue(seek) + 100 / TRACK_SECONDS;
-    setBar(seek, next >= 100 ? 0 : next);
+    const next = barValue(seek) + 100 / track().seconds;
+    if (next >= 100) playTrack(trackAt + 1);
+    else setBar(seek, next);
   }, 1000);
   cleanups.push(() => clearInterval(tick));
   on(pp, 'click', () => {

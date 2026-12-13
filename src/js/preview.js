@@ -169,7 +169,8 @@ const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padSt
 
 /**
  * Mount the full interactive preview inside `host`. The host keeps its own
- * styling (border, radius); the 1280x720 mock is scaled down to its width.
+ * styling (border, radius); the 1280x720 mock is scaled to its width, up or
+ * down, so it always fills the frame.
  *
  * @param {HTMLElement} host
  * @param {{ palette?: object, base?: 'dark'|'light', theme?: object, label?: string }} [options]
@@ -213,7 +214,7 @@ export function createPreview(host, options = {}) {
   const fit = () => {
     const w = host.clientWidth;
     if (!w) return;
-    const s = Math.min(1, w / 1280);
+    const s = w / 1280;
     stage.style.transform = `scale(${s})`;
     const border = host.offsetHeight - host.clientHeight;
     host.style.height = `${720 * s + border}px`;

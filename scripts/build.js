@@ -5,7 +5,7 @@
 // 2. Write dist/data/themes.json, the manifest the pages render from.
 // 3. Copy the theme files to dist/themes/ for the Download links.
 // 4. Render src/pages/**/*.html: partials, theme cards and the inlined manifest.
-// 5. Copy static assets (src/js, src/css, logo) and write js/config.js.
+// 5. Copy static assets (src/js, src/css, src/img, logo) and write js/config.js.
 // 6. Sync src/js/theme-format.js into supabase/functions/_shared/.
 
 import { createHash } from 'node:crypto';
@@ -216,7 +216,7 @@ async function main() {
     await writePage(`t/${t.slug}/index.html`, html);
   }
 
-  for (const dir of ['js', 'css']) {
+  for (const dir of ['js', 'css', 'img']) {
     await cp(path.join(SRC, dir), path.join(DIST, dir), { recursive: true });
   }
   await copyFile(path.join(SRC, 'logo.svg'), path.join(DIST, 'logo.svg'));

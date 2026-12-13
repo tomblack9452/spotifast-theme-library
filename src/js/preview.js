@@ -81,29 +81,40 @@ export function art(seed) {
   return v;
 }
 
-/** Paint generated art into every [data-s] element under root. */
+const COVERS = new URL('../img/covers/', import.meta.url).href;
+
+/** Paint art into every [data-s] element under root: the real cover named by
+ * data-img when there is one, otherwise generated art number data-s. */
 export function hydrateArt(root) {
-  root.querySelectorAll('[data-s]').forEach((el) => { el.style.backgroundImage = art(+el.dataset.s); });
+  root.querySelectorAll('[data-s]').forEach((el) => {
+    el.style.backgroundImage = el.dataset.img ? `url("${COVERS}${el.dataset.img}.webp")` : art(+el.dataset.s);
+  });
 }
+
+/** data-s (and data-img when a real cover exists) for one cover element. */
+const coverAttrs = (seed, img) => `data-s="${seed}"${img ? ` data-img="${img}"` : ''}`;
 
 /* ---------- placeholder content ---------- */
 
-// Real artists, albums, playlists and podcasts (names only; the cover art is
-// generated). Crowquill's "Slept with Canulla" is the featured album.
-const FEATURED = { album: 'Slept with Canulla', artist: 'Crowquill' };
-const LIB = [['Liked Songs', 'Playlist · 214 songs', 1, true], [FEATURED.album, `Album · ${FEATURED.artist}`, 2], ['Today’s Top Hits', 'Playlist · Spotify', 3], ['The Diary of a CEO', 'Podcast · Steven Bartlett', 4], ['brat', 'Album · Charli xcx', 5], ['RapCaviar', 'Playlist · Spotify', 6], ['Huberman Lab', 'Podcast · Andrew Huberman', 7], ['Peaceful Piano', 'Playlist · Spotify', 8], ['Arctic Monkeys', 'Artist', 9], ['Stuff You Should Know', 'Podcast · iHeartPodcasts', 10]];
-const QUICK = [FEATURED.album, 'Today’s Top Hits', 'Short n’ Sweet', 'The Diary of a CEO', 'GNX', 'Peaceful Piano', 'Currents', 'Stuff You Should Know'];
+// Real albums, podcasts and playlists. Covers live in img/covers (the last
+// field of an entry); an entry without one gets generated art. Crowquill's
+// "Slept with Cannula" is the featured album and what's playing.
+const FEATURED = { album: 'Slept with Cannula', artist: 'Crowquill' };
+// [title, subtitle, art seed, pinned, cover]
+const LIB = [['Liked Songs', 'Playlist · 214 songs', 1, true], [FEATURED.album, `Album · ${FEATURED.artist}`, 2], ['Your Episodes', 'Saved episodes', 3], ['The AutoAlex Podcast', 'Podcast · The AutoAlex Podcast', 4, false, 'autoalex'], ['[id]', 'Album · Veil Of Maya', 5, false, 'id'], ['The WAN Show', 'Podcast · Linus Tech Tips', 6, false, 'wan-show'], ['Cold Visions', 'Album · Bladee', 7, false, 'cold-visions'], ['Beyond Cops. Beyond God.', 'Album · Waking the Cadaver', 8, false, 'beyond-cops'], ['JaackMaate’s Happy Hour', 'Podcast · Spotify Studios', 9, false, 'happy-hour'], ['The Weak’s End', 'Album · Emery', 10, false, 'weaks-end']];
+// [title, cover]
+const QUICK = [[FEATURED.album], ['The Weak’s End', 'weaks-end'], ['Cold Visions', 'cold-visions'], ['[id]', 'id'], ['Sulfur Surfer 3Dlux', 'sulfur-surfer'], ['Beyond Cops. Beyond God.', 'beyond-cops'], ['Foreshadowing Our Demise', 'foreshadowing'], ['PROTOTYPE', 'prototype']];
+// [title, subtitle, tag, cover]
 const SHELVES = [
-  ['Made for you', [['Release Radar', 'Catch all the latest music from artists you follow, plus new picks.', 'RADAR'], ['Daily Mix 1', 'Arctic Monkeys, The Strokes, Tame Impala and more', '01'], ['Daily Mix 2', 'Kendrick Lamar, SZA, Frank Ocean and more', '02'], ['Daily Mix 3', 'Sabrina Carpenter, Chappell Roan, Olivia Rodrigo and more', '03'], ['Daily Mix 4', 'Daft Punk, Justice, Disclosure and more', '04'], ['Daily Mix 5', 'Fleetwood Mac, Queen, The Beatles and more', '05'], ['Discover Weekly', 'Your shortcut to hidden gems, deep cuts and new finds.', 'NEW']]],
-  ['Popular albums', [[FEATURED.album, FEATURED.artist, 'NEW'], ['GNX', 'Kendrick Lamar'], ['Short n’ Sweet', 'Sabrina Carpenter'], ['Hit Me Hard and Soft', 'Billie Eilish'], ['brat', 'Charli xcx'], ['Chromakopia', 'Tyler, The Creator'], ['Mayhem', 'Lady Gaga']]],
-  ['Popular podcasts', [['The Joe Rogan Experience', 'Joe Rogan'], ['Call Her Daddy', 'Alex Cooper'], ['The Diary of a CEO', 'Steven Bartlett'], ['Stuff You Should Know', 'iHeartPodcasts'], ['Crime Junkie', 'audiochuck'], ['Huberman Lab', 'Andrew Huberman'], ['SmartLess', 'Jason Bateman, Sean Hayes, Will Arnett']]],
-  ['Recently played', [['Liked Songs', 'Playlist'], [FEATURED.album, FEATURED.artist], ['Random Access Memories', 'Daft Punk'], ['Blonde', 'Frank Ocean'], ['Rumours', 'Fleetwood Mac'], ['AM', 'Arctic Monkeys'], ['In Rainbows', 'Radiohead']]],
+  ['Recents', [[FEATURED.album, `Album · ${FEATURED.artist}`, 'NEW'], ['PROTOTYPE', 'Single · Bring Me The Horizon', '', 'prototype'], ['The Weak’s End', 'Album · Emery', '', 'weaks-end'], ['Cold Visions', 'Album · Bladee', '', 'cold-visions'], ['Is Jensen Going To Jail?', 'Episode · The WAN Show', '', 'wan-show'], ['Sulfur Surfer 3Dlux', 'Album · Bladee', '', 'sulfur-surfer'], ['Beyond Cops. Beyond God.', 'Album · Waking the Cadaver', '', 'beyond-cops'], ['Alan Carr: Castle Life, Chatty Man & a Great Big Bucket List', 'Episode · The Romesh Ranganathan Show', '', 'alan-carr'], ['Foreshadowing Our Demise', 'Album · Skinless', '', 'foreshadowing'], ['Demo 2006', 'Album · Waking the Cadaver', '', 'demo-2006'], ['Authority Through Intimidation', 'Album · Waking the Cadaver', '', 'authority'], ['[id]', 'Album · Veil Of Maya', '', 'id']]],
+  ['Your shows', [['JaackMaate’s Happy Hour', 'Spotify Studios', '', 'happy-hour'], ['C.R.E.A.M. (The TDC Podcast)', 'Cars Rule Ltd', '', 'cream'], ['The WAN Show', 'Linus Tech Tips', '', 'wan-show'], ['100 Questions with Tom Simons', 'Tom Simons', '', '100-questions'], ['jackass the podcast', 'Headgum', '', 'jackass'], ['The AutoAlex Podcast', 'The AutoAlex Podcast', '', 'autoalex']]],
+  ['Made for you', [['Release Radar', 'Catch all the latest music from artists you follow, plus new picks.', 'RADAR'], ['Daily Mix 1', 'Veil Of Maya, Bring Me The Horizon, Emery and more', '01'], ['Daily Mix 2', 'Skinless, Waking the Cadaver, Disengagement and more', '02'], ['Daily Mix 3', 'Kreator, Type O Negative and more', '03'], ['Daily Mix 4', 'Bladee and more', '04'], ['Discover Weekly', 'Your shortcut to hidden gems, deep cuts and new finds.', 'NEW']]],
 ];
 const TRACK_SECONDS = 342; // 5:42
 
 /* ---------- miniature ---------- */
 
-const MINI_TILES = [[11, FEATURED.album], [12, 'Short n’ Sweet'], [13, 'GNX'], [14, 'Currents'], [15, 'brat'], [16, 'Rumours']];
+const MINI_TILES = [[11, FEATURED.album], [12, 'The Weak’s End', 'weaks-end'], [13, 'Cold Visions', 'cold-visions'], [14, '[id]', 'id'], [15, 'Sulfur Surfer 3Dlux', 'sulfur-surfer'], [16, 'PROTOTYPE', 'prototype']];
 
 /**
  * Markup for the card miniature. Colours come from the 17 CSS variables on
@@ -113,8 +124,8 @@ const MINI_TILES = [[11, FEATURED.album], [12, 'Short n’ Sweet'], [13, 'GNX'],
 export function miniMarkup() {
   return '<div class="mini" aria-hidden="true"><div class="m-body"><div class="m-side"><i class="m-nav"></i><i class="m-nav"></i><u data-s="1"></u><u data-s="2"></u><u data-s="3"></u></div>' +
     '<div class="m-main"><div class="m-h">Good afternoon</div><div class="m-tiles">' +
-    MINI_TILES.map(([s, n]) => `<div class="m-tile"><u data-s="${s}"></u><span>${n}</span><em></em></div>`).join('') +
-    '</div><div class="m-cards"><div class="m-card"><u data-s="31"></u><b></b><s></s></div><div class="m-card"><u data-s="32"></u><b></b><s></s></div></div></div></div>' +
+    MINI_TILES.map(([s, n, img]) => `<div class="m-tile"><u ${coverAttrs(s, img)}></u><span>${n}</span><em></em></div>`).join('') +
+    '</div><div class="m-cards"><div class="m-card"><u data-s="31" data-img="happy-hour"></u><b></b><s></s></div><div class="m-card"><u data-s="32" data-img="wan-show"></u><b></b><s></s></div></div></div></div>' +
     '<div class="m-player"><u data-s="1"></u><div class="m-meta"><b></b><s></s></div><i class="m-heart"></i><i class="m-play"></i><div class="m-prog"></div></div></div>';
 }
 
@@ -122,10 +133,10 @@ export function miniMarkup() {
 
 function appMarkup() {
   let seed = 3;
-  const rows = LIB.map((r) => `<div class="row"><div class="cov" data-s="${r[2]}"></div><div class="t"><b>${r[0]}</b><span>${r[1]}</span></div>${r[3] ? ic('pin', 'ic pin') : ''}</div>`).join('');
+  const rows = LIB.map((r) => `<div class="row"><div class="cov" ${coverAttrs(r[2], r[4])}></div><div class="t"><b>${r[0]}</b><span>${r[1]}</span></div>${r[3] ? ic('pin', 'ic pin') : ''}</div>`).join('');
   const chips = ['Playlists', 'Albums', 'Artists', 'Podcasts'].map((c, i) => `<button type="button" class="softbtn${i ? '' : ' sel'}" aria-pressed="${!i}">${c}</button>`).join('');
-  const quick = QUICK.map((q, i) => `<div class="tile"><div class="cov" data-s="${i + 11}"></div><b>${q}</b><button type="button" class="playbtn" aria-label="Play ${q}">${ic('play')}</button></div>`).join('');
-  const shelves = SHELVES.map(([h, items]) => `<div class="shelf"><h3>${h}</h3><div class="cards">${items.map((it) => `<div class="card"><div class="cov" data-s="${(seed += 1) + 20}">${it[2] ? `<span class="tag">${it[2]}</span>` : ''}<button type="button" class="playbtn" aria-label="Play ${it[0]}">${ic('play')}</button></div><b>${it[0]}</b><span>${it[1]}</span></div>`).join('')}</div></div>`).join('');
+  const quick = QUICK.map(([q, img], i) => `<div class="tile"><div class="cov" ${coverAttrs(i + 11, img)}></div><b>${q}</b><button type="button" class="playbtn" aria-label="Play ${q}">${ic('play')}</button></div>`).join('');
+  const shelves = SHELVES.map(([h, items]) => `<div class="shelf"><h3>${h}</h3><div class="cards">${items.map((it) => `<div class="card"><div class="cov" ${coverAttrs((seed += 1) + 20, it[3])}>${it[2] ? `<span class="tag">${it[2]}</span>` : ''}<button type="button" class="playbtn" aria-label="Play ${it[0]}">${ic('play')}</button></div><b>${it[0]}</b><span>${it[1]}</span></div>`).join('')}</div></div>`).join('');
 
   return `
 <div class="titlebar"><div class="logo"><i>${ic('play', 'ic', 'width:8px;height:8px')}</i>Spotifast</div><div class="win"><span>${ic('min')}</span><span>${ic('max')}</span><span>${ic('x')}</span></div></div>

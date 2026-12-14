@@ -318,6 +318,7 @@ function renderNav(t, themes) {
     const a = document.createElement('a');
     a.href = themeHref(x, ROOT);
     a.rel = rel;
+    a.setAttribute('aria-keyshortcuts', rel === 'prev' ? 'ArrowLeft' : 'ArrowRight');
     const s = document.createElement('span');
     s.textContent = `${label}: `;
     const u = document.createElement('span');
@@ -381,3 +382,14 @@ function renderPairs(t, themes) {
     return li;
   }));
 }
+
+/* ← and → go to the previous and next theme, unless something else uses them. */
+document.addEventListener('keydown', (e) => {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.defaultPrevented) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  const t = e.target;
+  if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  if (t.closest('.sf-app, dialog[open], [role="slider"], [role="menu"]')) return;
+  const link = document.querySelector(`#d-nav a[rel="${e.key === 'ArrowLeft' ? 'prev' : 'next'}"]`);
+  if (link) location.href = link.href;
+});

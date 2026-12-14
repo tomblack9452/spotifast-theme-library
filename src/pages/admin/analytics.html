@@ -12,8 +12,12 @@
   <main class="container">
     <section class="detail">
       <div class="hero detail-hero">
-        <a href="./" class="d-back"><span class="link-underline">Review queue</span></a>
+        <a href="{{root}}profile.html" class="d-back"><span class="link-underline">Your profile</span></a>
         <h1 class="hero-title">Analytics</h1>
+        <nav class="admin-tabs" aria-label="Admin pages">
+          <a href="./">Review queue</a>
+          <a href="analytics.html" aria-current="page">Analytics</a>
+        </nav>
         <p class="hero-desc">How many people visit the site.</p>
       </div>
     </section>
@@ -60,8 +64,18 @@
             <tbody id="visit-rows"></tbody>
           </table>
         </details>
-        <p class="panel-note chart-note">Visitors are counted once a day, so someone who comes back another day counts again. Admin pages aren't counted.</p>
       </section>
+
+      <section class="panel chart-panel" id="breakdown" aria-labelledby="breakdown-heading" hidden>
+        <h2 class="chart-heading" id="breakdown-heading">What visitors use, last 30 days</h2>
+        <div class="breakdown">
+          <div><h3 class="breakdown-title">Browser</h3><ul class="breakdown-list" id="bd-browser"></ul></div>
+          <div><h3 class="breakdown-title">Device</h3><ul class="breakdown-list" id="bd-device"></ul></div>
+          <div><h3 class="breakdown-title">System</h3><ul class="breakdown-list" id="bd-os"></ul></div>
+        </div>
+      </section>
+
+      <p class="panel-note chart-note">Visitors are counted once a day, so someone who comes back another day counts again. Admin pages aren't counted.</p>
     </div>
   </main>
 

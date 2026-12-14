@@ -4,6 +4,7 @@
 
 import { SUPABASE_KEY, SUPABASE_URL } from './config.js';
 import { backendConfigured, pendingEmail, storedAdmin, storedUser } from './backend.js';
+import { visitorKind } from './visitor-kind.js';
 
 export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const canReveal = !reducedMotion && 'IntersectionObserver' in window;
@@ -66,7 +67,7 @@ function countVisit() {
   const send = () => fetch(`${SUPABASE_URL}/rest/v1/rpc/record_visit`, {
     method: 'POST',
     headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify(visitorKind()),
     keepalive: true,
   }).catch(() => {});
   if ('requestIdleCallback' in window) requestIdleCallback(send, { timeout: 3000 });

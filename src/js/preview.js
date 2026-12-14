@@ -89,6 +89,12 @@ const COVERS = new URL('../img/covers/', import.meta.url).href;
  * data-img layered over generated art number data-s, which shows instead if
  * the cover file is missing. */
 export function hydrateArt(root, cardCovers = null) {
+  // Cards built into the page carry the build's picks: draw this visit's instead.
+  if (SALT) {
+    root.querySelectorAll('[data-slug] .mini:not([data-fresh])').forEach((el) => {
+      el.outerHTML = miniMarkup(el.closest('[data-slug]').dataset.slug);
+    });
+  }
   root.querySelectorAll('[data-s]').forEach((el) => {
     const gen = art(+el.dataset.s);
     el.style.backgroundImage = gen;
@@ -157,10 +163,14 @@ const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 // --- content ---
 
+// In the browser every page load picks different music; at build time (and in
+// tests) the same key always gives the same picks.
+const SALT = typeof window === 'undefined' ? '' : Math.random().toString(36).slice(2, 8);
+
 /** Small seeded random generator (mulberry32) from a string. */
 function seededRandom(key) {
   let h = 1779033703;
-  for (const ch of String(key)) h = Math.imul(h ^ ch.charCodeAt(0), 3432918353), h = (h << 13) | (h >>> 19);
+  for (const ch of String(key) + SALT) h = Math.imul(h ^ ch.charCodeAt(0), 3432918353), h = (h << 13) | (h >>> 19);
   let a = h >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -185,8 +195,8 @@ const episode = (x) => ({ title: x.title, sub: `Episode · ${x.show}`, cover: x.
 const mix = ([title, sub, tag]) => ({ title, sub, tag, by: tag === 'RADAR' || tag === 'NEW' ? 'Made for you' : sub.split(',')[0].replace(/ and more$/, '') });
 
 /**
- * The selection for one preview. The same key always gives the same music,
- * different keys (theme slugs) give different music. The featured album is
+ * The selection for one preview. Within a page load the same key always
+ * gives the same music, so a theme's card and full preview match. The featured album is
  * always one of the first six quick picks, so the miniatures show it too.
  */
 export function pickContent(key = 'spotifast') {
@@ -241,7 +251,7 @@ export function miniMarkup(key) {
   const c = pickContent(key);
   const side = c.lib.slice(2, 5).map((x, i) => `<u ${coverAttrs(i + 1, x.cover)}${x.round ? ' class="round"' : ''}></u>`).join('');
   const cards = c.shelves[0][1].slice(0, 2).map((x, i) => `<div class="m-card"><u ${coverAttrs(31 + i, x.cover)}${x.round ? ' class="round"' : ''}></u><b>${esc(x.title)}</b><s>${esc(x.sub)}</s></div>`).join('');
-  return `<div class="mini" aria-hidden="true"><div class="m-body"><div class="m-side">${ic('home', 'm-nav')}${ic('search', 'm-nav')}${side}</div>` +
+  return `<div class="mini"${SALT ? ' data-fresh' : ''} aria-hidden="true"><div class="m-body"><div class="m-side">${ic('home', 'm-nav')}${ic('search', 'm-nav')}${side}</div>` +
     '<div class="m-main"><div class="m-h">Good afternoon</div><div class="m-tiles">' +
     c.quick.slice(0, 6).map((x, i) => `<div class="m-tile"><u ${coverAttrs(11 + i, x.cover)}></u><span>${esc(x.title)}</span><em></em></div>`).join('') +
     `</div><div class="m-cards">${cards}</div></div></div>` +

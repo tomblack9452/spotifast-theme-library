@@ -4878,8 +4878,78 @@ main.editor-app {
 }
 
 /* Analytics page */
-.admin-nav {
-  margin-top: 16px;
+.admin-tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 20px;
+  padding: 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-pill);
+}
+.admin-tabs a {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-muted);
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.admin-tabs a:hover {
+  color: var(--ink-primary);
+}
+.admin-tabs a[aria-current="page"] {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+.breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+}
+.breakdown-title {
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.breakdown-list {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.breakdown-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.breakdown-row .bd-value {
+  font-variant-numeric: tabular-nums;
+}
+.breakdown-row .bd-value small {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.breakdown-row .bd-track {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+.breakdown-row .bd-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--bar, #15b650);
+}
+:root[data-theme="light"] .breakdown-row .bd-fill {
+  background: #15a34a;
 }
 .stat-tiles {
   display: grid;
@@ -5059,6 +5129,9 @@ main.editor-app {
   .stat-tiles {
     grid-template-columns: repeat(2, 1fr);
   }
+  .breakdown {
+    grid-template-columns: 1fr;
+  }
 }
 #state-admin:has(.stat-tiles) {
   width: 100%;
@@ -5067,6 +5140,7 @@ main.editor-app {
 }
 .chart-panel {
   margin-top: 0;
+  margin-bottom: 16px;
   padding: 22px 24px 24px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;

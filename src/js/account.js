@@ -89,6 +89,9 @@ export function initAccount({ session, profile, onOpen = () => {}, onClose = () 
   $('name-form').addEventListener('submit', (e) => { e.preventDefault(); save(); });
 
   render();
-  isAdmin().then((admin) => { $('admin-link').hidden = !admin; }).catch(() => {});
+  isAdmin().then((admin) => {
+    $('admin-link').hidden = !admin;
+    $('analytics-link').hidden = !admin;
+  }).catch(() => {});
   return { openNameForm };
 }

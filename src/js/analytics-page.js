@@ -25,7 +25,9 @@ async function main() {
   } catch { /* treated as signed out */ }
   refreshLogin();
   if (!session) { show('state-signed-out'); return; }
-  if (!(await isAdmin())) { show('state-not-admin'); return; }
+  const admin = await isAdmin();
+  refreshLogin(); // shows the header's Admin link now that it's known
+  if (!admin) { show('state-not-admin'); return; }
 
   const client = await getClient();
   const { data, error } = await client.rpc('site_analytics');
@@ -38,6 +40,42 @@ async function main() {
   }
   show('state-admin');
   render(data || []);
+
+  // Browsers and devices come from a later migration; leave the section hidden without it.
+  const breakdown = await client.rpc('site_analytics_breakdown', { days: DAYS });
+  if (!breakdown.error && breakdown.data && breakdown.data.length) renderBreakdown(breakdown.data);
+}
+
+function renderBreakdown(rows) {
+  for (const kind of ['browser', 'device', 'os']) {
+    const list = rows.filter((r) => r.kind === kind).map((r) => ({ name: r.value, n: Number(r.visitors) }));
+    // Biggest first, with "Other" always last.
+    list.sort((a, b) => (a.name === 'Other') - (b.name === 'Other') || b.n - a.n);
+    const total = list.reduce((t, r) => t + r.n, 0) || 1;
+    const top = Math.max(...list.map((r) => r.n), 1);
+    $(`bd-${kind}`).replaceChildren(...list.map((r) => {
+      const li = document.createElement('li');
+      li.className = 'breakdown-row';
+      const name = document.createElement('span');
+      name.textContent = r.name;
+      const value = document.createElement('span');
+      value.className = 'bd-value';
+      value.textContent = number.format(r.n);
+      const share = document.createElement('small');
+      share.textContent = `${Math.round((r.n / total) * 100)}%`;
+      value.append(share);
+      const track = document.createElement('span');
+      track.className = 'bd-track';
+      track.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('span');
+      fill.className = 'bd-fill';
+      fill.style.width = `${(r.n / top) * 100}%`;
+      track.append(fill);
+      li.append(name, value, track);
+      return li;
+    }));
+  }
+  $('breakdown').hidden = false;
 }
 
 function render(rows) {

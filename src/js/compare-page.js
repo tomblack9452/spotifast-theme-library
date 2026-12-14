@@ -7,6 +7,7 @@ import { createPreview } from './preview.js';
 import { downloadName, themeHref } from './cards.js';
 import { loadApprovedThemes } from './library.js';
 import { THEME_KEYS, contrastRatio, parseHex } from './theme-format.js';
+import { createThemePicker } from './theme-picker.js';
 
 initHeader();
 
@@ -21,22 +22,19 @@ $('compare').hidden = false;
 
 const find = (slug) => themes.find((t) => t.slug === slug) || null;
 
+const pickers = {};
+for (const side of ['a', 'b']) {
+  const host = $(`cmp-${side}`);
+  pickers[side] = createThemePicker(host, { label: host.dataset.label, onPick: (t) => choose(side, t) });
+}
+
 function fillSelects() {
-  for (const side of ['a', 'b']) {
-    const select = $(`cmp-${side}`);
-    select.replaceChildren(...themes.map((t) => {
-      const o = document.createElement('option');
-      o.value = t.slug;
-      o.textContent = t.author ? `${t.name} by @${t.author}` : t.name;
-      return o;
-    }));
-    if (picked[side]) select.value = picked[side].slug;
-  }
+  for (const side of ['a', 'b']) pickers[side].setThemes(themes);
 }
 
 function choose(side, theme, { push = true } = {}) {
   picked[side] = theme;
-  $(`cmp-${side}`).value = theme.slug;
+  pickers[side].setValue(theme);
   const meta = $(`cmp-${side}-meta`);
   meta.textContent = `${theme.base === 'light' ? 'Light' : 'Dark'} theme${theme.author ? ` by @${theme.author}` : ''}`;
   const label = `Preview of ${theme.name}`;
@@ -122,12 +120,6 @@ function start() {
   choose('b', b, { push: false });
 }
 
-for (const side of ['a', 'b']) {
-  $(`cmp-${side}`).addEventListener('change', (e) => {
-    const t = find(e.target.value);
-    if (t) choose(side, t);
-  });
-}
 $('cmp-swap').addEventListener('click', () => {
   const { a, b } = picked;
   choose('a', b);

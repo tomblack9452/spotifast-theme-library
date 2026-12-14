@@ -17,6 +17,7 @@ import {
   validateThemeObject,
 } from './theme-format.js';
 import { loadApprovedThemes } from './library.js';
+import { createThemePicker } from './theme-picker.js';
 import { saveDraft, takeDraft } from './editor-draft.js';
 import { foldContrast, renderChecks } from './checks.js';
 import { renderContrast } from './contrast.js';
@@ -78,7 +79,6 @@ let at = -1;
 let previewing = false; // a tool is showing a preview that is not kept yet
 let frame = 0;
 let commitTimer = 0;
-const startOptions = new Map(); // option value -> theme entry
 
 function init() {
   $('editor').hidden = false;
@@ -127,7 +127,6 @@ function init() {
       commit();
     });
   }
-  $('ed-start').addEventListener('change', onStart);
   $('ed-download').addEventListener('click', download);
   $('ed-copy').addEventListener('click', copy);
   $('ed-share').addEventListener('click', share);
@@ -614,39 +613,19 @@ function setupImport() {
 /* ---------------- start from ---------------- */
 
 function fillStartList() {
-  const select = $('ed-start');
-  const opt = (value, text) => {
-    const o = document.createElement('option');
-    o.value = value;
-    o.textContent = text;
-    return o;
-  };
-  const head = opt('', 'Start from…');
-  const defaults = document.createElement('optgroup');
-  defaults.label = 'Blank';
-  defaults.append(opt('base:dark', 'Dark defaults'), opt('base:light', 'Light defaults'));
-  const library = document.createElement('optgroup');
-  library.label = 'Themes in the library';
-  const add = (t) => {
-    startOptions.set(`theme:${t.slug}`, t);
-    library.appendChild(opt(`theme:${t.slug}`, t.author ? `${t.name} by @${t.author}` : t.name));
-  };
-  builtIn.forEach(add);
-  select.replaceChildren(head, defaults, library);
-  loadApprovedThemes(builtIn.map((t) => t.slug)).then((list) => list.forEach(add));
-}
-
-function onStart() {
-  const value = $('ed-start').value;
-  $('ed-start').value = '';
-  if (!value) return;
-  if (value.startsWith('base:')) {
-    load({ base: value.slice(5), colors: {} });
-    say(`Started from the ${value.slice(5)} defaults. Undo brings back what you had.`);
-    return;
-  }
-  const t = startOptions.get(value);
-  if (t) startFrom(t);
+  const picker = createThemePicker($('ed-start'), {
+    label: 'Start from a theme or the defaults',
+    placeholder: 'Start from…',
+    keepLabel: true,
+    fixed: [{ id: 'dark', label: 'Dark defaults' }, { id: 'light', label: 'Light defaults' }],
+    onPick: (pick) => {
+      if (!pick.fixed) { startFrom(pick); return; }
+      load({ base: pick.fixed, colors: {} });
+      say(`Started from the ${pick.fixed} defaults. Undo brings back what you had.`);
+    },
+  });
+  picker.setThemes(builtIn);
+  loadApprovedThemes(builtIn.map((t) => t.slug)).then((list) => { if (list.length) picker.setThemes([...builtIn, ...list]); });
 }
 
 /** Start from a theme in the library, named as a remix of it. */

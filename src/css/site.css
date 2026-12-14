@@ -1309,7 +1309,7 @@ button {
 /* Compare */
 .compare{margin-top:56px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;align-items:start}
 .compare-side{min-width:0}
-.compare-select{height:40px}
+.compare-select{position:relative}
 .compare-meta{margin:10px 0 14px;font-size:13px;line-height:18px;color:var(--ink-muted)}
 .compare-stage{margin-top:0}
 .compare-actions{margin-top:12px;display:flex;gap:20px}
@@ -1428,7 +1428,9 @@ a[href],button:not(:disabled),summary,label[for],select{cursor:pointer}
 .is-compact .contrast-fix i{width:9px;height:9px}
 .ed-right{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-pill)}
 .ed-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.ed-start{grid-column:span 2;height:34px;padding:0 10px;font-size:12px;background:var(--bg-page);cursor:pointer}
+.ed-start{grid-column:span 2;position:relative;min-width:0}
+.ed-start .tpick-btn{height:34px;padding:0 10px;font-size:12px;background:var(--bg-page);border-radius:8px}
+.ed-start .tpick-pop{width:max(100%,320px)}
 .ed-tool{height:34px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--bg-page);color:var(--ink-primary);font:inherit;font-size:12px;white-space:nowrap;transition:border-color 150ms ease}
 .ed-tool:focus-visible,.ed-icon:focus-visible{outline:2px solid var(--ink-primary);outline-offset:1px}
 .ed-colours{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0 -12px -12px;padding:2px 12px 12px}
@@ -1671,3 +1673,21 @@ a[href],button:not(:disabled),summary,label[for],select{cursor:pointer}
 .ed-swatch.is-locked .ed-lock svg rect{fill:currentColor}
 .ed-swatch.has-alpha .ed-lock{bottom:auto;top:2px;right:22px}
 @media (hover:none){.ed-lock{opacity:.55}}
+
+/* ---------- theme picker (compare, editor "Start from") ---------- */
+.tpick{position:relative}
+.tpick-btn{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer}
+.tpick-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpick-btn::after{content:"";flex:none;width:7px;height:7px;margin:-3px 2px 0 0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform 150ms var(--ease-out-soft)}
+.tpick.is-open .tpick-btn::after{transform:translateY(3px) rotate(-135deg)}
+.tpick-pop{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;display:flex;flex-direction:column;padding:8px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-page);color:var(--ink-primary);box-shadow:0 18px 48px rgba(0,0,0,.4)}
+.tpick-pop[hidden]{display:none}
+.tpick-search{height:36px;font-size:13px;flex:none}
+.tpick-list{list-style:none;margin:6px 0 0;padding:0;max-height:min(440px,55vh);overflow-y:auto;overscroll-behavior:contain}
+.tpick-group{padding:10px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted)}
+.tpick-opt{padding:7px 10px;border-radius:7px;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpick-opt.is-active{background:var(--bg-hover)}
+.tpick-opt[aria-selected="true"]{font-weight:600}
+.tpick-opt[aria-selected="true"]::before{content:"✓";display:inline-block;width:16px;margin-left:-2px}
+.tpick-note{margin:6px 4px 2px;font-size:12px;color:var(--ink-muted)}
+.tpick-note[hidden]{display:none}

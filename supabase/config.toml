@@ -1,5 +1,5 @@
 # Supabase CLI settings for this project. Run `supabase link` to connect it to
-# your hosted project; see README.md.
+# your hosted project; see docs/setup.md.
 project_id = "spotifast-theme-library"
 
 # The functions check the caller's access token themselves (getUser), so the

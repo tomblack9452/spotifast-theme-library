@@ -85,7 +85,7 @@
             <div class="field">
               <label for="review-note">Note to the uploader</label>
               <textarea class="input textarea" id="review-note" maxlength="500" rows="3" aria-describedby="review-note-hint"></textarea>
-              <p class="field-hint" id="review-note-hint">Optional. The uploader sees it next to the theme on their upload page. Up to 500 characters.</p>
+              <p class="field-hint" id="review-note-hint">Optional. The uploader will see this.</p>
             </div>
             <div class="panel-actions review-actions">
               <button type="button" class="btn-white" id="approve">Approve</button>
@@ -120,7 +120,7 @@
             <div class="field" id="report-note-field">
               <label for="report-note">Note to the uploader</label>
               <textarea class="input textarea" id="report-note" maxlength="500" rows="3" aria-describedby="report-note-hint"></textarea>
-              <p class="field-hint" id="report-note-hint">Sent with Take down, and shown next to the theme on their profile. Up to 500 characters.</p>
+              <p class="field-hint" id="report-note-hint">Sent to the uploader if you take the theme down.</p>
             </div>
             <p class="field-hint report-repo-hint" id="report-repo-hint" hidden>This is a built-in theme. To take it down, remove it from the site's repository, then mark these reports resolved.</p>
             <div class="panel-actions review-actions">
@@ -139,7 +139,7 @@
 
       <section class="panel admins" id="admins" aria-labelledby="admins-heading">
         <h2 class="admins-heading" id="admins-heading">Admins</h2>
-        <p class="panel-note">Admins can review uploads, handle reports and change this list. Add someone by their display name; they need to have logged in and chosen one.</p>
+        <p class="panel-note">Add someone by their display name. They need an account first.</p>
         <ul class="admin-list" id="admin-list" aria-labelledby="admins-heading"></ul>
         <form class="admin-add" id="admin-add" novalidate>
           <label class="sr-only" for="admin-name">Display name to add</label>

@@ -493,61 +493,16 @@ button {
   margin-bottom: 4px;
 }
 
-.step-text b,
-.install-note b {
+.step-text b {
   font-weight: 500;
   color: var(--ink-primary);
 }
 
-.install-notes {
-  margin-top: 64px;
-  width: 100%;
-  max-width: 1080px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-
-.install-note {
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 22px 22px 24px;
-  font-size: 14px;
-  line-height: 21px;
-  color: var(--ink-muted);
-}
-
-.install-note h3 {
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 500;
-  color: var(--ink-primary);
-  margin-bottom: 8px;
-}
-
-.install-note ul {
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
-}
-
-.install-note code,
 .install-more code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.5px;
   color: var(--ink-primary);
   overflow-wrap: anywhere;
-}
-
-.install-paths {
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px 14px;
-}
-
-.install-paths dt {
-  color: var(--ink-primary);
 }
 
 .install-more {
@@ -904,11 +859,6 @@ button {
   .install-steps {
     grid-template-columns: repeat(2, 1fr);
     gap: 32px;
-    max-width: 560px;
-  }
-
-  .install-notes {
-    grid-template-columns: 1fr;
     max-width: 560px;
   }
 
@@ -4130,7 +4080,7 @@ select {
   }
 }
 .install-guide-link {
-  margin-top: 18px;
+  margin-top: 48px;
   text-align: center;
 }
 .install-guide-link a {

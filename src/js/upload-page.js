@@ -22,7 +22,6 @@ import { foldContrast } from './checks.js';
 import { saveDraft, takeDraft } from './editor-draft.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
-import { themeUrl } from './cards.js';
 
 initHeader();
 
@@ -107,7 +106,7 @@ function startUpdate(id) {
   const row = mine.find((t) => t.id === id);
   if (!row) {
     $('upload-title').textContent = 'Theme not found';
-    $('upload-lead').textContent = 'That upload does not exist, or it is not yours. Your uploads are listed on your profile.';
+    $('upload-lead').textContent = 'Couldn’t find that upload. Your uploads are listed on your profile.';
     $('upload-form').hidden = true;
     return;
   }
@@ -116,8 +115,8 @@ function startUpdate(id) {
   document.title = `Update ${row.name} — spotifast themes`;
   $('upload-title').textContent = `Update “${row.name}”`;
   $('upload-lead').textContent = row.status === 'approved'
-    ? 'Send a new file, a new description, or both. The published version stays in the library until the update is approved.'
-    : 'Send a new file, a new description, or both. The upload goes back into the review queue.';
+    ? 'Change the file, the description, or both. The current version stays up until the update is approved.'
+    : 'Change the file, the description, or both, then send it for review again.';
   const name = $('theme-name');
   name.value = row.name;
   name.readOnly = true;
@@ -237,7 +236,6 @@ function nameProblems() {
 
 function updateName() {
   const n = nameProblems();
-  $('slug-preview').textContent = n.slug ? themeUrl(n.slug) : 'theme.html?theme=…';
   const err = $('name-error');
   const showErr = (nameTouched || $('theme-name').value) && n.errors.length > 0;
   err.textContent = showErr ? n.errors[0] : '';

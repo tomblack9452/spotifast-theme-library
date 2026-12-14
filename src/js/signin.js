@@ -47,7 +47,7 @@ const MODES = {
   },
   forgot: {
     submit: 'Email me a reset link', busy: 'Sending…', fields: ['email'], captcha: true,
-    title: 'Reset your password', intro: 'Enter the email address of your account and we will send you a link to set a new password.',
+    title: 'Reset your password', intro: 'Enter your email and we’ll send you a link to set a new password.',
   },
   newpassword: {
     submit: 'Save password', busy: 'Saving…', fields: ['password'],
@@ -56,7 +56,7 @@ const MODES = {
   pending: {
     submit: 'Resend the email', busy: 'Sending…', fields: [], captcha: true, secondary: true,
     title: 'Confirm your email address',
-    intro: (email) => `You are logged in as ${email}. Before you can upload or manage themes, confirm your email address: open the link we sent you. Check your spam folder if it has not arrived.`,
+    intro: (email) => `You’re logged in as ${email}. Open the link we emailed you to confirm your address (check your spam folder if it’s not there).`,
   },
 };
 

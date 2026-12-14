@@ -13,7 +13,7 @@
     <section class="hero detail-hero">
       <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
       <h1 class="hero-title" id="upload-title">Upload a theme</h1>
-      <p class="hero-desc" id="upload-lead">Share your Spotifast theme. Files are checked automatically, then reviewed before they appear in the library.</p>
+      <p class="hero-desc" id="upload-lead">Themes are checked and reviewed before they appear in the library.</p>
       <p class="hero-aside" id="editor-aside">No file yet? <a href="editor.html" id="editor-link" class="link-underline">Make one in the theme editor</a>.</p>
     </section>
 
@@ -42,8 +42,8 @@
           <div class="field">
             <label for="theme-name">Theme name</label>
             <input class="input" id="theme-name" name="name" type="text" maxlength="48" autocomplete="off" required aria-describedby="name-hint name-error">
-            <p class="field-hint" id="name-locked" hidden>The name and address stay the same, so likes and downloads carry over.</p>
-            <p class="field-hint" id="name-hint">Shown on the theme card, up to 48 characters. Its web address will be <code id="slug-preview">theme.html?theme=…</code></p>
+            <p class="field-hint" id="name-locked" hidden>The name stays the same, so likes and downloads carry over.</p>
+            <p class="field-hint" id="name-hint">Up to 48 characters.</p>
             <p class="field-error" id="name-error" hidden></p>
           </div>
 
@@ -66,7 +66,7 @@
             <label class="dropzone" id="dropzone">
               <input id="theme-file" name="file" type="file" accept=".json,application/json" aria-labelledby="file-label" aria-describedby="file-hint">
               <strong id="file-chosen">Choose a .json file</strong>
-              <span id="file-hint">or drop it here. UTF-8, at most 64 KiB, with <code>base</code> and <code>colors</code> keys only.</span>
+              <span id="file-hint">or drop it here.</span>
             </label>
           </div>
 
@@ -91,7 +91,7 @@
       <section class="upload-preview" id="upload-preview" hidden aria-labelledby="preview-heading">
         <h2 class="d-heading" id="preview-heading">Preview</h2>
         <div class="d-stagewrap" id="d-wrap"></div>
-        <p class="d-hint">This is how your theme looks in Spotifast. Right-click a card to see the menu colours.</p>
+        <p class="d-hint">How your theme looks in Spotifast. Right-click a card to see the menu.</p>
         <h2 class="d-heading">Palette</h2>
         <div class="d-palette" id="d-palette"></div>
         <p class="sr-only" id="d-copy-status" role="status" aria-live="polite"></p>

@@ -58,8 +58,8 @@ const GROUPS = [
   ]],
   ['Menus and effects', [
     ['overlay', 'Menus', 'Menus, tooltips and dialogs. Must be solid.'],
-    ['shadow', 'Shadow', 'Under menus and popups. Its opacity is the strength.'],
-    ['tint', 'Header tint', 'The colour page headers fade from when album art does not tint them. Its opacity is the strength; 0 turns it off.'],
+    ['shadow', 'Shadow', 'Under menus and popups. Opacity sets the strength.'],
+    ['tint', 'Header tint', 'Colours the page headers when album art doesn’t. Opacity sets the strength; 0 turns it off.'],
   ]],
 ];
 // Keys whose alpha has a slider. Any other key may still be given #RRGGBBAA
@@ -402,7 +402,7 @@ function random() {
   const r = randomPalette(state.base);
   setTheme(withLocks(r.theme));
   commit();
-  say(`Random ${INTENSITIES[r.intensity].toLowerCase()} theme from ${r.seed} (${HARMONIES[r.harmony].toLowerCase()} background hue). Press again for another, or Undo.`, 'ok');
+  say('New random theme. Press again for another, or Undo.', 'ok');
 }
 
 function fixAll() {

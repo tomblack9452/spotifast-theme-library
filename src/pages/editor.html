@@ -83,7 +83,7 @@
 
       <div class="ed-pop" id="ed-pop-generate" popover role="dialog" aria-labelledby="gen-title">
         <h2 class="ed-pop-title" id="gen-title">Generate from one colour</h2>
-        <p class="ed-pop-lead">Pick a colour for the accent. Backgrounds and text are made to match, and checked for contrast.</p>
+        <p class="ed-pop-lead">Pick an accent colour and the rest is made to match.</p>
         <div class="ed-pop-row">
           <input type="color" class="ed-picker" id="gen-seed" aria-label="Accent colour">
           <input type="text" class="input ed-hex" id="gen-seed-hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Accent colour hex value">
@@ -97,7 +97,7 @@
           <legend>Intensity</legend>
           <div class="toolbar-group ed-seg" id="gen-intensity"></div>
         </fieldset>
-        <p class="ed-pop-note">Makes a <span id="gen-base">dark</span> theme; switch Dark or Light above for the other. The preview updates as you choose.</p>
+        <p class="ed-pop-note">Makes a <span id="gen-base">dark</span> theme. Switch Dark/Light above for the other.</p>
         <div class="ed-pop-actions">
           <button type="button" class="btn-white" id="gen-keep">Keep</button>
           <button type="button" class="btn-outline" id="gen-cancel">Cancel</button>
@@ -106,7 +106,7 @@
 
       <div class="ed-pop" id="ed-pop-adjust" popover role="dialog" aria-labelledby="adj-title">
         <h2 class="ed-pop-title" id="adj-title">Adjust colours</h2>
-        <p class="ed-pop-lead">Shift many colours at once. The preview updates as you drag.</p>
+        <p class="ed-pop-lead">Shift several colours at once.</p>
         <label class="ed-pop-label" for="adj-scope">Change</label>
         <select class="input" id="adj-scope"></select>
         <div class="ed-slider"><label for="adj-hue">Hue</label><input type="range" id="adj-hue" min="-180" max="180" value="0"><output id="adj-hue-out" for="adj-hue">0°</output></div>

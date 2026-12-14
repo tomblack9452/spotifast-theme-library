@@ -217,12 +217,12 @@ function appMarkup(c) {
 <div class="titlebar"><div class="logo"><i>${ic('play', 'ic', 'width:8px;height:8px')}</i>Spotifast</div><div class="win"><span>${ic('min')}</span><span>${ic('max')}</span><span>${ic('x')}</span></div></div>
 <div class="body">
  <aside class="side">
-  <nav class="nav" aria-label="Preview navigation"><button type="button" class="on" aria-pressed="true">${ic('home')}Home</button><button type="button" aria-pressed="false">${ic('search')}Search</button></nav>
+  <div class="nav" role="group" aria-label="Preview navigation"><button type="button" class="on" aria-pressed="true">${ic('home')}Home</button><button type="button" aria-pressed="false">${ic('search')}Search</button></div>
   <div class="lib">
    <div class="lib-head">${ic('library')}<b>Library</b><button type="button" aria-label="Search library">${ic('search')}</button><button type="button" aria-label="Create">${ic('plus')}</button><button type="button" aria-label="Grid view">${ic('grid')}</button><button type="button" aria-label="Collapse">${ic('sidebar')}</button></div>
    <div class="chips" data-r="chips">${chips}</div>
    <div class="sortrow"><button type="button" class="softbtn">Recently played</button><button type="button" class="softbtn">By You</button></div>
-   <div class="rows">${rows}</div>
+   <div class="rows" tabindex="0" role="region" aria-label="Library in the preview">${rows}</div>
   </div>
   <div class="nowart" data-r="nowart" ${coverAttrs(1, t.cover)}></div>
  </aside>
@@ -276,6 +276,8 @@ export function createPreview(host, options = {}) {
   app.setAttribute('aria-label', options.label || 'Interactive Spotifast preview');
   const content = pickContent(options.seed);
   app.innerHTML = appMarkup(content);
+  // Name the library list after its preview, so two previews on a page differ.
+  app.querySelector('.rows').setAttribute('aria-label', `Library: ${options.label || 'Spotifast preview'}`);
   stage.appendChild(app);
   host.replaceChildren(stage);
   hydrateArt(app);

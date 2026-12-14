@@ -14,7 +14,7 @@ export function renderPalette(container, palette, status) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'd-sw';
-    b.setAttribute('aria-label', `Copy ${k} colour ${hex}`);
+    b.setAttribute('aria-label', `${k} ${hex}, copy`);
     const chip = document.createElement('div');
     chip.className = 'chip';
     const fill = document.createElement('b');

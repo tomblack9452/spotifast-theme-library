@@ -99,7 +99,7 @@ function render(t) {
   $('d-compare').href = `${ROOT}compare.html?a=${encodeURIComponent(t.slug)}`;
   $('d-compare').setAttribute('aria-label', `Compare ${t.name} with another theme`);
   initShare(t);
-  remix.setAttribute('aria-label', `Open ${t.name} in the theme editor`);
+  remix.setAttribute('aria-label', `Customise ${t.name} in the theme editor`);
 
   createPreview($('d-wrap'), { palette: p, base: t.base, label: `Interactive preview of ${t.name}`, seed: t.slug });
 

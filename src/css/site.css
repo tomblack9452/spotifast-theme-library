@@ -1590,7 +1590,8 @@ a[href],button:not(:disabled),summary,label[for],select{cursor:pointer}
 .ill-hot{box-shadow:0 0 0 2px var(--a-bg),0 0 0 4px var(--a-accent);animation:ill-pulse 2.4s ease-in-out infinite}
 @keyframes ill-pulse{50%{box-shadow:0 0 0 2px var(--a-bg),0 0 0 7px color-mix(in srgb,var(--a-accent) 35%,transparent)}}
 @media (prefers-reduced-motion:reduce){.ill-hot,.ill-caret{animation:none}}
-.ill-dim{opacity:.5}
+.ill-dim>span:first-child{color:var(--a-sec)}
+.ill-dim .ill-toggle{opacity:.5}
 .ill-toggle{width:34px;height:20px;border-radius:10px;background:var(--a-line);position:relative}
 .ill-toggle::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--a-sec)}
 .ill-menu{display:grid;min-width:190px;padding:6px;border-radius:10px;background:var(--a-surface);border:1px solid var(--a-line);box-shadow:0 10px 24px rgba(0,0,0,.4)}

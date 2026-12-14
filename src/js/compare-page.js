@@ -46,7 +46,7 @@ function choose(side, theme, { push = true } = {}) {
     previews[side].app.setAttribute('aria-label', label);
   }
   $(`cmp-${side}-view`).href = themeHref(theme);
-  $(`cmp-${side}-view`).setAttribute('aria-label', `Open the page for ${theme.name}`);
+  $(`cmp-${side}-view`).setAttribute('aria-label', `Theme page for ${theme.name}`);
   const dl = $(`cmp-${side}-dl`);
   dl.href = theme.file;
   dl.download = downloadName(theme.slug);

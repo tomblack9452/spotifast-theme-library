@@ -60,7 +60,8 @@ export function cardHTML(theme, { root = '' } = {}) {
     ? `  <p class="theme-author">by <a class="author-link" href="${escapeHtml(profileUrl(theme.author, root))}">@${escapeHtml(theme.author)}</a></p>\n`
     : '';
   return `<article class="theme-card mini-host" data-name="${name}" data-slug="${theme.slug}" data-base="${base}" data-tags="${tags}" style="${cssVars(theme.palette)}">
-  <a class="theme-link" href="${href}" aria-label="Preview ${name}">
+  <a class="theme-link" href="${href}">
+    <span class="sr-only">Preview ${name}</span>
     <div class="theme-field">
       ${miniMarkup(theme.slug)}
       ${swatchStrip()}
@@ -101,7 +102,7 @@ export function createCard(theme, { root = '' } = {}) {
   tpl.innerHTML = cardHTML({ ...theme, name: '', author: theme.author ? 'x' : null, file: '#' }, { root });
   const card = tpl.content.firstElementChild;
   card.dataset.name = theme.name;
-  card.querySelector('.theme-link').setAttribute('aria-label', `Preview ${theme.name}`);
+  card.querySelector('.theme-link .sr-only').textContent = `Preview ${theme.name}`;
   card.querySelector('.theme-name').textContent = theme.name;
   if (theme.author) {
     const link = card.querySelector('.author-link');

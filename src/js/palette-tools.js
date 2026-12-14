@@ -118,7 +118,6 @@ export function contrastFixes(palette) {
   return fixes;
 }
 
-/** The theme with every fixable low-contrast colour fixed. */
 export function fixAllContrast(theme) {
   const palette = resolvePalette(theme);
   for (const [key, hex] of contrastFixes(palette)) palette[key] = hex;
@@ -134,7 +133,7 @@ export function randomPalette(base = 'dark', rand = Math.random) {
   return { seed, harmony, intensity, theme: generatePalette({ seed, base, harmony, intensity }) };
 }
 
-/* ---------------- share links ---------------- */
+// --- share links ---
 
 const toB64 = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64 = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));

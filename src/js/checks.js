@@ -2,7 +2,7 @@
 // a screen-reader prefix. Text is set with textContent.
 
 /** One list item. `kind` is 'ok', 'warn' or 'error'. */
-export function checkItem(kind, text) {
+function checkItem(kind, text) {
   const li = document.createElement('li');
   li.className = `check check-${kind}`;
   const mark = document.createElement('span');

@@ -3,7 +3,6 @@
 
 let current = null;
 
-/** Show the hint for a downloaded file such as "katsu.json". */
 export function showInstallHint(fileName) {
   current?.remove();
   const guide = document.querySelector('.footer-links a[href$="install.html"]');

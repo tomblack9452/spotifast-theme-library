@@ -36,7 +36,7 @@ export function corsHeaders(req, allowedOrigins = []) {
  * The request body, or null once it passes `max` bytes. Counts what actually
  * arrives, so a missing or wrong Content-Length cannot get round the limit.
  */
-export async function readLimited(req, max) {
+async function readLimited(req, max) {
   if (Number(req.headers.get('content-length') || 0) > max) return null;
   if (!req.body) return new Uint8Array(0);
   const reader = req.body.getReader();

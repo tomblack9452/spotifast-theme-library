@@ -91,7 +91,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     for (const f of ['email', 'username', 'password']) fieldError(f, '');
   };
 
-  /* ---- modes ---- */
+  // --- modes ---
   function setMode(next, { focus = true } = {}) {
     mode = next;
     const m = MODES[mode];
@@ -149,7 +149,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     $('signin-sent-title').focus();
   }
 
-  /* ---- tabs: click, or arrow keys / Home / End when one has focus ---- */
+  // --- tabs: click, or arrow keys / Home / End when one has focus ---
   const tabs = [...document.querySelectorAll('#signin-tabs [role="tab"]')];
   const openTab = (next, { focusTab = false } = {}) => {
     if (next !== mode) setMode(next, { focus: false });
@@ -171,7 +171,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     setMode(next, { focus: false });
     $(`signin-tab-${next}`).focus();
   });
-  /* ---- waiting for email confirmation ---- */
+  // --- waiting for email confirmation ---
   function enterPending(email) {
     setPendingEmail(email);
     refreshLogin();
@@ -217,7 +217,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     $('signin-password-toggle').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
   });
 
-  /* ---- GitHub and Google ---- */
+  // --- GitHub and Google ---
   for (const btn of document.querySelectorAll('[data-provider]')) {
     btn.addEventListener('click', async () => {
       const provider = btn.dataset.provider;
@@ -235,7 +235,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     });
   }
 
-  /* ---- CAPTCHA ---- */
+  // --- CAPTCHA ---
   let captcha = null; // { token, error, reset() } when a site key is set
   if (SITE_KEY) {
     captcha = { token: null, error: null, reset() {} };
@@ -263,7 +263,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     return null;
   }
 
-  /* ---- validation ---- */
+  // --- validation ---
   function checkFields() {
     const m = MODES[mode];
     const values = {
@@ -288,7 +288,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     return values;
   }
 
-  /* ---- submit ---- */
+  // --- submit ---
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     clearErrors();
@@ -374,7 +374,7 @@ export function initSignIn({ page, error = null, recovery = false }) {
     }
   }
 
-  /* ---- start ---- */
+  // --- start ---
   if (recovery) {
     setMode('newpassword', { focus: true });
   } else if (pendingEmail()) {

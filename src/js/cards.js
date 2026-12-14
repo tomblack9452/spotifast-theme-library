@@ -10,7 +10,6 @@ import { cssVars, miniMarkup } from './preview.js';
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
 
-/** Link to a theme's page, relative to the site root. */
 export const themeUrl = (slug, root = '') => `${root}theme.html?theme=${encodeURIComponent(slug)}`;
 
 /**
@@ -21,23 +20,21 @@ export const themeUrl = (slug, root = '') => `${root}theme.html?theme=${encodeUR
 export const themeHref = (theme, root = '') =>
   (theme.source === 'repo' ? `${root}t/${theme.slug}/` : themeUrl(theme.slug, root));
 
-/** File name offered by the Download link. */
 export const downloadName = (slug) => `${slug}.json`;
 
 const swatchStrip = () =>
   `<div class="theme-swatch" aria-hidden="true">${SWATCH_KEYS.map((k) => `<i style="background:var(${cssVar(k)})"></i>`).join('')}</div>`;
 
-/** Link to a creator's profile page. */
 export const profileUrl = (name, root = '') => `${root}profile.html?user=${encodeURIComponent(name)}`;
 
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 const FULL = new Intl.NumberFormat('en');
 /** 1234 -> "1.2K", for the counts on cards. */
-export const compactCount = (n) => COMPACT.format(n);
+const compactCount = (n) => COMPACT.format(n);
 export const fullCount = (n) => FULL.format(n);
 
-export const HEART_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.6 2.9 8.7a3.1 3.1 0 0 1 4.4-4.4l.7.7.7-.7a3.1 3.1 0 0 1 4.4 4.4z"/></svg>';
-export const DOWNLOAD_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5v7.5m-3.2-3.2L8 10l3.2-3.2M3 13h10"/></svg>';
+const HEART_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.6 2.9 8.7a3.1 3.1 0 0 1 4.4-4.4l.7.7.7-.7a3.1 3.1 0 0 1 4.4 4.4z"/></svg>';
+const DOWNLOAD_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5v7.5m-3.2-3.2L8 10l3.2-3.2M3 13h10"/></svg>';
 
 const stat = (kind, icon) =>
   `<span class="stat" data-stat="${kind}">${icon}<span class="stat-n" aria-hidden="true">0</span><span class="sr-only">0 ${kind}</span></span>`;

@@ -1,8 +1,7 @@
 // Talking to Supabase from the browser.
 //
-// The supabase-js bundle (222 KB) is only loaded when needed: on the upload and
-// admin pages. Other pages read the stored session directly, so the header can
-// show "My themes" without the library.
+// The supabase-js bundle (222 KB) is only loaded when a page needs it. The
+// header reads the stored session straight from localStorage instead.
 
 import { GOOGLE_CLIENT_ID, SUPABASE_KEY, SUPABASE_URL } from './config.js';
 
@@ -178,7 +177,6 @@ export async function sendPasswordReset({ email, page, captchaToken }) {
   if (error) throw error;
 }
 
-/** Send the confirmation email again. */
 export async function resendConfirmation({ email, page, captchaToken }) {
   const client = await getClient();
   const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: returnUrl(page), ...captcha(captchaToken) } });
@@ -285,7 +283,6 @@ export async function loadReviewEmails(userId) {
   return error || !data || typeof data.review_emails !== 'boolean' ? null : data.review_emails;
 }
 
-/** Turn review emails on or off for the signed-in user. Throws on failure. */
 export async function setReviewEmails(userId, on) {
   const client = await getClient();
   const { data, error } = await client.from('profiles').update({ review_emails: on }).eq('id', userId).select('review_emails');
@@ -299,7 +296,6 @@ export function safeAvatar(url) {
     ? url : '';
 }
 
-/** True when the signed-in user is an admin (decided by the database). */
 export async function isAdmin() {
   const client = await getClient();
   const { data, error } = await client.rpc('is_admin');
@@ -311,7 +307,7 @@ export async function isAdmin() {
 const ADMIN_KEY = 'sf-admin';
 
 /** Remember on this device whether the signed-in user is an admin (for the header link). */
-export function rememberAdmin(admin) {
+function rememberAdmin(admin) {
   try {
     const user = storedUser();
     if (admin && user) localStorage.setItem(ADMIN_KEY, user.id);
@@ -337,7 +333,6 @@ export async function listAdmins() {
   return data || [];
 }
 
-/** Add a user to the admin list by display name, or take one off it. Returns their row. */
 export async function setAdmin(username, makeAdmin) {
   const client = await getClient();
   const { data, error } = await client.rpc('set_admin', { target_username: username, make_admin: makeAdmin });
@@ -373,7 +368,7 @@ export async function callFunction(name, body, token) {
   }
 }
 
-/* ---------- likes ---------- */
+// --- likes ---
 
 /** True when supabase-js has a live session (refreshing it if needed). */
 export async function hasSession() {
@@ -417,7 +412,7 @@ export async function loadMyLikes() {
   return (data || []).map((r) => r.slug);
 }
 
-/* ---------- reports ---------- */
+// --- reports ---
 
 /** Why a theme can be reported, with labels for people. Same list as the database check. */
 export const REPORT_REASONS = {
@@ -448,7 +443,7 @@ export async function reportTheme(slug, reason, details) {
   return { ok: false, already: false, error: 'Could not send your report. Please try again.' };
 }
 
-/* ---------- coming back after logging in ---------- */
+// --- coming back after logging in ---
 
 const RETURN_KEY = 'sf-return';
 

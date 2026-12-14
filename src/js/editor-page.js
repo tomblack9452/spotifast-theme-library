@@ -149,7 +149,7 @@ function init() {
   setupImport();
 }
 
-/* ---------------- colour controls ---------------- */
+// --- colour controls ---
 
 function buildControls() {
   const groups = GROUPS.map(([title, keys]) => {
@@ -247,7 +247,6 @@ function colourTile(key, label, hint) {
   return row;
 }
 
-/** Lock or unlock one colour (force: true/false to set it). */
 function toggleLock(key, force) {
   const on = force ?? !locked.has(key);
   if (on) locked.add(key); else locked.delete(key);
@@ -289,7 +288,7 @@ function schedule() {
   if (!previewing) commitTimer = setTimeout(commit, 400);
 }
 
-/* ---------------- state ---------------- */
+// --- state ---
 
 /** Load a theme ({ base, colors }) as one undo step; missing keys take the base's defaults. */
 function load(theme, newName) {
@@ -314,7 +313,6 @@ function render() {
   refresh();
 }
 
-/** Preview and checks for the current colours. */
 function refresh() {
   const palette = resolvePalette(state);
   preview.setPalette(palette, state.base);
@@ -349,7 +347,7 @@ function restore() {
   }
 }
 
-/* ---------------- undo and redo ---------------- */
+// --- undo and redo ---
 
 const snapshot = () => JSON.stringify({ base: state.base, colors: state.colors });
 
@@ -398,7 +396,7 @@ function onKey(e) {
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
 }
 
-/* ---------------- tools ---------------- */
+// --- tools ---
 
 function random() {
   const r = randomPalette(state.base);
@@ -419,7 +417,6 @@ function fixAll() {
   say(`Fixed contrast: ${[...fixes].map(([k, v]) => `${k} is now ${v}`).join(', ')}.${skipped ? ` ${skipped} locked ${skipped === 1 ? 'colour was' : 'colours were'} left alone.` : ''}`, 'ok');
 }
 
-/** Apply a suggested colour from the contrast panel. */
 function fixOne(key, hex) {
   set(key, hex, { from: null });
   commit();
@@ -440,7 +437,6 @@ function flash(keys) {
   }
 }
 
-/** Move focus into a popover that has just opened. */
 const focusFirst = (pop) => {
   const first = pop.querySelector('input, select, textarea, button');
   if (first) first.focus({ preventScroll: true });
@@ -610,7 +606,7 @@ function setupImport() {
   });
 }
 
-/* ---------------- start from ---------------- */
+// --- start from ---
 
 function fillStartList() {
   const picker = createThemePicker($('ed-start'), {
@@ -634,7 +630,7 @@ function startFrom(t) {
   say(`Started from ${t.name}${t.author ? ` by @${t.author}` : ''}. Change anything you like.`, 'ok');
 }
 
-/* ---------------- output ---------------- */
+// --- output ---
 
 const fileName = () => `${slugify(name) || 'my-theme'}.json`;
 

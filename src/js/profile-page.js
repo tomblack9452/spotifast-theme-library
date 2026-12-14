@@ -105,7 +105,7 @@ async function ownAccount() {
   return { session, profile };
 }
 
-/* ---------------- your own page ---------------- */
+// --- your own page ---
 
 function renderOwn({ session, profile }) {
   document.title = 'Your themes — spotifast themes';
@@ -150,7 +150,7 @@ function renderOwn({ session, profile }) {
   loadLiked();
 }
 
-/* ---------------- review emails ---------------- */
+// --- review emails ---
 
 /**
  * The "Email me about reviews" setting. Hidden until the reports_emails
@@ -181,7 +181,7 @@ async function initEmailPref(userId, profile) {
   });
 }
 
-/* ---------------- tabs: Published, Liked, Uploads ---------------- */
+// --- tabs: Published, Liked, Uploads ---
 
 const TABS = { published: 'p-published', liked: 'p-liked', uploads: 'p-uploads' };
 
@@ -211,7 +211,7 @@ function tabCount(tab, n) {
   if (el) el.textContent = fullCount(n);
 }
 
-/* ---------------- liked themes ---------------- */
+// --- liked themes ---
 
 const likedGrid = $('liked-grid');
 
@@ -262,7 +262,7 @@ function setStatus(text, kind = '') {
   el.dataset.kind = kind;
 }
 
-/* ---------------- someone's page ---------------- */
+// --- someone's page ---
 
 function renderPublic(name) {
   $('p-name').textContent = `@${name}`;
@@ -270,7 +270,7 @@ function renderPublic(name) {
   loadPublished(name, { own: false });
 }
 
-/* ---------------- published themes and totals ---------------- */
+// --- published themes and totals ---
 
 async function loadPublished(name, { own }) {
   const run = ++loadCount;

@@ -108,7 +108,7 @@ function render(t) {
   initReport(t);
 }
 
-/* ---------------- reports ---------------- */
+// --- reports ---
 
 function initReport(t) {
   if (!backendConfigured) return;
@@ -200,7 +200,7 @@ function initReport(t) {
   }
 }
 
-/* ---------------- likes and downloads ---------------- */
+// --- likes and downloads ---
 
 function initStats(t) {
   const loaded = () => ['d-like', 'd-stats'].forEach((id) => $(id).classList.remove('is-loading'));
@@ -274,7 +274,7 @@ function initStats(t) {
   });
 }
 
-/* ---------------- sharing ---------------- */
+// --- sharing ---
 
 /**
  * Share the theme's address: the phone's share sheet where there is one,
@@ -330,7 +330,7 @@ function renderNav(t, themes) {
   }));
 }
 
-/* ---------------- pairs ---------------- */
+// --- pairs ---
 
 /**
  * Themes of the other base with the closest accent: a light theme to go with

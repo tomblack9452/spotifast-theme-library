@@ -21,21 +21,19 @@ import { MORE_ALBUMS, MORE_ARTISTS, MORE_TRACKS, GENRES } from './preview-catalo
 
 export { resolvePalette };
 
-/* ---------- theme -> CSS variables ---------- */
+// --- theme -> CSS variables ---
 
 /** Inline style text for a resolved palette: "--window:#0b0909;--panel:..." */
 export const cssVars = (palette) => THEME_KEYS.map((k) => `${cssVar(k)}:${palette[k]}`).join(';');
 
-/** Apply a resolved palette (all 17 keys) to an element. */
-export function applyPalette(el, palette, base = 'dark') {
+function applyPalette(el, palette, base = 'dark') {
   for (const k of THEME_KEYS) el.style.setProperty(cssVar(k), palette[k]);
   el.style.colorScheme = base === 'light' ? 'light' : 'dark';
 }
 
-/** Apply a theme file object ({ base, colors }) to an element. */
-export const applyTheme = (el, theme) => applyPalette(el, resolvePalette(theme), theme && theme.base);
+const applyTheme = (el, theme) => applyPalette(el, resolvePalette(theme), theme && theme.base);
 
-/* ---------- icons ---------- */
+// --- icons ---
 
 const I = {
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.5 16.5L21 21',
@@ -65,7 +63,7 @@ const ic = (n, cls = 'ic', style = '') => {
     : `<span class="${cls}"${s} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${I[n]}"/></svg></span>`;
 };
 
-/* ---------- generated artwork ---------- */
+// --- generated artwork ---
 
 const artCache = new Map();
 
@@ -157,7 +155,7 @@ const coverAttrs = (seed, img) => `data-s="${seed}"${img ? ` data-img="${img}"` 
 
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/* ---------- content ---------- */
+// --- content ---
 
 /** Small seeded random generator (mulberry32) from a string. */
 function seededRandom(key) {
@@ -231,7 +229,7 @@ export function pickContent(key = 'spotifast') {
   };
 }
 
-/* ---------- miniature ---------- */
+// --- miniature ---
 
 /**
  * Markup for the card miniature. Colours come from the 17 CSS variables on
@@ -250,7 +248,7 @@ export function miniMarkup(key) {
     `<div class="m-player"><u ${coverAttrs(1, c.tracks[0].cover)}></u><div class="m-meta"><b>${esc(c.tracks[0].title)}</b><s>${esc(c.tracks[0].artist)}</s></div>${ic('heart', 'm-heart')}<span class="m-play">${ic('play', 'ic')}</span><div class="m-prog"></div></div></div>`;
 }
 
-/* ---------- full preview ---------- */
+// --- full preview ---
 
 function appMarkup(c) {
   let seed = 3;

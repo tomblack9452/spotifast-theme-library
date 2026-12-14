@@ -9,7 +9,7 @@ import { parseHex } from '../../src/js/theme-format.js';
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 
-/* ---------- PNG ---------- */
+// --- PNG ---
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -56,7 +56,7 @@ export function encodePNG(width, height, rgb) {
   ]);
 }
 
-/* ---------- drawing ---------- */
+// --- drawing ---
 
 class Canvas {
   constructor(width, height) {
@@ -199,7 +199,6 @@ function drawTheme(cv, palette, ox = 0, oy = 0, s = 1) {
   }
 }
 
-/** PNG link preview for one theme. */
 export function themeImage(palette) {
   const cv = new Canvas(OG_WIDTH, OG_HEIGHT);
   drawTheme(cv, palette);

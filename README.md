@@ -443,68 +443,30 @@ in `src/img/covers/sm/`; add one there for every new cover.
 
 ## Speed
 
-- Pages show skeletons (grey shimmering shapes) while they load, then
-  everything at once. The home gallery waits for the like and download
-  counts, uploaded themes and the covers of the cards on screen (at most about
-  1.8 seconds), and theme previews wait for their first covers, so nothing
-  pops in bit by bit.
-- The home gallery shows four rows a page, with numbered pages under it. The
-  page is kept in the address (`?page=2`), and a new search, filter or sort
-  goes back to page 1.
+The build adds `?v=<hash>` to every script and stylesheet URL (and to imports
+between modules), so a deploy never mixes cached old files with new ones. It
+also adds `modulepreload` links for each page's modules so they download in
+parallel. Speculation rules prefetch same-site pages on hover in Chrome and Edge.
 
-- The build tags every script and stylesheet with `?v=<hash>` (imports
-  between modules too), so a deploy never mixes cached old files with new
-  ones, and lists each page's modules as `modulepreload` links so they all
-  download at once.
-- Speculation rules prefetch a page of the site when a link to it is hovered
-  (Chrome and Edge), so moving between pages is near instant.
-- Built-in theme pages have their name, author, description and tags in the
-  HTML; previews reserve their 16:9 box; the footer starts below the fold.
-  Nothing moves as a page finishes loading.
-- Signed-out pages answer "who is signed in" without loading supabase-js.
+Pages show skeletons until their content is ready, then show it in one go.
+The home page waits for counts, uploads and the covers on screen, but never
+more than about 1.8s. Signed-out pages never load supabase-js.
 
 ## Theme editor
 
-`editor.html` makes a theme in the browser. On a desktop screen everything
-fits without scrolling: the live preview and its checks on the left, the tools
-and all 17 colours (grouped by what they colour, with hex fields and opacity
-sliders for `shadow` and `tint`) on the right, and naming, Dark/Light, undo
-and the outputs in the bar above. On small screens the parts stack.
+`editor.html` builds a theme in the browser: a live preview with contrast
+checks on one side, the 17 colours and the tools on the other. It's linked
+from the header, the home page, and **Customise** on each theme page
+(`editor.html?from=<slug>`).
 
-Ways in: **Create a theme** in the site header, the hero button and the
-"Make your own theme" band on the home page, and **Customise** on every theme
-page (`editor.html?from=<slug>`).
+The tools: start from any library theme, generate a palette from one colour,
+shift hue/saturation/lightness, randomise, fix every low-contrast pair at
+once, lock colours so the tools leave them alone, import a file or share
+link, and undo/redo (last 100 steps). Work is saved to local storage.
 
-Tools:
-
-- **Start from** loads the dark or light defaults or any library theme.
-- **Generate** builds a full palette from one colour, with a background hue
-  (one hue, neighbouring, opposite or three-way) and an intensity (muted,
-  balanced or vivid). The preview updates as you choose; Cancel puts it back.
-- **Adjust** shifts hue, saturation and lightness for all colours, or just
-  the backgrounds, text or accent.
-- **Random** makes a fresh readable palette. **Fix contrast** lifts every
-  pair below target in one go.
-- **Locks**: the padlock on a colour keeps it as it is through Random,
-  Generate, Adjust and Fix contrast.
-- **Import** takes a `.json` file, pasted JSON or a share link.
-- **Share link** copies a link with the theme in it (`editor.html#t=...`);
-  opening it loads that theme into the editor.
-- **Undo** and **Redo** (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y) keep the last 100
-  steps.
-
-Work is kept in the browser's local storage as you go.
-
-The **Contrast** panel shows each colour pair the checks look at (text on
-the window, panels, cards and menus, secondary text, text on accent buttons)
-with a sample, its ratio and the target. For a pair below target it offers
-the nearest colour that passes everywhere it is used, in one click. The upload
-page and the review queue show the same panel.
-
-When it looks right, **Download .json** saves the file for Spotifast, and
-**Upload to the library** opens the upload page with the theme already
-chosen. From the upload page (including when updating a theme), the editor
-link takes the current colours along and brings them back.
+Share links put the theme in the hash (`editor.html#t=...`). **Upload to the
+library** carries the theme over to the upload page, and the editor link on
+the upload page brings the current colours back.
 
 ## Likes, downloads and profiles
 

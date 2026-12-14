@@ -101,7 +101,7 @@ async function loadMine() {
   updateName();
 }
 
-/* ---------------- updating an upload ---------------- */
+// --- updating an upload ---
 
 function startUpdate(id) {
   const row = mine.find((t) => t.id === id);
@@ -155,11 +155,10 @@ function editorLink(text) {
   return a;
 }
 
-/** A theme made in the editor: use it as the chosen file. */
 const draftFileName = (name) => `${slugify(name || '') || 'my-theme'}.json`;
-let draftTheme = null; // the theme from the editor, while it is the chosen file
+// The editor's theme while it's the chosen file: its file name follows the theme name.
+let draftTheme = null;
 
-/** Name the editor's file after the theme name, as it is typed. */
 function renameDraftFile() {
   if (!draftTheme || chosenFile === null) return;
   const fileName = draftFileName($('theme-name').value.trim());
@@ -173,6 +172,7 @@ function renameDraftFile() {
   $('file-chosen').textContent = fileName;
 }
 
+// A theme made in the editor becomes the chosen file.
 function useDraft(d) {
   const file = new File([serializeTheme(d.theme)], draftFileName(d.name), { type: 'application/json' });
   try {
@@ -189,7 +189,7 @@ function useDraft(d) {
   });
 }
 
-/* ---------------- upload form ---------------- */
+// --- upload form ---
 
 function setupForm() {
   const name = $('theme-name');
@@ -426,7 +426,7 @@ async function submit() {
   updateSubmit();
 }
 
-/* ---------------- tags ---------------- */
+// --- tags ---
 
 function buildTagPicker() {
   $('tag-picker').replaceChildren(...TAGS.map((tag) => {
@@ -460,7 +460,7 @@ function paintTags() {
   $('tags-error').hidden = true;
 }
 
-/* ---------------- description ---------------- */
+// --- description ---
 
 /** Character count and errors for the description; true when it can be sent. */
 function updateDescription() {

@@ -17,11 +17,11 @@ const empty = document.getElementById('empty-search');
 const allCards = () => Array.from(grid.querySelectorAll('.theme-card'));
 hydrateArt(grid);
 
-/* ---- showing the cards: all at once, once everything for them is in ---- */
+// --- showing the cards: all at once, once everything for them is in ---
 let ready = false;
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-/** Show a card (cards added later appear straight away once the page is ready). */
+// Cards added after the page is ready show straight away.
 function revealCard(card) {
   if (ready) card.classList.add('is-visible', 'is-settled');
 }
@@ -33,7 +33,7 @@ const cardsInView = () => allCards().filter((c) => {
   return r.bottom > 0 && r.top < innerHeight + 400;
 });
 
-/* ---- install steps: 100ms ring stagger ---- */
+// --- install steps: 100ms ring stagger ---
 const install = document.getElementById('install');
 if (install && canReveal) {
   install.querySelectorAll('.step-ring circle').forEach((c, i) => { c.style.transitionDelay = `${i * 100}ms`; });
@@ -41,7 +41,7 @@ if (install && canReveal) {
 }
 onceVisible(install, (el) => el.classList.add('is-visible'), 0.2);
 
-/* ---- the gallery: every theme with its card ---- */
+// --- the gallery: every theme with its card ---
 
 // { theme, card, order, text } per theme; order is the featured order.
 const entries = [];
@@ -63,7 +63,7 @@ for (const theme of readManifest()) {
   if (card) addEntry(theme, card);
 }
 
-/* ---- toolbar ---- */
+// --- toolbar ---
 const headerInput = document.getElementById('theme-search');
 const headerForm = document.querySelector('[data-search-form]');
 const search = document.getElementById('gallery-search');
@@ -124,7 +124,7 @@ function glide(before) {
 
 const viewAll = document.getElementById('view-all-link');
 
-/* ---- pages ---- */
+// --- pages ---
 const PAGE_ROWS = 4;
 const pager = document.getElementById('gallery-pager');
 let page = Math.max(1, parseInt(new URLSearchParams(location.search).get('page'), 10) || 1);
@@ -222,7 +222,6 @@ addEventListener('resize', () => {
   syncPageParam();
 });
 
-/** Filter, sort and show the cards from the toolbar's state. */
 function update({ announce = true, animate = true, keepPage = false } = {}) {
   const before = animate && canReveal ? positions() : null;
   const query = search.value.trim().toLowerCase();
@@ -291,7 +290,7 @@ for (const chip of tagChips) {
   });
 }
 
-/* ---- surprise me: a random theme among the ones shown ---- */
+// --- surprise me: a random theme among the ones shown ---
 const surprise = document.getElementById('surprise');
 if (surprise) {
   surprise.addEventListener('click', () => {
@@ -325,7 +324,7 @@ if (viewAll) {
   viewAll.parentElement.hidden = true;
 }
 
-/* ---- the toolbar stays at the top of the screen while scrolling the gallery ---- */
+// --- the toolbar stays at the top of the screen while scrolling the gallery ---
 const toolbar = document.getElementById('gallery-toolbar');
 if (toolbar && 'IntersectionObserver' in window) {
   const sentinel = document.createElement('div');
@@ -344,7 +343,7 @@ update({ announce: Boolean(q || params.get('tag')), animate: false, keepPage: tr
 lastPer = perPage();
 pruneTagChips();
 
-/* ---- counts ---- */
+// --- counts ---
 trackDownloads(grid, (slug, total) => {
   const entry = bySlug.get(slug);
   if (!stats || !entry) return;
@@ -363,7 +362,7 @@ const statsReady = loadStats().then((map) => {
   if (sort.value !== 'featured') update({ announce: false, animate: false, keepPage: true });
 });
 
-/* ---- approved uploads ---- */
+// --- approved uploads ---
 const uploadsReady = loadApprovedThemes(readManifest().map((t) => t.slug)).then((uploads) => {
   if (!uploads.length) return;
   for (const theme of uploads) {
@@ -379,7 +378,7 @@ const uploadsReady = loadApprovedThemes(readManifest().map((t) => t.slug)).then(
   update({ announce: false, animate: false, keepPage: true });
 });
 
-/* ---- the gate: everything at once ---- */
+// --- the gate: everything at once ---
 // Wait for the counts and uploads (they can change the order and fill in each
 // card), then for the covers of the cards on screen, at most about 1.8s in
 // all, so a slow connection still sees the page promptly.

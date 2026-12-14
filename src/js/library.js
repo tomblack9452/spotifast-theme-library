@@ -17,11 +17,11 @@ const TIMEOUT_MS = 8000;
 const MAX_THEMES = 500;
 
 /** Public download URL of an approved upload. Supabase serves it as an attachment with ?download. */
-export const uploadFileUrl = (slug) =>
+const uploadFileUrl = (slug) =>
   `${SUPABASE_URL}/storage/v1/object/public/themes/${encodeURIComponent(slug)}.json?download=${encodeURIComponent(slug)}.json`;
 
 /** A manifest entry for one database row, or null if anything about it is off. */
-export function themeFromRow(row) {
+function themeFromRow(row) {
   if (!row || typeof row !== 'object') return null;
   const { slug, name, base, palette, author_name: author, description, tags, created_at: created } = row;
   if (!isSlug(slug) || !BASES.includes(base)) return null;

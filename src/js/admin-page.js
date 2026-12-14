@@ -124,7 +124,7 @@ function setupControls() {
   });
 }
 
-/* ---------------- the admin list ---------------- */
+// --- the admin list ---
 
 function setupAdmins(myId) {
   const list = $('admin-list');
@@ -219,7 +219,7 @@ function setupAdmins(myId) {
   $('refresh').addEventListener('click', render);
 }
 
-/* ---------------- data ---------------- */
+// --- data ---
 
 async function load() {
   const client = await getClient();
@@ -268,7 +268,7 @@ const counted = (status) => {
 /** True when the review panel is looking at a theme's waiting update rather than the theme. */
 const reviewingUpdate = (t) => filter === 'updates' && Boolean(t && t.revision);
 
-/* ---------------- queue ---------------- */
+// --- queue ---
 
 function renderQueue() {
   for (const tab of document.querySelectorAll('.queue-tabs [data-filter]')) {
@@ -329,7 +329,7 @@ function setQueueStatus(text, kind = '') {
   $('queue-status').dataset.kind = kind;
 }
 
-/* ---------------- review panel ---------------- */
+// --- review panel ---
 
 function select(id, { focus }) {
   selectedId = id;
@@ -485,7 +485,7 @@ function renderChecks(check, theme, clashSlug) {
   $('review-checks-title').textContent = bad ? 'This theme cannot be approved' : check.warnings.length ? 'Checks: look at the warnings' : 'Checks';
 }
 
-/* ---------------- actions ---------------- */
+// --- actions ---
 
 const DONE = {
   approve_update: (t) => `Published the update to “${t.name}”.`,
@@ -569,7 +569,7 @@ function setReviewStatus(text, kind = '') {
   $('review-status').dataset.kind = kind;
 }
 
-/* ---------------- reports ---------------- */
+// --- reports ---
 
 /** Open reports. The tab stays hidden until the reports migration has run. */
 async function loadReports(client) {
@@ -761,7 +761,7 @@ function afterReports(message) {
   }
 }
 
-/* ---------------- formatting ---------------- */
+// --- formatting ---
 
 function formatDate(iso) {
   const d = new Date(iso);

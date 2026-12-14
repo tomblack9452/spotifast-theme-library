@@ -98,7 +98,7 @@ export function refreshLogin() {
   if (admin) admin.hidden = !storedAdmin();
 }
 
-/* ---------- light and dark mode ---------- */
+// --- light and dark mode ---
 
 const THEME_KEY = 'sf-theme';
 

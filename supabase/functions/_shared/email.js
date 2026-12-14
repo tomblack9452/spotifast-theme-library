@@ -5,7 +5,6 @@
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
-/** Actions that send an email, and what the email says. */
 const MESSAGES = {
   approve: {
     subject: (n) => `“${n}” is now in the library`,

@@ -10,10 +10,10 @@
     // moving between pages does not replay them.
     try { if (!sessionStorage.getItem('sf-intro')) { d.classList.add('intro'); sessionStorage.setItem('sf-intro', '1'); } } catch (e) { d.classList.add('intro'); }
   })(document.documentElement)</script>
+  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[download], [href$='.json']"}}]},"eagerness":"moderate"}]}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{root}}css/site.css">
   <link rel="stylesheet" href="{{root}}css/preview.css">
   <link rel="icon" href="{{root}}logo.svg" type="image/svg+xml">

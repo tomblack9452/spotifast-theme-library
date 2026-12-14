@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatProblems, loadThemes } from './lib/load-themes.js';
 import { OG_HEIGHT, OG_WIDTH, siteImage, themeImage } from './lib/og-image.js';
-import { cardHTML, escapeHtml } from '../src/js/cards.js';
+import { cardHTML, escapeHtml, profileUrl } from '../src/js/cards.js';
 import { TAGS, TAG_LABELS } from '../src/js/theme-format.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -106,7 +106,9 @@ async function replaceAsync(str, re, fn) {
  */
 function contentSecurityPolicy(html, supabaseUrl) {
   const hashes = [];
-  for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+  // Inline scripts (the light/dark script and the speculation rules, which
+  // prefetch a same-site page when a link is hovered) are allowed by hash.
+  for (const m of html.matchAll(/<script(?: type="speculationrules")?>([\s\S]*?)<\/script>/g)) {
     hashes.push(`'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
   }
   const supabase = supabaseUrl ? ` ${new URL(supabaseUrl).origin}` : '';
@@ -151,6 +153,14 @@ function previewMeta(siteUrl, page = null) {
   return tags.map((t) => `  ${t}`).join('\n');
 }
 
+/** The theme page's line under the description (as theme-page.js writes it). */
+function themeMeta(t) {
+  const added = t.created ? new Date(t.created) : null;
+  const when = added && !Number.isNaN(added.getTime())
+    ? ` Added ${added.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
+  return `${t.base === 'light' ? 'Light' : 'Dark'} theme. All 17 colours are set in a single .json file.${when}`;
+}
+
 /** A built-in theme's one-line summary for link previews. */
 const themeSummary = (t) => t.description
   || `A ${t.base} theme for Spotifast${t.author ? ` by @${t.author}` : ''}. Preview it and download the .json file.`;
@@ -179,6 +189,35 @@ export const versionPage = (html, v) =>
 /** Add ?v= to a module's relative imports: from './x.js', import('./x.js'), import './x.js'. */
 export const versionImports = (code, v) =>
   code.replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"?#]+\.js)\2/g, `$1$2$3?v=${v}$2`);
+
+/**
+ * Every module a page's entry script loads up front (static imports, followed
+ * through), so the page can ask for them all at once with modulepreload
+ * instead of discovering them one level at a time. Dynamic import() is left
+ * out: those load only when needed.
+ */
+async function staticGraph(entry, seen = new Set()) {
+  if (seen.has(entry)) return seen;
+  seen.add(entry);
+  const code = await readFile(path.join(SRC, 'js', entry), 'utf8').catch(() => '');
+  for (const m of code.matchAll(/(?:^|\n)\s*(?:import|export)\s[^;]*?\bfrom\s*['"](\.\/[^'"]+\.js)['"]|(?:^|\n)\s*import\s*['"](\.\/[^'"]+\.js)['"]/g)) {
+    const dep = path.posix.normalize(path.posix.join(path.posix.dirname(entry), m[1] || m[2]));
+    await staticGraph(dep, seen);
+  }
+  return seen;
+}
+
+/** <link rel="modulepreload"> for each page script's static imports. */
+async function addModulePreloads(html) {
+  const links = [];
+  for (const m of html.matchAll(/<script type="module" src="((?:\.\.\/)*)js\/([^"?]+\.js)"><\/script>/g)) {
+    const [, prefix, entry] = m;
+    for (const dep of await staticGraph(entry)) {
+      links.push(`  <link rel="modulepreload" href="${prefix}js/${dep}">`);
+    }
+  }
+  return links.length ? html.replace('</head>', `${[...new Set(links)].join('\n')}\n</head>`) : html;
+}
 
 async function versionModules(dir, v) {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true });
@@ -220,7 +259,7 @@ async function main() {
     themeSlug: '',
   };
   const writePage = async (page, html) => {
-    html = versionPage(html, version);
+    html = versionPage(await addModulePreloads(html), version);
     const csp = contentSecurityPolicy(html, config.supabaseUrl);
     html = html.replace('<meta charset="UTF-8">',
       `<meta charset="UTF-8">\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`);
@@ -248,7 +287,18 @@ async function main() {
       { ...shared, root: '../../', home: '../../', themeSlug: t.slug, meta });
     html = html
       .replace('<title>Theme — spotifast themes</title>', `<title>${escapeHtml(t.name)} — spotifast themes</title>`)
-      .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeHtml(themeSummary(t))}">`);
+      .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeHtml(themeSummary(t))}">`)
+      // Fill in the hero as theme-page.js would, so nothing moves when it runs.
+      .replace('<h1 class="hero-title" id="d-name">Theme</h1>', `<h1 class="hero-title" id="d-name">${escapeHtml(t.name)}</h1>`)
+      .replace('<p class="d-author" id="d-author" hidden></p>', t.author
+        ? `<p class="d-author" id="d-author">by <a class="author-link" href="${escapeHtml(profileUrl(t.author, '../../'))}">@${escapeHtml(t.author)}</a></p>`
+        : '<p class="d-author" id="d-author" hidden></p>')
+      .replace('<p class="d-desc" id="d-desc" hidden></p>', t.description
+        ? `<p class="d-desc" id="d-desc">${escapeHtml(t.description)}</p>` : '<p class="d-desc" id="d-desc" hidden></p>')
+      .replace('<ul class="d-tags" id="d-tags" aria-label="Tags" hidden></ul>', (t.tags || []).length
+        ? `<ul class="d-tags" id="d-tags" aria-label="Tags">${t.tags.map((tag) => `<li><a class="tag-chip" href="../../?tag=${encodeURIComponent(tag)}#themes" aria-label="More ${escapeHtml(TAG_LABELS[tag] || tag)} themes">${escapeHtml(TAG_LABELS[tag] || tag)}</a></li>`).join('')}</ul>`
+        : '<ul class="d-tags" id="d-tags" aria-label="Tags" hidden></ul>')
+      .replace('<p class="hero-desc" id="d-meta"></p>', `<p class="hero-desc" id="d-meta">${escapeHtml(themeMeta(t))}</p>`);
     await writePage(`t/${t.slug}/index.html`, html);
   }
 

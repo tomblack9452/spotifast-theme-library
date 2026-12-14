@@ -1006,7 +1006,7 @@ button {
 .d-stats{margin-top:14px;font-size:13px;line-height:20px;color:var(--ink-muted)}
 .d-stats[hidden],.d-desc[hidden]{display:none}
 .d-desc{margin-top:22px;max-width:560px;font-size:15px;line-height:24px;color:var(--ink-primary);white-space:pre-line;overflow-wrap:anywhere}
-.d-stagewrap{margin-top:64px;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--border-subtle)}
+.d-stagewrap{margin-top:64px;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--border-subtle);aspect-ratio:1280/720}
 .d-hint{margin-top:18px;font-size:13px;line-height:20px;color:var(--ink-muted);text-align:center}
 .d-heading{margin-top:96px;font-size:34px;line-height:40px;font-weight:500;letter-spacing:-.7px;text-align:center}
 .d-palette{margin-top:32px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
@@ -1691,3 +1691,30 @@ a[href],button:not(:disabled),summary,label[for],select{cursor:pointer}
 .tpick-opt[aria-selected="true"]::before{content:"✓";display:inline-block;width:16px;margin-left:-2px}
 .tpick-note{margin:6px 4px 2px;font-size:12px;color:var(--ink-muted)}
 .tpick-note[hidden]{display:none}
+
+/* Pages fill their content in with JavaScript; keep the footer below the fold
+   until they do, so it does not jump down as the page appears. */
+main.container,main.editor-app{min-height:100vh;min-height:100dvh}
+
+/* Touch screens: tap areas of at least 24px (WCAG 2.2) without moving
+   anything. Inline text buttons and links grow their hit area with padding
+   that a matching negative margin cancels out. */
+@media (pointer:coarse){
+  .text-btn,.d-back,.brand,.footer-brand,.site-footer a,.d-nav a{padding-top:8px;padding-bottom:8px;margin-top:-8px;margin-bottom:-8px}
+  .d-back{margin-bottom:20px}
+  .ed-lock{width:28px;height:28px;right:0;bottom:0}
+  .ed-swatch.has-alpha .ed-lock{top:0;right:18px}
+  .ed-swatch .ed-hex{height:24px}
+  .ed-alpha{height:24px}
+}
+
+/* Press feedback: buttons dip slightly while held, so a click registers
+   at once even before the page responds. */
+.btn-like:active:not(:disabled),.btn-login:active,.ed-tool:active:not(:disabled),.toolbar-chip:active,.tag-chip:active,
+.compare-swap:active,.ig-copy:active,.tpick-btn:active{transform:scale(.97)}
+
+/* Reduced motion: no animation or transition anywhere, including ones added
+   later without their own reduced-motion rule. */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

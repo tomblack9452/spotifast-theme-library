@@ -219,6 +219,10 @@ export async function signOut() {
  */
 export async function currentSession() {
   const params = new URLSearchParams(location.search);
+  // Nobody signed in and nothing to finish: answer without loading supabase-js
+  // (about 370 KB), so a signed-out page shows its sign-in form at once.
+  const finishing = RETURN_PARAMS.some((p) => params.has(p)) || /(^|[#&])(access_token|state)=/.test(location.hash);
+  if (!storedUser() && !finishing) return { session: null, error: null, recovery: false };
   const client = await getClient();
   let error = null;
   let recovery = false;

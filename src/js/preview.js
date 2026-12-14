@@ -90,11 +90,13 @@ const COVERS = new URL('../img/covers/', import.meta.url).href;
 /** Paint art into every [data-s] element under root: the real cover named by
  * data-img layered over generated art number data-s, which shows instead if
  * the cover file is missing. */
-export function hydrateArt(root) {
+export function hydrateArt(root, cardCovers = null) {
   root.querySelectorAll('[data-s]').forEach((el) => {
     const gen = art(+el.dataset.s);
     el.style.backgroundImage = gen;
     if (!el.dataset.img) return;
+    // Shelf cards in a full preview load as they scroll into view.
+    if (cardCovers && el.closest('.card')) { cardCovers.observe(el); return; }
     // Card miniatures fetch their covers only when the card is near the
     // screen; everything else gets its cover straight away.
     const mini = lazyCovers && el.closest('.mini');
@@ -106,8 +108,14 @@ export function hydrateArt(root) {
   });
 }
 
+// Covers shown at 80px or less (card miniatures, quick picks, library rows,
+// the player) use the 160px copies in img/covers/sm/, a quarter of the bytes,
+// sharp even on 2x screens. Only the shelf cards and the now-playing art,
+// which are bigger, load the full-size originals.
 function paintCover(el) {
-  el.style.backgroundImage = `url("${COVERS}${el.dataset.img}.webp"), ${art(+el.dataset.s)}`;
+  const big = !el.closest('.mini') && (el.closest('.card') || el.classList.contains('nowart'));
+  const dir = big ? COVERS : `${COVERS}sm/`;
+  el.style.backgroundImage = `url("${dir}${el.dataset.img}.webp"), ${art(+el.dataset.s)}`;
 }
 
 const lazyCovers = typeof IntersectionObserver === 'function'
@@ -189,7 +197,7 @@ export function pickContent(key = 'spotifast') {
     ['Artists you might like', shuffled(MORE_ARTISTS, rand).slice(0, 7).map(artist)],
     ...likeShelves,
     ...genreShelves,
-  ], rand).slice(0, 3);
+  ], rand).slice(0, 4);
   const recents = shuffled([...ALBUMS.map(album), ...EPISODES.map(episode), ...PODCASTS.map(podcast)], rand).slice(0, 8);
   return {
     quick,
@@ -295,10 +303,18 @@ export function createPreview(host, options = {}) {
   app.querySelector('.rows').setAttribute('aria-label', `Library: ${options.label || 'Spotifast preview'}`);
   stage.appendChild(app);
   host.replaceChildren(stage);
-  hydrateArt(app);
-
   const $ = (r) => app.querySelector(`[data-r="${r}"]`);
   const cleanups = [];
+
+  // Covers on the shelves load as they scroll into view in the preview (down
+  // or sideways), a little early so they are there by the time they show.
+  const cardCovers = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver((entries, io) => {
+      for (const e of entries) if (e.isIntersecting) { io.unobserve(e.target); paintCover(e.target); }
+    }, { root: $('scroll'), rootMargin: '300px' })
+    : null;
+  if (cardCovers) cleanups.push(() => cardCovers.disconnect());
+  hydrateArt(app, cardCovers);
   const on = (target, type, fn, opts) => {
     target.addEventListener(type, fn, opts);
     cleanups.push(() => target.removeEventListener(type, fn, opts));

@@ -430,9 +430,25 @@ the full preview, Next and Previous step through the tracks, and each shelf
 scrolls sideways on its own, as in the app.
 
 `src/js/preview-catalog.js` adds more: artists related to the ones in the
-library, and well-known metalcore, deathcore, emo and electronic acts, with
-their albums and tracks (covers from Deezer). These fill the "More like …",
-genre and "Artists you might like" shelves, and a few of the quick picks.
+library, well-known metalcore, deathcore, emo and electronic acts, and
+artists from the library's own playlists (Drain Gang, night drive, UK garage,
+drum & bass, hardcore), with their albums and tracks (covers from Deezer).
+These fill the "More like …", genre and "Artists you might like" shelves, and
+a few of the quick picks. The card miniatures use 160px copies of the covers
+in `src/img/covers/sm/`; add one there for every new cover.
+
+## Speed
+
+- The build tags every script and stylesheet with `?v=<hash>` (imports
+  between modules too), so a deploy never mixes cached old files with new
+  ones, and lists each page's modules as `modulepreload` links so they all
+  download at once.
+- Speculation rules prefetch a page of the site when a link to it is hovered
+  (Chrome and Edge), so moving between pages is near instant.
+- Built-in theme pages have their name, author, description and tags in the
+  HTML; previews reserve their 16:9 box; the footer starts below the fold.
+  Nothing moves as a page finishes loading.
+- Signed-out pages answer "who is signed in" without loading supabase-js.
 
 ## Theme editor
 

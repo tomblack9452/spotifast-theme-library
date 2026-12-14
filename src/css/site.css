@@ -4908,6 +4908,12 @@ main.editor-app {
   grid-template-columns: repeat(3, 1fr);
   gap: 28px;
 }
+.breakdown[hidden] {
+  display: none;
+}
+.breakdown-empty {
+  text-align: left;
+}
 .breakdown-title {
   margin-bottom: 12px;
   font-size: 13px;

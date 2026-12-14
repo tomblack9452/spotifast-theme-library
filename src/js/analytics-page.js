@@ -41,9 +41,17 @@ async function main() {
   show('state-admin');
   render(data || []);
 
-  // Browsers and devices come from a later migration; leave the section hidden without it.
   const breakdown = await client.rpc('site_analytics_breakdown', { days: DAYS });
-  if (!breakdown.error && breakdown.data && breakdown.data.length) renderBreakdown(breakdown.data);
+  $('breakdown').hidden = false;
+  if (breakdown.error) {
+    $('breakdown-empty').textContent = /site_analytics_breakdown/.test(breakdown.error.message)
+      ? 'Browsers and devices aren’t set up yet: run the latest database migration (npx supabase db push).'
+      : `Couldn’t load browsers and devices (${breakdown.error.message}).`;
+  } else if (!breakdown.data || !breakdown.data.length) {
+    $('breakdown-empty').textContent = 'Nothing yet. A visitor’s browser and device are recorded on their first visit of the day, so they’ll show up from the next new visitor.';
+  } else {
+    renderBreakdown(breakdown.data);
+  }
 }
 
 function renderBreakdown(rows) {
@@ -75,7 +83,8 @@ function renderBreakdown(rows) {
       return li;
     }));
   }
-  $('breakdown').hidden = false;
+  $('breakdown-empty').hidden = true;
+  document.querySelector('.breakdown').hidden = false;
 }
 
 function render(rows) {

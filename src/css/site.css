@@ -2189,6 +2189,59 @@ button {
   line-height: 18px;
   color: var(--ink-footer);
 }
+.footer-credit {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-footer);
+}
+.footer-heart {
+  width: 13px;
+  height: 13px;
+  margin: 0 1px -2px;
+  fill: #e5484d;
+}
+.footer-social {
+  display: flex;
+  gap: 4px;
+  margin-right: -8px;
+}
+.footer-social a {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--ink-footer);
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.footer-social a:hover {
+  color: var(--ink-primary);
+  background: var(--bg-hover);
+}
+.footer-social svg {
+  width: 18px;
+  height: 18px;
+}
+.footer-social .fill {
+  fill: currentColor;
+}
+.footer-social .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.footer-social .line .dot {
+  fill: currentColor;
+  stroke: none;
+}
 .profile-heading {
   margin-bottom: 24px;
   font-size: 22px;
@@ -4816,4 +4869,10 @@ main.editor-app {
 .admin-list .sk {
   height: 48px;
   border-radius: 10px;
+}
+@media (pointer: coarse) {
+  .site-footer .footer-social a {
+    margin: 0;
+    padding: 0;
+  }
 }

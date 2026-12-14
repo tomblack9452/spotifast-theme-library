@@ -155,8 +155,43 @@ function previewMeta(siteUrl, page = null) {
 const themeSummary = (t) => t.description
   || `A ${t.base} theme for Spotifast${t.author ? ` by @${t.author}` : ''}. Preview it and download the .json file.`;
 
+/**
+ * One version for this build's scripts and styles: a hash of src/js, src/css
+ * and the config. Every page loads its scripts and stylesheets with ?v=<it>,
+ * and every module imports the others with it too, so a browser never mixes
+ * a cached file from the last deploy with new ones from this deploy.
+ */
+async function assetVersion(config) {
+  const h = createHash('sha256');
+  for (const dir of ['js', 'css']) {
+    const entries = await readdir(path.join(SRC, dir), { recursive: true, withFileTypes: true });
+    const files = entries.filter((e) => e.isFile()).map((e) => path.join(e.parentPath ?? e.path, e.name)).sort();
+    for (const f of files) h.update(path.relative(SRC, f)).update(await readFile(f));
+  }
+  h.update(JSON.stringify(config));
+  return h.digest('hex').slice(0, 10);
+}
+
+/** Add ?v= to the page's own scripts and stylesheets (not other sites'). */
+export const versionPage = (html, v) =>
+  html.replace(/\b(src|href)="((?!https?:|\/\/)[^"?#]+\.(?:js|css))"/g, `$1="$2?v=${v}"`);
+
+/** Add ?v= to a module's relative imports: from './x.js', import('./x.js'), import './x.js'. */
+export const versionImports = (code, v) =>
+  code.replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"?#]+\.js)\2/g, `$1$2$3?v=${v}$2`);
+
+async function versionModules(dir, v) {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  for (const e of entries) {
+    const file = path.join(e.parentPath ?? e.path, e.name);
+    if (!e.isFile() || !e.name.endsWith('.js') || file.includes(`${path.sep}vendor${path.sep}`)) continue;
+    await writeFile(file, versionImports(await readFile(file, 'utf8'), v));
+  }
+}
+
 async function main() {
   const config = await loadConfig();
+  const version = await assetVersion(config);
   const { themes, problems } = await loadThemes(THEMES_DIR);
   if (problems.length) console.log(formatProblems(problems));
   const errors = problems.filter((p) => p.level === 'error');
@@ -185,6 +220,7 @@ async function main() {
     themeSlug: '',
   };
   const writePage = async (page, html) => {
+    html = versionPage(html, version);
     const csp = contentSecurityPolicy(html, config.supabaseUrl);
     html = html.replace('<meta charset="UTF-8">',
       `<meta charset="UTF-8">\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`);
@@ -227,6 +263,7 @@ async function main() {
     `export const SUPABASE_KEY = ${JSON.stringify(config.supabaseKey)};\n` +
     `export const TURNSTILE_SITE_KEY = ${JSON.stringify(config.turnstileSiteKey)};\n` +
     `export const GOOGLE_CLIENT_ID = ${JSON.stringify(config.googleClientId)};\n`);
+  await versionModules(path.join(DIST, 'js'), version);
   await writeFile(path.join(DIST, '.nojekyll'), ''); // serve files as-is on GitHub Pages
 
   // Keep the edge functions' copy of the format rules identical to the site's.
@@ -235,4 +272,7 @@ async function main() {
   console.log(`✓ Built ${themes.length} theme(s) into ${path.relative(process.cwd(), DIST) || DIST}/`);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+// Build when run (node scripts/build.js); importing it, as the tests do, only loads the helpers.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}

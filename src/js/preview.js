@@ -17,6 +17,7 @@
 
 import { THEME_KEYS, cssVar, resolvePalette } from './theme-format.js';
 import { FEATURED, ALBUMS, ARTISTS, PODCASTS, EPISODES, TRACKS, DAILY_MIXES, TOP_MIXES } from './preview-data.js';
+import { MORE_ALBUMS, MORE_ARTISTS, MORE_TRACKS, GENRES } from './preview-catalog.js';
 
 export { resolvePalette };
 
@@ -161,26 +162,40 @@ const mix = ([title, sub, tag]) => ({ title, sub, tag, by: tag === 'RADAR' || ta
 export function pickContent(key = 'spotifast') {
   const rand = seededRandom(key);
   const others = ALBUMS.filter((x) => x !== FEATURED);
-  const quick = shuffled([...others.map(album), ...PODCASTS.map(podcast)], rand).slice(0, 7);
+  const quick = shuffled([
+    ...shuffled([...others.map(album), ...PODCASTS.map(podcast)], rand).slice(0, 4),
+    ...shuffled(MORE_ALBUMS, rand).slice(0, 3).map(album),
+  ], rand);
   quick.splice(Math.floor(rand() * 6), 0, album(FEATURED));
   const lib = [
     { title: 'Liked Songs', sub: 'Playlist · 214 songs', pinned: true },
     { title: 'Your Episodes', sub: 'Saved & downloaded episodes' },
     ...shuffled([...ALBUMS.map(album), ...ARTISTS.map(artist), ...PODCASTS.map(podcast)], rand).slice(0, 8),
   ];
+  // "More like <artist>": an artist from the library with enough related music.
+  const seeds = shuffled([...new Set(MORE_ALBUMS.map((x) => x.like).filter(Boolean))], rand);
+  const likeShelves = seeds.slice(0, 2).map((name) => [`More like ${name}`, shuffled([
+    ...MORE_ALBUMS.filter((x) => x.like === name).map(album),
+    ...MORE_ARTISTS.filter((x) => x.like === name).map(artist),
+  ], rand).slice(0, 7)]).filter(([, items]) => items.length >= 3);
+  const genreShelves = GENRES.map(([genre, heading]) => [heading, shuffled(MORE_ALBUMS.filter((x) => x.genre === genre), rand).slice(0, 7).map(album)])
+    .filter(([, items]) => items.length >= 3);
   const extra = shuffled([
     ['Your shows', shuffled(PODCASTS, rand).slice(0, 7).map(show)],
     ['Your favorite artists', shuffled(ARTISTS.filter((x) => x.cover), rand).slice(0, 7).map(artist)],
     ['Made for you', [mix(['Release Radar', 'Catch all the latest music from artists you follow, plus new picks.', 'RADAR']), ...shuffled(DAILY_MIXES, rand).slice(0, 5).map(mix), mix(['Discover Weekly', 'Your shortcut to hidden gems, deep cuts and new finds.', 'NEW'])]],
     ['Your top mixes', shuffled(TOP_MIXES, rand).slice(0, 7).map(mix)],
     ['Albums featuring songs you like', shuffled(others, rand).slice(0, 7).map(album)],
+    ['Artists you might like', shuffled(MORE_ARTISTS, rand).slice(0, 7).map(artist)],
+    ...likeShelves,
+    ...genreShelves,
   ], rand).slice(0, 3);
   const recents = shuffled([...ALBUMS.map(album), ...EPISODES.map(episode), ...PODCASTS.map(podcast)], rand).slice(0, 8);
   return {
     quick,
     lib,
     shelves: [['Recents', recents], ...extra],
-    tracks: shuffled(TRACKS, rand),
+    tracks: shuffled([...TRACKS, ...shuffled(MORE_TRACKS, rand).slice(0, 14)], rand),
   };
 }
 
@@ -195,12 +210,12 @@ export function pickContent(key = 'spotifast') {
 export function miniMarkup(key) {
   const c = pickContent(key);
   const side = c.lib.slice(2, 5).map((x, i) => `<u ${coverAttrs(i + 1, x.cover)}${x.round ? ' class="round"' : ''}></u>`).join('');
-  const cards = c.shelves[0][1].slice(0, 2).map((x, i) => `<div class="m-card"><u ${coverAttrs(31 + i, x.cover)}></u><b></b><s></s></div>`).join('');
-  return `<div class="mini" aria-hidden="true"><div class="m-body"><div class="m-side"><i class="m-nav"></i><i class="m-nav"></i>${side}</div>` +
+  const cards = c.shelves[0][1].slice(0, 2).map((x, i) => `<div class="m-card"><u ${coverAttrs(31 + i, x.cover)}${x.round ? ' class="round"' : ''}></u><b>${esc(x.title)}</b><s>${esc(x.sub)}</s></div>`).join('');
+  return `<div class="mini" aria-hidden="true"><div class="m-body"><div class="m-side">${ic('home', 'm-nav')}${ic('search', 'm-nav')}${side}</div>` +
     '<div class="m-main"><div class="m-h">Good afternoon</div><div class="m-tiles">' +
     c.quick.slice(0, 6).map((x, i) => `<div class="m-tile"><u ${coverAttrs(11 + i, x.cover)}></u><span>${esc(x.title)}</span><em></em></div>`).join('') +
     `</div><div class="m-cards">${cards}</div></div></div>` +
-    `<div class="m-player"><u ${coverAttrs(1, c.tracks[0].cover)}></u><div class="m-meta"><b></b><s></s></div><i class="m-heart"></i><i class="m-play"></i><div class="m-prog"></div></div></div>`;
+    `<div class="m-player"><u ${coverAttrs(1, c.tracks[0].cover)}></u><div class="m-meta"><b>${esc(c.tracks[0].title)}</b><s>${esc(c.tracks[0].artist)}</s></div>${ic('heart', 'm-heart')}<span class="m-play">${ic('play', 'ic')}</span><div class="m-prog"></div></div></div>`;
 }
 
 /* ---------- full preview ---------- */
@@ -492,6 +507,8 @@ export function createPreview(host, options = {}) {
     closeMenu();
     wash.style.transform = `translateY(${-scr.scrollTop}px)`;
   }, { passive: true });
+  // Each shelf scrolls sideways on its own, as in the app.
+  scr.querySelectorAll('.cards').forEach((row) => on(row, 'scroll', () => closeMenu(), { passive: true }));
 
   return api;
 }

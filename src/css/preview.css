@@ -12,8 +12,10 @@
 .mini::before{content:"";position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(to bottom,var(--tint),transparent);pointer-events:none}
 .m-body{flex:1;display:flex;min-height:0;position:relative}
 .m-side{width:42px;background:var(--panel);padding:10px 0;display:flex;flex-direction:column;align-items:center;gap:7px;flex:none}
-.m-nav{width:16px;height:16px;border-radius:4px;border:2px solid var(--secondary);display:block}
-.m-nav+.m-nav{border-radius:50%}
+.m-nav{width:16px;height:16px;color:var(--secondary);display:block}
+.m-nav:first-child{color:var(--text)}
+.m-play .ic{display:block;width:100%;height:100%}
+.m-nav svg,.m-heart svg,.m-play svg{width:100%;height:100%;display:block}
 .m-side u{width:26px;height:26px;border-radius:4px;background-size:cover;display:block}
 .m-side .m-nav+.m-nav+u{margin-top:6px}
 .m-main{flex:1;min-width:0;padding:12px 10px 0;position:relative}
@@ -26,16 +28,18 @@
 .mini-host:hover .m-tile:nth-child(2),.mini-host:focus-within .m-tile:nth-child(2){background:var(--surface-hover)}
 .mini-host:hover .m-tile:nth-child(2) em,.mini-host:focus-within .m-tile:nth-child(2) em{opacity:1;transform:none}
 .m-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.m-card{min-width:0}
 .m-card u{display:block;aspect-ratio:1;border-radius:4px;background-size:cover}
-.m-card b{display:block;margin-top:5px;height:5px;width:68%;border-radius:3px;background:var(--text)}
-.m-card s{display:block;margin-top:3px;height:4px;width:90%;border-radius:2px;background:var(--secondary);opacity:.6}
+.m-card b,.m-card s,.m-meta b,.m-meta s{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none;line-height:1.25}
+.m-card b{margin-top:4px;font-size:8px;font-weight:700}
+.m-card s{font-size:7px;color:var(--secondary)}
 .m-player{position:relative;display:flex;align-items:center;gap:7px;height:36px;padding:0 9px;background:var(--panel);border-top:1px solid var(--outline);flex:none}
 .m-player u{width:22px;height:22px;border-radius:3px;background-size:cover;display:block;flex:none}
-.m-meta{width:34px;flex:none}
-.m-meta b{display:block;height:4px;width:100%;border-radius:2px;background:var(--text)}
-.m-meta s{display:block;height:3px;width:70%;border-radius:2px;background:var(--secondary);margin-top:3px;opacity:.7}
-.m-heart{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
-.m-play{width:16px;height:16px;border-radius:50%;background:var(--text);flex:none;margin-left:auto}
+.m-meta{flex:0 1 auto;min-width:0;max-width:96px}
+.m-meta b{font-size:7.5px;font-weight:700}
+.m-meta s{font-size:6.5px;color:var(--secondary)}
+.m-heart{width:10px;height:10px;color:var(--accent);flex:none}
+.m-play{width:16px;height:16px;border-radius:50%;background:var(--text);color:var(--window);flex:none;margin-left:auto;padding:4px 3.5px 4px 4.5px;box-sizing:border-box}
 .m-prog{position:relative;width:34px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--secondary) 40%,transparent);flex:none}
 .m-prog::after{content:"";position:absolute;left:0;top:0;bottom:0;width:45%;border-radius:2px;background:var(--accent)}
 
@@ -117,7 +121,8 @@
 .sf-app .tile:hover .playbtn,.sf-app .card:hover .playbtn,.sf-app .tile:focus-within .playbtn,.sf-app .card:focus-within .playbtn{opacity:1;transform:none}
 .sf-app .shelf h3{font-size:20px;font-weight:700;margin:0 0 4px}
 .sf-app .shelf{margin-bottom:22px}
-.sf-app .cards{display:flex;gap:6px;margin:0 -12px;padding:0 12px 0 0}
+.sf-app .cards{display:flex;gap:6px;margin:0 -12px;padding:0 12px 4px 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:transparent transparent}
+.sf-app .cards:hover{scrollbar-color:color-mix(in srgb,var(--secondary) 45%,transparent) transparent}
 .sf-app .card{width:170px;flex:none;padding:12px;border-radius:8px;cursor:pointer;transition:background .12s;position:relative}
 .sf-app .card:hover{background:var(--surface)}
 .sf-app .card .cov{position:relative;aspect-ratio:1;border-radius:6px;background-size:cover;box-shadow:0 4px 14px color-mix(in srgb,var(--shadow) 60%,transparent);margin-bottom:12px}

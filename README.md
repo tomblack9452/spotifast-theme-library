@@ -295,6 +295,9 @@ npx supabase secrets set SITE_URL=https://spotifast-themes.tomblack.online ALLOW
 
 `db push` asks for the database password you chose when creating the project.
 
+To keep track of every key and where it is set, copy `secrets.template.md` to
+`secrets.md` (which git ignores) and fill it in.
+
 Function settings (`supabase secrets set`):
 
 | Name | Purpose |
@@ -423,7 +426,13 @@ The previews show real music: albums, artists, podcasts, mixes and tracks from
 `src/js/preview-data.js`, with covers in `src/img/covers/` (WebP, from Deezer
 and iTunes). Each theme's preview and card picks its own selection, seeded by
 its slug; Crowquill's *Slept with Cannula* is always among the quick picks. In
-the full preview, Next and Previous step through the tracks.
+the full preview, Next and Previous step through the tracks, and each shelf
+scrolls sideways on its own, as in the app.
+
+`src/js/preview-catalog.js` adds more: artists related to the ones in the
+library, and well-known metalcore, deathcore, emo and electronic acts, with
+their albums and tracks (covers from Deezer). These fill the "More like …",
+genre and "Artists you might like" shelves, and a few of the quick picks.
 
 ## Theme editor
 

@@ -6,3 +6,6 @@ dist/
 supabase/.temp/
 supabase/.branches/
 .DS_Store
+
+# Filled-in secrets tracker (copy of secrets.template.md)
+secrets.md

@@ -202,6 +202,7 @@ export async function isUsernameAvailable(name) {
 
 export async function signOut() {
   setPendingEmail(null);
+  rememberAdmin(false);
   const client = await getClient();
   await client.auth.signOut();
 }
@@ -302,7 +303,46 @@ export function safeAvatar(url) {
 export async function isAdmin() {
   const client = await getClient();
   const { data, error } = await client.rpc('is_admin');
-  return !error && data === true;
+  if (error) return false;
+  rememberAdmin(data === true);
+  return data === true;
+}
+
+const ADMIN_KEY = 'sf-admin';
+
+/** Remember on this device whether the signed-in user is an admin (for the header link). */
+export function rememberAdmin(admin) {
+  try {
+    const user = storedUser();
+    if (admin && user) localStorage.setItem(ADMIN_KEY, user.id);
+    else localStorage.removeItem(ADMIN_KEY);
+  } catch { /* storage blocked: the link just stays hidden */ }
+}
+
+/** True when this device last saw the signed-in user as an admin. No network call; may be stale. */
+export function storedAdmin() {
+  const user = storedUser();
+  try {
+    return Boolean(user) && localStorage.getItem(ADMIN_KEY) === user.id;
+  } catch {
+    return false;
+  }
+}
+
+/** Every admin, as [{ id, username, avatar_url }]. Admins only. */
+export async function listAdmins() {
+  const client = await getClient();
+  const { data, error } = await client.rpc('list_admins');
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+/** Add a user to the admin list by display name, or take one off it. Returns their row. */
+export async function setAdmin(username, makeAdmin) {
+  const client = await getClient();
+  const { data, error } = await client.rpc('set_admin', { target_username: username, make_admin: makeAdmin });
+  if (error) throw new Error(error.message);
+  return (data || [])[0] || null;
 }
 
 /** A fresh access token (supabase-js refreshes it when needed), or null. */

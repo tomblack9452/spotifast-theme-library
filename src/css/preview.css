@@ -44,7 +44,11 @@
 .m-prog::after{content:"";position:absolute;left:0;top:0;bottom:0;width:45%;border-radius:2px;background:var(--accent)}
 
 /* ---------- full preview: scaling stage ---------- */
-.sf-stage{width:1280px;height:720px;transform-origin:0 0}
+.sf-stage{width:1280px;height:720px;transform-origin:0 0;transition:opacity .25s ease}
+/* While its first covers download, a preview shows a skeleton, then appears whole. */
+.sf-host-loading{background:linear-gradient(90deg,var(--sk-base,rgba(127,127,127,.12)) 0 35%,var(--sk-shine,rgba(127,127,127,.22)) 50%,var(--sk-base,rgba(127,127,127,.12)) 65% 100%) 0 0/250% 100%;animation:sk-shimmer 1.4s linear infinite}
+.sf-host-loading>.sf-stage{opacity:0}
+@keyframes sk-shimmer{from{background-position:150% 0}to{background-position:-50% 0}}
 
 /* ---------- full preview: app mock ---------- */
 .sf-app{--window:#0f1114;--panel:#15181c;--surface:#1d2127;--surface-hover:#262b33;--surface-active:#2f353f;--outline:#2a3038;--text:#f2f4f6;--secondary:#a9b1bc;--dim:#6e7784;--accent:#1ed760;--accent-hover:#3ce87a;--on-accent:#0a140e;--danger:#f5717f;--warning:#f2b85c;--overlay:#22272e;--shadow:#0000008c;--tint:#00000000;

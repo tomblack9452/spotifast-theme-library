@@ -156,8 +156,25 @@ function editorLink(text) {
 }
 
 /** A theme made in the editor: use it as the chosen file. */
+const draftFileName = (name) => `${slugify(name || '') || 'my-theme'}.json`;
+let draftTheme = null; // the theme from the editor, while it is the chosen file
+
+/** Name the editor's file after the theme name, as it is typed. */
+function renameDraftFile() {
+  if (!draftTheme || chosenFile === null) return;
+  const fileName = draftFileName($('theme-name').value.trim());
+  if (chosenFile.name === fileName) return;
+  chosenFile = new File([serializeTheme(draftTheme)], fileName, { type: 'application/json' });
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(chosenFile);
+    $('theme-file').files = dt.files;
+  } catch { /* older browsers: the file is still sent from `chosenFile` */ }
+  $('file-chosen').textContent = fileName;
+}
+
 function useDraft(d) {
-  const file = new File([serializeTheme(d.theme)], `${slugify(d.name || 'my-theme') || 'my-theme'}.json`, { type: 'application/json' });
+  const file = new File([serializeTheme(d.theme)], draftFileName(d.name), { type: 'application/json' });
   try {
     const dt = new DataTransfer();
     dt.items.add(file);
@@ -165,7 +182,11 @@ function useDraft(d) {
   } catch { /* older browsers: the file is still sent from `chosenFile` */ }
   chosenFile = file;
   if (!updating && d.name && !$('theme-name').value.trim()) $('theme-name').value = d.name.slice(0, 48);
-  handleFile(file).then(() => setStatus('Loaded your theme from the editor. Check the details and submit.', 'ok'));
+  handleFile(file).then(() => {
+    draftTheme = d.theme;
+    renameDraftFile();
+    setStatus('Loaded your theme from the editor. Check the details and submit.', 'ok');
+  });
 }
 
 /* ---------------- upload form ---------------- */
@@ -175,7 +196,7 @@ function setupForm() {
   const file = $('theme-file');
   const zone = $('dropzone');
 
-  name.addEventListener('input', () => { updateName(); updateSubmit(); });
+  name.addEventListener('input', () => { updateName(); renameDraftFile(); updateSubmit(); });
   $('theme-description').addEventListener('input', () => { updateDescription(); updateSubmit(); });
   name.addEventListener('blur', () => {
     // Switching to another tab or window also blurs the field: not a sign the
@@ -233,6 +254,7 @@ let chosenFile = null;
 
 async function handleFile(f) {
   setStatus('');
+  draftTheme = null; // a different file: useDraft() sets it again for the editor's
   chosenFile = f || null;
   if (!f && updating) { startUpdate(updating.id); return; }
   if (!f) { fileCheck = null; renderChecks(); updateSubmit(); return; }

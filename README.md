@@ -340,10 +340,14 @@ select username, role from public.profiles where role = 'admin';
 ```
 
 Admin rights are checked by the database itself (row-level security), not by
-hiding pages. There is deliberately no way to change a role through the API.
+hiding pages. Roles can't be written through the API directly.
 
-Once you are an admin, your profile page shows a **Review queue** link, which
-goes to `/admin/`.
+Once you are an admin, the header shows an **Admin** link (on wider screens;
+your profile page has one too), which goes to `/admin/`. Only this first admin
+needs SQL: at the bottom of the admin page, the **Admins** list adds anyone by
+their display name and removes other admins. It goes through the
+`list_admins` and `set_admin` database functions, which only admins can call;
+nobody can remove themselves, and there is always at least one admin.
 
 ## Accounts and display names
 
@@ -438,6 +442,15 @@ a few of the quick picks. The card miniatures use 160px copies of the covers
 in `src/img/covers/sm/`; add one there for every new cover.
 
 ## Speed
+
+- Pages show skeletons (grey shimmering shapes) while they load, then
+  everything at once. The home gallery waits for the like and download
+  counts, uploaded themes and the covers of the cards on screen (at most about
+  1.8 seconds), and theme previews wait for their first covers, so nothing
+  pops in bit by bit.
+- The home gallery shows four rows a page, with numbered pages under it. The
+  page is kept in the address (`?page=2`), and a new search, filter or sort
+  goes back to page 1.
 
 - The build tags every script and stylesheet with `?v=<hash>` (imports
   between modules too), so a deploy never mixes cached old files with new

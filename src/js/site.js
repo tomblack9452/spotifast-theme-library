@@ -1,7 +1,7 @@
 // Behaviour shared by every page: header search pill and Login button,
 // scroll reveals, and reading the theme manifest the build inlines into pages.
 
-import { backendConfigured, pendingEmail, storedUser } from './backend.js';
+import { backendConfigured, pendingEmail, storedAdmin, storedUser } from './backend.js';
 
 export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const canReveal = !reducedMotion && 'IntersectionObserver' in window;
@@ -92,6 +92,10 @@ export function refreshLogin() {
   // An email account waiting for confirmation counts as logged in, with
   // nothing to do until the address is confirmed.
   link.querySelector('.link-underline').textContent = storedUser() ? 'Profile' : pendingEmail() ? 'Confirm email' : 'Login';
+  // Admins get a link to the admin page (remembered on this device once the
+  // database has said so; the admin page itself checks again).
+  const admin = document.querySelector('[data-admin-link]');
+  if (admin) admin.hidden = !storedAdmin();
 }
 
 /* ---------- light and dark mode ---------- */

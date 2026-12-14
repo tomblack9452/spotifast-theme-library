@@ -53,10 +53,11 @@
         <button type="button" class="tag-chip" data-tag="" aria-pressed="true">All styles</button>
 {{tagChips}}
       </div>
-      <div class="theme-grid" id="theme-grid">
+      <div class="theme-grid" id="theme-grid" data-gate>
 {{cards}}
         <p class="empty-search" id="empty-search">No themes match your search.</p>
       </div>
+      <nav class="pager" id="gallery-pager" aria-label="Theme pages" hidden></nav>
       <p class="sr-only" id="search-status" role="status" aria-live="polite"></p>
 
       <div class="view-all-wrap">

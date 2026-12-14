@@ -8,7 +8,7 @@
 <body>
 {{> header}}
 
-  <main class="container">
+  <main class="container" data-loading>
     <section class="detail profile" id="profile">
       <div class="hero detail-hero">
         <a href="./#themes" class="d-back"><span class="link-underline">All themes</span></a>
@@ -26,6 +26,10 @@
         <noscript><p class="noscript-note">This page needs JavaScript. Every theme can still be downloaded from the <a href="./#themes">theme list</a>.</p></noscript>
       </div>
     </section>
+
+    <div class="sk-page profile-skeleton" aria-hidden="true">
+      <div class="sk-cards"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="sk"></span></div>
+    </div>
 
     <div class="panel" id="p-signed-out" hidden>
       <p class="panel-note signin-lead">Log in to see your themes, upload new ones and like the ones you love.</p>

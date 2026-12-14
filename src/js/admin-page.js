@@ -9,7 +9,7 @@
 
 import { initHeader, readManifest, refreshLogin, reducedMotion } from './site.js';
 import {
-  REPORT_REASONS, accessToken, backendConfigured, callFunction, currentSession, getClient, isAdmin, loadProfile, safeAvatar, signOut,
+  REPORT_REASONS, accessToken, backendConfigured, callFunction, currentSession, getClient, isAdmin, listAdmins, loadProfile, safeAvatar, setAdmin, signOut,
 } from './backend.js';
 import { initSignIn } from './signin.js';
 import { SWATCH_KEYS, TAG_LABELS, isHex, resolvePalette, serializeTheme, validateThemeObject } from './theme-format.js';
@@ -76,6 +76,7 @@ async function main() {
   show('state-admin');
   renderAccount(session.user, await loadProfile(session.user.id).catch(() => ({})));
   setupControls();
+  setupAdmins(session.user.id);
   selectedId = new URLSearchParams(location.search).get('id');
   await load();
 }
@@ -121,6 +122,101 @@ function setupControls() {
     renderQueue();
     select(info.upload.id, { focus: true });
   });
+}
+
+/* ---------------- the admin list ---------------- */
+
+function setupAdmins(myId) {
+  const list = $('admin-list');
+  const status = (text, kind = '') => {
+    $('admins-status').textContent = text;
+    $('admins-status').dataset.kind = kind;
+  };
+  const row = (a) => {
+    const li = document.createElement('li');
+    li.className = 'admin-row';
+    const avatar = safeAvatar(a.avatar_url);
+    let pic;
+    if (avatar) {
+      pic = document.createElement('img');
+      pic.src = avatar;
+      pic.alt = '';
+      pic.referrerPolicy = 'no-referrer';
+    } else {
+      pic = document.createElement('span');
+      pic.className = 'admin-initial';
+      pic.setAttribute('aria-hidden', 'true');
+      pic.textContent = (a.username || '?').slice(0, 1);
+    }
+    const name = document.createElement('span');
+    name.className = 'admin-name';
+    name.textContent = a.username ? `@${a.username}` : 'No display name yet';
+    li.append(pic, name);
+    if (a.id === myId) {
+      const you = document.createElement('span');
+      you.className = 'admin-you';
+      you.textContent = 'You';
+      li.append(you);
+    } else if (a.username) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'text-btn text-btn-danger';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', `Remove @${a.username} from the admins`);
+      remove.addEventListener('click', async () => {
+        if (!confirm(`Remove @${a.username} from the admins? They will no longer be able to review themes.`)) return;
+        remove.disabled = true;
+        try {
+          await setAdmin(a.username, false);
+          status(`@${a.username} is no longer an admin.`, 'ok');
+          await render();
+        } catch (err) {
+          remove.disabled = false;
+          status(err.message || 'Could not remove that admin. Try again.', 'error');
+        }
+      });
+      li.append(remove);
+    }
+    return li;
+  };
+  const render = async () => {
+    try {
+      const admins = await listAdmins();
+      list.replaceChildren(...admins.map(row));
+    } catch {
+      list.replaceChildren();
+      status('Could not load the admin list. Try Refresh.', 'error');
+    }
+  };
+  list.replaceChildren(...[1, 2].map(() => {
+    const li = document.createElement('li');
+    li.className = 'sk';
+    li.setAttribute('aria-hidden', 'true');
+    return li;
+  }));
+  render();
+
+  $('admin-add').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = $('admin-name');
+    const wanted = input.value.trim().replace(/^@+/, '');
+    if (!wanted) { status('Type the display name of the person to add.', 'error'); input.focus(); return; }
+    const btn = $('admin-add-btn');
+    btn.disabled = true;
+    status('Adding…');
+    try {
+      const added = await setAdmin(wanted, true);
+      input.value = '';
+      status(`@${added ? added.username : wanted} is now an admin.`, 'ok');
+      await render();
+    } catch (err) {
+      status(err.message || 'Could not add that admin. Try again.', 'error');
+      input.focus();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('refresh').addEventListener('click', render);
 }
 
 /* ---------------- data ---------------- */

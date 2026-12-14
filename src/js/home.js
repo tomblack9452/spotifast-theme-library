@@ -1,9 +1,10 @@
-// Home page: card reveals, the gallery toolbar (search, Dark/Light filter,
-// sort), like and download counts, install-step reveal, and approved uploads
-// added after the built-in themes.
+// Home page: the gallery (search, Dark/Light filter, styles, sort, pages of
+// four rows), like and download counts, install-step reveal, and approved
+// uploads added after the built-in themes. The cards show as skeletons until
+// the counts, uploads and on-screen covers are in, then appear all at once.
 
 import { canReveal, initHeader, onceVisible, readManifest } from './site.js';
-import { hydrateArt } from './preview.js';
+import { hydrateArt, loadCovers } from './preview.js';
 import { createCard, setCardStats, themeHref } from './cards.js';
 import { TAG_LABELS } from './theme-format.js';
 import { loadApprovedThemes, loadStats, statsFor } from './library.js';
@@ -16,38 +17,21 @@ const empty = document.getElementById('empty-search');
 const allCards = () => Array.from(grid.querySelectorAll('.theme-card'));
 hydrateArt(grid);
 
-/* ---- card reveal: row by row, 80ms left-to-right stagger ---- */
-let cardObserver = null;
-if (canReveal) {
-  cardObserver = new IntersectionObserver((entries) => {
-    const cards = allCards().filter((c) => !c.classList.contains('is-hidden'));
-    // Stagger along each row: the delay follows the card's column, however
-    // many columns the screen has (1 on phones, up to 6 on wide screens).
-    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length || 1;
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const card = entry.target;
-      const fieldDelay = columns > 1 ? (Math.max(0, cards.indexOf(card)) % columns) * 70 : 0;
-      const field = card.querySelector('.theme-field');
-      const swatch = card.querySelector('.theme-swatch');
-      if (field) field.style.transitionDelay = `${fieldDelay}ms`;
-      if (swatch) swatch.style.transitionDelay = `${fieldDelay + 200}ms`;
-      card.classList.add('is-visible');
-      cardObserver.unobserve(card);
-      setTimeout(() => {
-        if (swatch) swatch.style.transitionDelay = '0ms';
-        card.classList.add('is-settled');
-      }, fieldDelay + 700);
-    }
-  }, { threshold: 0.12 });
+/* ---- showing the cards: all at once, once everything for them is in ---- */
+let ready = false;
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/** Show a card (cards added later appear straight away once the page is ready). */
+function revealCard(card) {
+  if (ready) card.classList.add('is-visible', 'is-settled');
 }
 
-/** Start the reveal for a card (also used for cards added at runtime). */
-function revealCard(card) {
-  if (cardObserver) cardObserver.observe(card);
-  else card.classList.add('is-visible', 'is-settled');
-}
-allCards().forEach(revealCard);
+/** Cards on the current page that are on screen or just below it. */
+const cardsInView = () => allCards().filter((c) => {
+  if (c.classList.contains('is-hidden') || c.classList.contains('is-off-page')) return false;
+  const r = c.getBoundingClientRect();
+  return r.bottom > 0 && r.top < innerHeight + 400;
+});
 
 /* ---- install steps: 100ms ring stagger ---- */
 const install = document.getElementById('install');
@@ -107,7 +91,7 @@ const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 function positions() {
   const map = new Map();
   for (const e of entries) {
-    if (e.card.classList.contains('is-hidden')) continue;
+    if (e.card.classList.contains('is-hidden') || e.card.classList.contains('is-off-page')) continue;
     map.set(e.card, e.card.getBoundingClientRect());
     for (const a of e.card.getAnimations()) a.cancel();
   }
@@ -123,7 +107,7 @@ function glide(before) {
   const near = (r) => r.bottom > -200 && r.top < innerHeight + 200;
   for (const e of entries) {
     const card = e.card;
-    if (card.classList.contains('is-hidden') || !card.classList.contains('is-visible')) continue;
+    if (card.classList.contains('is-hidden') || card.classList.contains('is-off-page') || !card.classList.contains('is-visible')) continue;
     const now = card.getBoundingClientRect();
     const old = before.get(card);
     if (!old) {
@@ -140,27 +124,136 @@ function glide(before) {
 
 const viewAll = document.getElementById('view-all-link');
 
+/* ---- pages ---- */
+const PAGE_ROWS = 4;
+const pager = document.getElementById('gallery-pager');
+let page = Math.max(1, parseInt(new URLSearchParams(location.search).get('page'), 10) || 1);
+let pages = 1;
+// The page asked for in the address, kept until uploads arrive (they can add pages).
+let askedPage = page;
+const columns = () => getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+const perPage = () => columns() * PAGE_ROWS;
+
+const ARROW = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
+
+/** Page numbers to offer: first, last, and the current one with its neighbours. */
+function pageList() {
+  const want = new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages));
+  const out = [];
+  let last = 0;
+  for (const n of [...want].sort((x, y) => x - y)) {
+    if (n - last > 1) out.push(n - last === 2 ? last + 1 : null); // null: a gap
+    out.push(n);
+    last = n;
+  }
+  return out;
+}
+
+function renderPager() {
+  pager.hidden = pages <= 1;
+  if (pages <= 1) { pager.replaceChildren(); return; }
+  const button = (label, target, { current = false, disabled = false, html = null, aria = null } = {}) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pager-btn';
+    if (html) b.innerHTML = html; else b.textContent = label;
+    if (aria) b.setAttribute('aria-label', aria);
+    if (current) b.setAttribute('aria-current', 'page');
+    b.disabled = disabled;
+    if (!disabled && !current) b.dataset.page = String(target);
+    return b;
+  };
+  const items = [button('', page - 1, { disabled: page === 1, aria: 'Previous page', html: `${ARROW('M10 3.5 5.5 8l4.5 4.5')}<span class="pager-label">Previous</span>` })];
+  for (const n of pageList()) {
+    if (n === null) {
+      const gap = document.createElement('span');
+      gap.className = 'pager-gap';
+      gap.setAttribute('aria-hidden', 'true');
+      gap.textContent = '…';
+      items.push(gap);
+    } else {
+      items.push(button(String(n), n, { current: n === page, aria: `Page ${n}${n === page ? ', current page' : ''}` }));
+    }
+  }
+  items.push(button('', page + 1, { disabled: page === pages, aria: 'Next page', html: `<span class="pager-label">Next</span>${ARROW('M6 3.5 10.5 8 6 12.5')}` }));
+  pager.replaceChildren(...items);
+}
+
+/** Keep ?page= in the address (left out on page 1), so a page can be shared. */
+function syncPageParam() {
+  const url = new URL(location.href);
+  if (page > 1) url.searchParams.set('page', String(page)); else url.searchParams.delete('page');
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+}
+
+/** Go to a page: skeletons while its on-screen covers load (if that takes a moment), then all at once. */
+async function goToPage(n) {
+  page = n;
+  askedPage = 0;
+  update({ announce: false, animate: false, keepPage: true });
+  syncPageParam();
+  status.textContent = `Page ${page} of ${pages}`;
+  // Back to the first row if it has scrolled away (the toolbar is sticky, so go by the grid).
+  if (grid.getBoundingClientRect().top < 0) document.getElementById('themes').scrollIntoView({ behavior: canReveal ? 'smooth' : 'auto', block: 'start' });
+  pager.querySelector('[aria-current]')?.focus({ preventScroll: true });
+  const covers = loadCovers(cardsInView().map((c) => c.querySelector('.mini')).filter(Boolean), { timeout: 1500 });
+  const slow = setTimeout(() => grid.classList.remove('is-ready'), 120);
+  await covers;
+  clearTimeout(slow);
+  grid.classList.add('is-ready');
+}
+
+pager.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-page]');
+  if (b) goToPage(Number(b.dataset.page));
+});
+
+// A different number of columns changes how many cards fit on a page: stay
+// on the page that holds the first card shown.
+let lastPer = 0;
+addEventListener('resize', () => {
+  const per = perPage();
+  if (!lastPer) { lastPer = per; return; }
+  if (per === lastPer) return;
+  const first = (page - 1) * lastPer;
+  lastPer = per;
+  page = Math.floor(first / per) + 1;
+  update({ announce: false, animate: false, keepPage: true });
+  syncPageParam();
+});
+
 /** Filter, sort and show the cards from the toolbar's state. */
-function update({ announce = true, animate = true } = {}) {
+function update({ announce = true, animate = true, keepPage = false } = {}) {
   const before = animate && canReveal ? positions() : null;
   const query = search.value.trim().toLowerCase();
   const words = query.split(/\s+/).filter(Boolean);
   const sorted = [...entries].sort(SORTS[sort.value] || SORTS.featured);
-  let visible = 0;
+  const matches = [];
   for (const e of sorted) {
     const match = (base === 'all' || e.theme.base === base) && (!tag || (e.theme.tags || []).includes(tag))
       && words.every((w) => e.text.includes(w));
     e.card.classList.toggle('is-hidden', !match);
-    if (match) visible += 1;
+    if (match) matches.push(e);
+    else e.card.classList.remove('is-off-page');
     grid.insertBefore(e.card, empty); // reorder; the "no themes" message stays last
   }
+  const visible = matches.length;
+  // Pages of four rows: a new search, filter or sort starts at page 1.
+  const per = perPage();
+  if (!keepPage) askedPage = 0;
+  pages = Math.max(1, Math.ceil(visible / per));
+  if (!keepPage) page = 1;
+  page = Math.min(Math.max(1, page), pages);
+  matches.forEach((e, i) => e.card.classList.toggle('is-off-page', i < (page - 1) * per || i >= page * per));
+  renderPager();
+  if (!keepPage) syncPageParam();
   empty.classList.toggle('is-shown', visible === 0);
   if (before) glide(before);
   // "Show all themes" under the grid, while a search or filter hides some.
   const filtered = Boolean(query || base !== 'all' || tag);
   if (viewAll) viewAll.parentElement.hidden = !filtered;
   if (announce) {
-    status.textContent = filtered ? `${visible} ${visible === 1 ? 'theme' : 'themes'} found` : '';
+    status.textContent = filtered ? `${visible} ${visible === 1 ? 'theme' : 'themes'} found${pages > 1 ? `, page 1 of ${pages}` : ''}` : '';
   }
 }
 
@@ -245,8 +338,10 @@ if (toolbar && 'IntersectionObserver' in window) {
 // Arriving from another page's search or a tag: /?q=term#themes, /?tag=warm#themes
 const params = new URLSearchParams(location.search);
 const q = params.get('q');
-if (params.get('tag')) { setTag(params.get('tag')); update({ animate: false }); }
-if (q) { search.value = q.slice(0, 100); setQuery(search.value, null); }
+if (params.get('tag')) setTag(params.get('tag'));
+if (q) { search.value = q.slice(0, 100); if (headerInput) headerInput.value = search.value; }
+update({ announce: Boolean(q || params.get('tag')), animate: false, keepPage: true });
+lastPer = perPage();
 pruneTagChips();
 
 /* ---- counts ---- */
@@ -257,7 +352,7 @@ trackDownloads(grid, (slug, total) => {
   setCardStats(entry.card, stats.get(slug));
 });
 
-loadStats().then((map) => {
+const statsReady = loadStats().then((map) => {
   stats = map;
   statsLoaded = true;
   showStats(grid, stats);
@@ -265,11 +360,11 @@ loadStats().then((map) => {
   const off = !stats ? ['trending', 'downloads', 'likes'] : stats.trending ? [] : ['trending'];
   for (const value of off) sort.querySelector(`option[value="${value}"]`).disabled = true;
   if (off.includes(sort.value)) sort.value = 'featured';
-  if (sort.value !== 'featured') update({ announce: false, animate: false });
+  if (sort.value !== 'featured') update({ announce: false, animate: false, keepPage: true });
 });
 
 /* ---- approved uploads ---- */
-loadApprovedThemes(readManifest().map((t) => t.slug)).then((uploads) => {
+const uploadsReady = loadApprovedThemes(readManifest().map((t) => t.slug)).then((uploads) => {
   if (!uploads.length) return;
   for (const theme of uploads) {
     const card = createCard(theme);
@@ -280,5 +375,20 @@ loadApprovedThemes(readManifest().map((t) => t.slug)).then((uploads) => {
     revealCard(card);
   }
   pruneTagChips();
-  update({ announce: false, animate: false });
+  if (askedPage) page = askedPage;
+  update({ announce: false, animate: false, keepPage: true });
 });
+
+/* ---- the gate: everything at once ---- */
+// Wait for the counts and uploads (they can change the order and fill in each
+// card), then for the covers of the cards on screen, at most about 1.8s in
+// all, so a slow connection still sees the page promptly.
+(async () => {
+  const deadline = performance.now() + 1800;
+  await Promise.race([Promise.all([statsReady, uploadsReady]).catch(() => {}), wait(1200)]);
+  const minis = cardsInView().map((c) => c.querySelector('.mini')).filter(Boolean);
+  await loadCovers(minis, { timeout: Math.max(150, deadline - performance.now()) });
+  ready = true;
+  allCards().forEach(revealCard);
+  grid.classList.add('is-ready');
+})();

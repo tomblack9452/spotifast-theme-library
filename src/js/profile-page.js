@@ -34,7 +34,10 @@ let shown = []; // the themes in the grid
 let loadCount = 0; // guards against an older load finishing after a newer one
 let ownPage = false;
 
-main();
+// The page shows a skeleton until its first view is ready (at most a few seconds).
+const doneLoading = () => document.querySelector('main').removeAttribute('data-loading');
+setTimeout(doneLoading, 3000);
+main().finally(() => { if (!loadCount) doneLoading(); }); // else loadPublished() ends it
 
 async function main() {
   const wanted = param === null ? null : param.replace(/^@+/, '');
@@ -299,6 +302,7 @@ async function loadPublished(name, { own }) {
   if (shown.length) $('p-empty').hidden = true;
   else showEmpty(own ? 'Nothing published yet. Themes appear here once they are approved.' : 'No published themes yet.');
   showTotals();
+  doneLoading();
 }
 
 function showEmpty(text) {

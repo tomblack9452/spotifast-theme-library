@@ -112,10 +112,34 @@ export function hydrateArt(root, cardCovers = null) {
 // the player) use the 160px copies in img/covers/sm/, a quarter of the bytes,
 // sharp even on 2x screens. Only the shelf cards and the now-playing art,
 // which are bigger, load the full-size originals.
-function paintCover(el) {
+function coverUrl(el) {
   const big = !el.closest('.mini') && (el.closest('.card') || el.classList.contains('nowart'));
-  const dir = big ? COVERS : `${COVERS}sm/`;
-  el.style.backgroundImage = `url("${dir}${el.dataset.img}.webp"), ${art(+el.dataset.s)}`;
+  return `${big ? COVERS : `${COVERS}sm/`}${el.dataset.img}.webp`;
+}
+
+function paintCover(el) {
+  el.style.backgroundImage = `url("${coverUrl(el)}"), ${art(+el.dataset.s)}`;
+}
+
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/** Download and decode images, resolving when all are ready or after `timeout` ms. */
+function preload(urls, timeout) {
+  const all = Promise.all([...new Set(urls)].map((url) => {
+    const img = new Image();
+    img.src = url;
+    return img.decode().catch(() => {});
+  }));
+  return Promise.race([all, wait(timeout)]);
+}
+
+/**
+ * Paint every real cover under `roots` (an element or a list) at once: download them all first (up to
+ * `timeout` ms), so they appear together instead of one by one.
+ */
+export function loadCovers(roots, { timeout = 1500 } = {}) {
+  const els = [roots].flat().flatMap((root) => [...root.querySelectorAll('[data-img]')]);
+  return preload(els.map(coverUrl), timeout).then(() => els.forEach(paintCover));
 }
 
 const lazyCovers = typeof IntersectionObserver === 'function'
@@ -123,7 +147,7 @@ const lazyCovers = typeof IntersectionObserver === 'function'
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       io.unobserve(e.target);
-      e.target.querySelectorAll('[data-img]').forEach(paintCover);
+      loadCovers(e.target, { timeout: 2500 }); // a miniature's covers appear together
     }
   }, { rootMargin: '600px 0px' })
   : null;
@@ -315,6 +339,13 @@ export function createPreview(host, options = {}) {
     : null;
   if (cardCovers) cleanups.push(() => cardCovers.disconnect());
   hydrateArt(app, cardCovers);
+
+  // Show a skeleton until the covers on screen at first (quick picks, library,
+  // player, the first shelf) have downloaded, then fade the preview in whole.
+  host.classList.add('sf-host-loading');
+  const firstShelf = app.querySelector('.shelf');
+  const firstCovers = [...app.querySelectorAll('[data-img]')].filter((el) => !el.closest('.card') || el.closest('.shelf') === firstShelf);
+  preload(firstCovers.map(coverUrl), 1200).then(() => host.classList.remove('sf-host-loading'));
   const on = (target, type, fn, opts) => {
     target.addEventListener(type, fn, opts);
     cleanups.push(() => target.removeEventListener(type, fn, opts));
@@ -327,6 +358,7 @@ export function createPreview(host, options = {}) {
     setTheme(theme) { applyTheme(app, theme); },
     destroy() {
       cleanups.forEach((fn) => fn());
+      host.classList.remove('sf-host-loading');
       host.replaceChildren();
       host.style.height = '';
     },

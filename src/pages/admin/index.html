@@ -136,6 +136,18 @@
           </form>
         </div>
       </section>
+
+      <section class="panel admins" id="admins" aria-labelledby="admins-heading">
+        <h2 class="admins-heading" id="admins-heading">Admins</h2>
+        <p class="panel-note">Admins can review uploads, handle reports and change this list. Add someone by their display name; they need to have logged in and chosen one.</p>
+        <ul class="admin-list" id="admin-list" aria-labelledby="admins-heading"></ul>
+        <form class="admin-add" id="admin-add" novalidate>
+          <label class="sr-only" for="admin-name">Display name to add</label>
+          <input class="input" id="admin-name" type="text" placeholder="@display-name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required>
+          <button type="submit" class="btn-white" id="admin-add-btn">Add admin</button>
+        </form>
+        <p class="form-status" id="admins-status" role="status" aria-live="polite"></p>
+      </section>
     </div>
   </main>
 

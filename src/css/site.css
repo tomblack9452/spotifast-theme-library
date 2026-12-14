@@ -1260,13 +1260,19 @@ button {
 :root[data-theme="light"] .signin-tab[aria-selected="true"]{background:var(--bg-page);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .field-optional{font-weight:400;color:var(--ink-muted)}
 .review-desc{margin-top:10px;font-size:14px;line-height:21px;color:var(--ink-primary);white-space:pre-line;overflow-wrap:anywhere}
-@media (min-width: 641px){.btn-upload + .btn-login{margin-left:-14px}}
+@media (min-width: 641px){.btn-upload ~ .btn-login{margin-left:-14px}}
+@media (max-width: 640px){.header-actions .btn-admin{display:none}}
 .footer-note{flex:0 0 100%;font-size:12px;line-height:18px;color:var(--ink-footer)}
 .profile-heading{margin-bottom:24px;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.3px}
 .profile-empty{margin-top:8px}
 #p-account{margin-top:48px}
 .profile .hero-cta-wrap{margin-top:24px}
-.theme-stats.is-loading,.btn-like.is-loading,.d-stats.is-loading{visibility:hidden}
+/* Counts and the Like button: a skeleton pill until they load. */
+.theme-stats.is-loading,.btn-like.is-loading,.d-stats.is-loading{color:transparent!important;border-color:transparent!important;pointer-events:none}
+.theme-stats.is-loading>*,.btn-like.is-loading>*{visibility:hidden}
+.theme-stats.is-loading,.btn-like.is-loading{background:var(--sk-fill)!important;background-size:250% 100%!important;animation:sk-shimmer 1.4s linear infinite;border-radius:8px}
+.theme-stats.is-loading{width:96px;height:16px;border-radius:5px}
+.d-stats.is-loading{width:170px;margin-left:auto;margin-right:auto;border-radius:5px;background:var(--sk-fill);background-size:250% 100%;animation:sk-shimmer 1.4s linear infinite}
 .theme-stats.is-loading{display:flex}
 .d-missing .d-stats{display:none}
 .theme-fade,.theme-fade *:not(.theme-switch-knob):not(.theme-field){transition:background-color 300ms ease,color 300ms ease,border-color 300ms ease,fill 300ms ease,stroke 300ms ease!important}
@@ -1718,3 +1724,70 @@ main.container,main.editor-app{min-height:100vh;min-height:100dvh}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* ---------- skeletons ----------
+   Placeholders shaped like the content, shown while it loads. Each page then
+   shows the real content all at once. */
+:root{--sk-base:color-mix(in srgb,var(--ink-primary) 7%,transparent);--sk-shine:color-mix(in srgb,var(--ink-primary) 13%,transparent);
+  --sk-fill:linear-gradient(90deg,var(--sk-base) 0 35%,var(--sk-shine) 50%,var(--sk-base) 65% 100%) 0 0/250% 100%}
+@keyframes sk-shimmer{from{background-position:150% 0}to{background-position:-50% 0}}
+.sk{display:block;background:var(--sk-fill);animation:sk-shimmer 1.4s linear infinite;border-radius:8px}
+
+/* Home gallery: cards are skeletons until counts, uploads and the first
+   page's covers are in, then the page appears in one go. */
+.js .theme-grid[data-gate]:not(.is-ready) .theme-card{pointer-events:none}
+.js .theme-grid[data-gate]:not(.is-ready) .theme-field{clip-path:none;background:var(--sk-fill)!important;animation:sk-shimmer 1.4s linear infinite}
+.js .theme-grid[data-gate]:not(.is-ready) .theme-field>*{visibility:hidden}
+.js .theme-grid[data-gate]:not(.is-ready) .theme-card-info{visibility:hidden;position:relative}
+.js .theme-grid[data-gate]:not(.is-ready) .theme-card-info::before,
+.js .theme-grid[data-gate]:not(.is-ready) .theme-card-info::after{content:"";visibility:visible;position:absolute;left:0;border-radius:5px;background:var(--sk-fill);animation:sk-shimmer 1.4s linear infinite}
+.js .theme-grid[data-gate]:not(.is-ready) .theme-card-info::before{top:22px;width:58%;height:20px}
+.js .theme-grid[data-gate]:not(.is-ready) .theme-card-info::after{top:54px;width:36%;height:14px}
+.js .theme-grid[data-gate]:not(.is-ready) .btn-card-download{color:transparent;border-color:transparent;background:var(--sk-fill);animation:sk-shimmer 1.4s linear infinite}
+.theme-grid[data-gate].is-ready .theme-card{animation:sk-appear .35s var(--ease-out-soft)}
+@keyframes sk-appear{from{opacity:0}to{opacity:1}}
+
+/* Gallery pages */
+.theme-card.is-off-page{display:none}
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-top:48px}
+.pager[hidden]{display:none}
+.pager-btn{min-width:40px;height:40px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border-subtle);border-radius:10px;background:transparent;color:var(--ink-primary);font:inherit;font-size:14px;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease}
+.pager-btn:hover:not(:disabled):not([aria-current]){background:var(--bg-hover)}
+.pager-btn[aria-current="page"]{background:var(--ink-primary);border-color:var(--ink-primary);color:var(--bg-page);cursor:default}
+.pager-btn:disabled{opacity:.35;cursor:default}
+.pager-btn:active:not(:disabled):not([aria-current]){transform:scale(.97)}
+.pager-gap{min-width:24px;text-align:center;color:var(--ink-muted)}
+.pager-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:640px){.pager-label{display:none}.pager{gap:4px}.pager-btn{min-width:36px;padding:0 9px}}
+
+/* Upload and profile pages: a page-shaped skeleton until the first view is ready. */
+.sk-page{display:grid;gap:14px;justify-items:center;margin-top:8px}
+.sk-page[hidden]{display:none}
+.sk-page .sk-line{height:14px;width:min(420px,80%)}
+.sk-page .sk-line.short{width:min(240px,50%)}
+.sk-page .sk-panel{width:100%;max-width:560px;height:220px;border-radius:14px;margin-top:20px}
+.sk-cards{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:40px}
+.sk-cards .sk{height:320px;border-radius:12px}
+.profile-skeleton{display:none}
+.js main[data-loading] .profile-skeleton{display:grid}
+.js main[data-loading] #p-meta{color:transparent;background:var(--sk-fill);animation:sk-shimmer 1.4s linear infinite;border-radius:6px;width:min(320px,70%);user-select:none}
+.js main[data-loading]>:not(.profile):not(.profile-skeleton){display:none}
+.upload-skeleton .sk-line{margin-inline:auto}
+.upload-skeleton{display:grid;gap:14px;padding-block:28px}
+.upload-skeleton .sk-panel{height:180px;border-radius:12px;margin-top:8px}
+.upload-skeleton .sk-line{height:14px;width:min(420px,80%)}
+.upload-skeleton .sk-line.short{width:min(240px,50%)}
+.upload-skeleton[hidden]{display:none}
+
+/* Admin page: the admin list */
+.admins{margin-top:32px}
+.admins-heading{text-align:center;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.3px;margin-bottom:6px}
+.admin-list{list-style:none;display:grid;gap:8px;margin:18px 0}
+.admin-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 12px;background:var(--bg-pill);border:1px solid var(--border-subtle);border-radius:10px}
+.admin-row img,.admin-row .admin-initial{width:28px;height:28px;border-radius:50%;flex:none;object-fit:cover}
+.admin-row .admin-initial{display:inline-grid;place-items:center;background:var(--border-subtle);font-size:13px;font-weight:500;text-transform:uppercase}
+.admin-row .admin-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-row .admin-you{color:var(--ink-muted);font-size:13px}
+.admin-add{display:flex;gap:10px;flex-wrap:wrap}
+.admin-add .input{flex:1 1 220px;min-width:0}
+.admin-list .sk{height:48px;border-radius:10px}

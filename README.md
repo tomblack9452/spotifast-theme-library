@@ -33,7 +33,7 @@ editor run entirely in the browser, and sign-in and uploads are hidden.
 - **Hosting:** GitHub Pages, deployed by GitHub Actions on every push to `main`.
 - **Backend:** [Supabase](https://supabase.com):
   - Auth: sign-in with GitHub, Google or email
-  - Postgres: uploaded themes, profiles, likes, download counts and reports,
+  - Postgres: uploaded themes, profiles, likes, download and visitor counts, and reports,
     protected by row-level security
   - Storage: the uploaded `.json` files
   - Edge functions: `upload-theme` and `manage-theme` check and store uploads

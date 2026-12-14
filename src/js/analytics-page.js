@@ -1,0 +1,153 @@
+// Analytics (/admin/analytics.html): visitors and page views per day, for admins.
+
+import { initHeader, refreshLogin } from './site.js';
+import { backendConfigured, currentSession, getClient, isAdmin } from './backend.js';
+
+initHeader();
+
+const $ = (id) => document.getElementById(id);
+const STATES = ['state-loading', 'state-off', 'state-signed-out', 'state-not-admin', 'state-error', 'state-admin'];
+const show = (id) => STATES.forEach((s) => { $(s).hidden = s !== id; });
+
+const DAYS = 30;
+const number = new Intl.NumberFormat('en-GB');
+const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const longDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const plural = (n, word) => `${number.format(n)} ${word}${n === 1 ? '' : 's'}`;
+
+main();
+
+async function main() {
+  if (!backendConfigured) { show('state-off'); return; }
+  let session = null;
+  try {
+    ({ session } = await currentSession());
+  } catch { /* treated as signed out */ }
+  refreshLogin();
+  if (!session) { show('state-signed-out'); return; }
+  if (!(await isAdmin())) { show('state-not-admin'); return; }
+
+  const client = await getClient();
+  const { data, error } = await client.rpc('site_analytics');
+  if (error) {
+    $('error-text').textContent = /site_analytics/.test(error.message)
+      ? 'Analytics isn’t set up yet: run the latest database migration (npx supabase db push).'
+      : 'Couldn’t load the numbers. Try again in a moment.';
+    show('state-error');
+    return;
+  }
+  show('state-admin');
+  render(data || []);
+}
+
+function render(rows) {
+  // The database's days are UTC dates; fill in the days nobody visited.
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const today = new Date();
+  const days = [];
+  for (let i = DAYS - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - i));
+    const key = d.toISOString().slice(0, 10);
+    const r = byDay.get(key);
+    days.push({ date: d, visitors: r ? r.visitors : 0, views: r ? r.views : 0 });
+  }
+
+  const sum = (list, k) => list.reduce((n, d) => n + d[k], 0);
+  const tile = (id, list) => {
+    $(`v-${id}`).textContent = number.format(sum(list, 'visitors'));
+    $(`pv-${id}`).textContent = plural(sum(list, 'views'), 'page view');
+  };
+  tile('today', days.slice(-1));
+  tile('week', days.slice(-7));
+  tile('month', days);
+  tile('all', rows);
+
+  drawChart(days);
+
+  $('visit-rows').replaceChildren(...[...days].reverse().map((d) => {
+    const tr = document.createElement('tr');
+    for (const text of [longDate.format(d.date), number.format(d.visitors), number.format(d.views)]) {
+      const td = document.createElement('td');
+      td.textContent = text;
+      tr.append(td);
+    }
+    return tr;
+  }));
+}
+
+/** A round top for the y axis, with two gridlines under it. */
+function niceMax(n) {
+  if (n <= 4) return 4;
+  const step = 10 ** Math.floor(Math.log10(n));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * step >= n) return m * step;
+  return 10 * step;
+}
+
+function drawChart(days) {
+  const max = niceMax(Math.max(...days.map((d) => d.visitors)));
+  $('visit-grid').replaceChildren(...[max, max / 2, 0].map((v) => {
+    const line = document.createElement('div');
+    line.className = 'visit-gridline';
+    line.dataset.value = number.format(v);
+    return line;
+  }));
+
+  const bars = days.map((d) => {
+    const bar = document.createElement('div');
+    bar.className = 'visit-bar';
+    const fill = document.createElement('span');
+    fill.style.height = `${(d.visitors / max) * 100}%`;
+    if (d.visitors === 0) fill.className = 'is-zero';
+    bar.append(fill);
+    return bar;
+  });
+  $('visit-bars').replaceChildren(...bars);
+
+  // Dates under every seventh bar, counted back from today.
+  $('visit-axis').replaceChildren(...days.map((d, i) => {
+    const label = document.createElement('span');
+    if ((days.length - 1 - i) % 7 === 0) label.textContent = shortDate.format(d.date);
+    return label;
+  }));
+
+  const chart = $('visit-chart');
+  const tip = $('visit-tip');
+  let current = -1;
+  const point = (i) => {
+    current = i;
+    bars.forEach((b, j) => b.classList.toggle('is-active', j === i));
+    if (i < 0) { tip.hidden = true; return; }
+    const d = days[i];
+    const strong = document.createElement('strong');
+    strong.textContent = plural(d.visitors, 'visitor');
+    const sub = document.createElement('span');
+    sub.textContent = `${longDate.format(d.date)} · ${plural(d.views, 'page view')}`;
+    tip.replaceChildren(strong, sub);
+    tip.hidden = false;
+    const box = chart.getBoundingClientRect();
+    const r = bars[i].getBoundingClientRect();
+    const x = r.left + r.width / 2 - box.left;
+    tip.style.left = `${Math.min(Math.max(x, tip.offsetWidth / 2), box.width - tip.offsetWidth / 2)}px`;
+    $('visit-live').textContent = `${longDate.format(d.date)}: ${plural(d.visitors, 'visitor')}, ${plural(d.views, 'page view')}`;
+  };
+
+  // The whole column under the pointer counts, not just the painted bar.
+  chart.addEventListener('pointermove', (e) => {
+    const box = $('visit-bars').getBoundingClientRect();
+    const i = Math.floor(((e.clientX - box.left) / box.width) * days.length);
+    point(Math.min(Math.max(i, 0), days.length - 1));
+  });
+  chart.addEventListener('pointerleave', () => point(-1));
+  chart.addEventListener('focus', () => point(current < 0 ? days.length - 1 : current));
+  chart.addEventListener('blur', () => point(-1));
+  chart.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      point(e.key === 'Home' ? 0 : days.length - 1);
+    } else if (step) {
+      e.preventDefault();
+      point(Math.min(Math.max(current + step, 0), days.length - 1));
+    }
+  });
+}

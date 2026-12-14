@@ -1,6 +1,8 @@
 // Behaviour shared by every page: header search pill and Login button,
-// scroll reveals, and reading the theme manifest the build inlines into pages.
+// scroll reveals, the visit counter, and reading the theme manifest the build
+// inlines into pages.
 
+import { SUPABASE_KEY, SUPABASE_URL } from './config.js';
 import { backendConfigured, pendingEmail, storedAdmin, storedUser } from './backend.js';
 
 export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,6 +56,21 @@ export function initHeader() {
   initLogin();
   initThemeSwitch();
   onceVisible(document.getElementById('site-footer'), (el) => el.classList.add('is-visible'), 0.1);
+  countVisit();
+}
+
+// One page view for the analytics page. The database keeps daily totals only
+// (see the visits migration). Admin pages and automated browsers aren't counted.
+function countVisit() {
+  if (!backendConfigured || navigator.webdriver || location.pathname.includes('/admin/')) return;
+  const send = () => fetch(`${SUPABASE_URL}/rest/v1/rpc/record_visit`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: '{}',
+    keepalive: true,
+  }).catch(() => {});
+  if ('requestIdleCallback' in window) requestIdleCallback(send, { timeout: 3000 });
+  else setTimeout(send, 1000);
 }
 
 /**

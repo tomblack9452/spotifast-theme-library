@@ -2744,6 +2744,7 @@ button {
   border-radius: 8px;
   font-size: 13px;
   line-height: 18px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .report-option:hover {
@@ -5150,4 +5151,56 @@ main.editor-app {
   padding: 22px 24px 24px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
+}
+
+.dl-tiles {
+  margin-bottom: 28px;
+}
+.dl-tiles .stat-tile {
+  background: transparent;
+}
+.dl-top-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dl-top-head .breakdown-title {
+  margin-bottom: 0;
+}
+.dl-top a {
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+.dl-top a:hover {
+  text-decoration-color: currentColor;
+}
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+.seg button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.seg button:hover {
+  color: var(--ink-primary);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
 }

@@ -76,12 +76,32 @@
         </div>
       </section>
 
-      <p class="panel-note chart-note">Visitors are counted once a day, so someone who comes back another day counts again. Admin pages aren't counted.</p>
+      <section class="panel chart-panel" id="downloads" aria-labelledby="downloads-heading" hidden>
+        <h2 class="chart-heading" id="downloads-heading">Downloads</h2>
+        <div class="stat-tiles dl-tiles">
+          <div class="stat-tile"><p class="stat-label">Today</p><p class="stat-value" id="d-today">–</p></div>
+          <div class="stat-tile"><p class="stat-label">Last 7 days</p><p class="stat-value" id="d-week">–</p></div>
+          <div class="stat-tile"><p class="stat-label">Last 30 days</p><p class="stat-value" id="d-month">–</p></div>
+          <div class="stat-tile"><p class="stat-label">All time</p><p class="stat-value" id="d-all">–</p></div>
+        </div>
+        <div class="dl-top-head">
+          <h3 class="breakdown-title" id="dl-top-title">Most downloaded</h3>
+          <div class="seg" role="group" aria-label="Most downloaded over">
+            <button type="button" data-range="all" aria-pressed="true">All time</button>
+            <button type="button" data-range="month" aria-pressed="false">Last 30 days</button>
+          </div>
+        </div>
+        <ol class="breakdown-list dl-top" id="dl-top" aria-labelledby="dl-top-title"></ol>
+        <p class="panel-note breakdown-empty" id="downloads-empty" hidden></p>
+      </section>
+
+      <p class="panel-note chart-note">Downloads are counted once a day per theme for each visitor. Visitors are counted once a day, so someone who comes back another day counts again. Admin pages aren't counted.</p>
     </div>
   </main>
 
 {{> footer}}
 
+  <script type="application/json" id="theme-manifest">{{manifest}}</script>
   <script type="module" src="{{root}}js/analytics-page.js"></script>
 </body>
 </html>

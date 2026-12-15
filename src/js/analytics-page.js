@@ -1,7 +1,9 @@
 // Analytics (/admin/analytics.html): visitors and page views per day, for admins.
 
-import { initHeader, refreshLogin } from './site.js';
+import { initHeader, readManifest, refreshLogin } from './site.js';
 import { backendConfigured, currentSession, getClient, isAdmin } from './backend.js';
+import { loadApprovedThemes, loadStats } from './library.js';
+import { themeHref } from './cards.js';
 
 initHeader();
 
@@ -40,6 +42,8 @@ async function main() {
   }
   show('state-admin');
   render(data || []);
+
+  loadDownloads(client).catch(() => {});
 
   const breakdown = await client.rpc('site_analytics_breakdown', { days: DAYS });
   $('breakdown').hidden = false;
@@ -197,4 +201,87 @@ function drawChart(days) {
       point(Math.min(Math.max(current + step, 0), days.length - 1));
     }
   });
+}
+
+/* ---- downloads ---- */
+
+async function loadDownloads(client) {
+  const builtIn = readManifest();
+  const [daily, stats, uploads] = await Promise.all([
+    client.rpc('site_download_analytics'),
+    loadStats(),
+    loadApprovedThemes(builtIn.map((t) => t.slug)).catch(() => []),
+  ]);
+  const themes = new Map([...builtIn, ...uploads].map((t) => [t.slug, t]));
+  $('downloads').hidden = false;
+
+  // All time, per theme: the public counts.
+  const allTime = stats ? [...stats].map(([slug, s]) => ({ slug, n: s.downloads })) : [];
+  $('d-all').textContent = stats ? number.format(allTime.reduce((t, r) => t + r.n, 0)) : '–';
+
+  // Per day for the last 30 days (only kept that long).
+  let month = [];
+  if (daily.error) {
+    $('downloads-empty').textContent = /site_download_analytics/.test(daily.error.message)
+      ? 'Downloads by day aren’t set up yet: run the latest database migration (npx supabase db push).'
+      : `Couldn’t load downloads by day (${daily.error.message}).`;
+    $('downloads-empty').hidden = false;
+  } else {
+    const rows = daily.data || [];
+    const today = new Date();
+    const since = (days) => {
+      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - (days - 1)));
+      return d.toISOString().slice(0, 10);
+    };
+    const total = (days) => rows.filter((r) => r.day >= since(days)).reduce((t, r) => t + r.downloads, 0);
+    $('d-today').textContent = number.format(total(1));
+    $('d-week').textContent = number.format(total(7));
+    $('d-month').textContent = number.format(total(30));
+    const perTheme = new Map();
+    for (const r of rows) perTheme.set(r.slug, (perTheme.get(r.slug) || 0) + r.downloads);
+    month = [...perTheme].map(([slug, n]) => ({ slug, n }));
+  }
+
+  const lists = { all: allTime, month };
+  const buttons = [...document.querySelectorAll('.seg [data-range]')];
+  const showTop = (range) => {
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === range)));
+    drawTop(lists[range], themes);
+  };
+  buttons.forEach((b) => b.addEventListener('click', () => showTop(b.dataset.range)));
+  showTop('all');
+}
+
+/** The ten most downloaded themes, with a bar each. */
+function drawTop(list, themes) {
+  const top = list.filter((r) => r.n > 0).sort((a, b) => b.n - a.n).slice(0, 10);
+  const max = Math.max(...top.map((r) => r.n), 1);
+  const ol = $('dl-top');
+  if (!top.length) {
+    const li = document.createElement('li');
+    li.className = 'panel-note';
+    li.textContent = 'No downloads yet.';
+    ol.replaceChildren(li);
+    return;
+  }
+  ol.replaceChildren(...top.map((r) => {
+    const t = themes.get(r.slug);
+    const li = document.createElement('li');
+    li.className = 'breakdown-row';
+    const name = document.createElement(t ? 'a' : 'span');
+    name.textContent = t ? t.name : r.slug;
+    if (t) name.href = `../${themeHref(t)}`;
+    const value = document.createElement('span');
+    value.className = 'bd-value';
+    value.textContent = number.format(r.n);
+    const track = document.createElement('span');
+    track.className = 'bd-track';
+    track.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.className = 'bd-fill';
+    fill.style.width = `${(r.n / max) * 100}%`;
+    track.append(fill);
+    li.append(name, value, track);
+    return li;
+  }));
 }

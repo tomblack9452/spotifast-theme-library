@@ -252,5 +252,75 @@
       "retro",
       "vibrant"
     ]
+  },
+  "overcast": {
+    "name": "Overcast",
+    "author": "Reynum",
+    "description": "Cloudy blue-grey with a deep navy accent. Light, but without the glare.",
+    "added": "2026-12-15",
+    "tags": [
+      "muted",
+      "cool"
+    ]
+  },
+  "clay": {
+    "name": "Clay",
+    "author": "Reynum",
+    "description": "Warm terracotta and baked earth with a burnt brick accent.",
+    "added": "2026-12-15",
+    "tags": [
+      "warm",
+      "cozy"
+    ]
+  },
+  "sage": {
+    "name": "Sage",
+    "author": "Reynum",
+    "description": "Soft grey-green with a deep forest accent. Calm and easy on the eyes.",
+    "added": "2026-12-15",
+    "tags": [
+      "nature",
+      "muted"
+    ]
+  },
+  "mauve-hour": {
+    "name": "Mauve Hour",
+    "author": "Reynum",
+    "description": "Dusty lavender with a deep violet accent, like the sky just after sunset.",
+    "added": "2026-12-15",
+    "tags": [
+      "pastel",
+      "cool"
+    ]
+  },
+  "server-room": {
+    "name": "Server Room",
+    "author": "Reynum",
+    "description": "Brushed steel and cool air with a dark teal accent. Clean and techy.",
+    "added": "2026-12-15",
+    "tags": [
+      "cool",
+      "monochrome"
+    ]
+  },
+  "old-photograph": {
+    "name": "Old Photograph",
+    "author": "Reynum",
+    "description": "Faded sepia with a dried-blood red accent. Like a photo you shouldn’t have found.",
+    "added": "2026-12-15",
+    "tags": [
+      "warm",
+      "retro",
+      "muted"
+    ]
+  },
+  "concrete": {
+    "name": "Concrete",
+    "author": "Reynum",
+    "description": "Raw grey concrete with a safety orange accent. Plain, solid and a bit brutalist.",
+    "added": "2026-12-15",
+    "tags": [
+      "monochrome"
+    ]
   }
 }

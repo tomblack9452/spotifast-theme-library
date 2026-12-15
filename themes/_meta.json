@@ -131,5 +131,126 @@
       "warm",
       "cozy"
     ]
+  },
+  "terminal": {
+    "name": "Terminal",
+    "author": "Reynum",
+    "description": "Phosphor green on pure black, like an old command line. Very high contrast.",
+    "added": "2026-12-15",
+    "tags": [
+      "high-contrast",
+      "oled",
+      "retro"
+    ]
+  },
+  "ouija": {
+    "name": "Ouija",
+    "author": "Reynum",
+    "description": "Candlelight orange and bone white on black. Very high contrast, a bit spooky.",
+    "added": "2026-12-15",
+    "tags": [
+      "high-contrast",
+      "oled",
+      "warm"
+    ]
+  },
+  "datasheet": {
+    "name": "Datasheet",
+    "author": "Reynum",
+    "description": "Black on white with an electric blue accent. Sharp and very easy to read.",
+    "added": "2026-12-15",
+    "tags": [
+      "high-contrast",
+      "cool"
+    ]
+  },
+  "autopsy": {
+    "name": "Autopsy",
+    "author": "Reynum",
+    "description": "Clinical white and steel grey with a surgical red accent. High contrast and slightly unsettling.",
+    "added": "2026-12-15",
+    "tags": [
+      "high-contrast",
+      "cool"
+    ]
+  },
+  "ghost-light": {
+    "name": "Ghost Light",
+    "author": "Reynum",
+    "description": "Dusky lilac with a pale mint glow. A soft, pastel take on a haunted house.",
+    "added": "2026-12-15",
+    "tags": [
+      "pastel",
+      "cool"
+    ]
+  },
+  "sleep-mode": {
+    "name": "Sleep Mode",
+    "author": "Reynum",
+    "description": "Dark slate with soft sky blue. Easy on the eyes late at night.",
+    "added": "2026-12-15",
+    "tags": [
+      "pastel",
+      "cool"
+    ]
+  },
+  "pastel-goth": {
+    "name": "Pastel Goth",
+    "author": "Reynum",
+    "description": "Pale lilac with near-black text and a dusty plum-pink accent. Cute but a little creepy.",
+    "added": "2026-12-15",
+    "tags": [
+      "pastel"
+    ]
+  },
+  "clean-room": {
+    "name": "Clean Room",
+    "author": "Reynum",
+    "description": "Soft mint and white with a teal accent, like a lab with the lights on.",
+    "added": "2026-12-15",
+    "tags": [
+      "pastel",
+      "cool"
+    ]
+  },
+  "kernel-panic": {
+    "name": "Kernel Panic",
+    "author": "Reynum",
+    "description": "Deep navy with a hot magenta accent. Loud, techy and a bit glitchy.",
+    "added": "2026-12-15",
+    "tags": [
+      "neon",
+      "vibrant"
+    ]
+  },
+  "beige-box": {
+    "name": "Beige Box",
+    "author": "Reynum",
+    "description": "Old computer case beige with a plain blue accent. Straight out of a 90s office.",
+    "added": "2026-12-15",
+    "tags": [
+      "retro",
+      "warm"
+    ]
+  },
+  "the-fog": {
+    "name": "The Fog",
+    "author": "Reynum",
+    "description": "Grey-green murk with a sickly lantern yellow. Quiet, damp and a bit eerie.",
+    "added": "2026-12-15",
+    "tags": [
+      "muted",
+      "cool"
+    ]
+  },
+  "video-nasty": {
+    "name": "Video Nasty",
+    "author": "Reynum",
+    "description": "Bruised purple-black with a bright red accent, like a worn-out horror tape.",
+    "added": "2026-12-15",
+    "tags": [
+      "retro",
+      "vibrant"
+    ]
   }
 }

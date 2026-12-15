@@ -4,7 +4,7 @@
 // Theme names and other user text only ever reach the page escaped (build) or
 // through textContent / setAttribute (runtime): never parsed as HTML.
 
-import { SWATCH_KEYS, cssVar, isSlug } from './theme-format.js';
+import { SWATCH_KEYS, cssVar, isSlug, themeFileName } from './theme-format.js';
 import { cssVars, miniMarkup } from './preview.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -20,7 +20,7 @@ export const themeUrl = (slug, root = '') => `${root}theme.html?theme=${encodeUR
 export const themeHref = (theme, root = '') =>
   (theme.source === 'repo' ? `${root}t/${theme.slug}/` : themeUrl(theme.slug, root));
 
-export const downloadName = (slug) => `${slug}.json`;
+export const downloadName = (theme) => themeFileName(theme.name, theme.slug);
 
 const swatchStrip = () =>
   `<div class="theme-swatch" aria-hidden="true">${SWATCH_KEYS.map((k) => `<i style="background:var(${cssVar(k)})"></i>`).join('')}</div>`;
@@ -71,7 +71,7 @@ export function cardHTML(theme, { root = '' } = {}) {
   </div>
 ${author}  <p class="theme-stats is-loading">${stat('likes', HEART_SVG)}${stat('downloads', DOWNLOAD_SVG)}</p>
   </div>
-  <a class="btn-card-download" href="${file}" download="${downloadName(theme.slug)}" data-download="${theme.slug}" aria-label="Download ${name}">Download</a>
+  <a class="btn-card-download" href="${file}" download="${escapeHtml(downloadName(theme))}" data-download="${theme.slug}" aria-label="Download ${name}">Download</a>
 </article>`;
 }
 

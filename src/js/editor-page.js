@@ -13,7 +13,7 @@ import { showInstallHint } from './download-hint.js';
 import { initHeader, readManifest } from './site.js';
 import { createPreview } from './preview.js';
 import {
-  DEFAULTS, THEME_KEYS, isHex, parseHex, resolvePalette, serializeTheme, slugify, validateName, validateThemeBytes,
+  DEFAULTS, THEME_KEYS, isHex, parseHex, resolvePalette, serializeTheme, themeFileName, validateName, validateThemeBytes,
   validateThemeObject,
 } from './theme-format.js';
 import { loadApprovedThemes } from './library.js';
@@ -632,7 +632,7 @@ function startFrom(t) {
 
 // --- output ---
 
-const fileName = () => `${slugify(name) || 'my-theme'}.json`;
+const fileName = () => themeFileName(name);
 
 function download() {
   const url = URL.createObjectURL(new Blob([serializeTheme(theme())], { type: 'application/json' }));

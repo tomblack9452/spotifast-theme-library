@@ -14,7 +14,7 @@ import { initAccount } from './account.js';
 import { loadMyUploads } from './my-uploads.js';
 import { initSignIn } from './signin.js';
 import {
-  DESCRIPTION_MAX_LENGTH, MAX_BYTES, MAX_TAGS, TAGS, TAG_LABELS, nameFromSlug, resolvePalette, serializeTheme, slugify,
+  DESCRIPTION_MAX_LENGTH, MAX_BYTES, MAX_TAGS, TAGS, TAG_LABELS, nameFromSlug, resolvePalette, serializeTheme, slugify, themeFileName,
   validateDescription, validateName, validateThemeBytes, validateThemeObject,
 } from './theme-format.js';
 import { renderContrast } from './contrast.js';
@@ -154,7 +154,7 @@ function editorLink(text) {
   return a;
 }
 
-const draftFileName = (name) => `${slugify(name || '') || 'my-theme'}.json`;
+const draftFileName = (name) => themeFileName(name);
 // The editor's theme while it's the chosen file: its file name follows the theme name.
 let draftTheme = null;
 
@@ -265,7 +265,9 @@ async function handleFile(f) {
 
   // Suggest a name from the file name when none is typed yet.
   if (fileCheck.ok && !$('theme-name').value.trim()) {
-    const suggested = nameFromSlug(slugify(f.name.replace(/\.json$/i, '')));
+    // "Blood and Ink.json" keeps its name; "blood-and-ink.json" becomes "Blood And Ink".
+    const base = f.name.replace(/\.json$/i, '').trim();
+    const suggested = /[A-Z ]/.test(base) && validateName(base).ok ? validateName(base).name : nameFromSlug(slugify(base));
     if (suggested) $('theme-name').value = suggested.slice(0, 48);
     updateName();
   }

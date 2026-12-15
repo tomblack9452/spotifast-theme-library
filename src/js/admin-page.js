@@ -427,7 +427,7 @@ function renderReview(t) {
   downloadUrl = URL.createObjectURL(new Blob([serializeTheme(theme)], { type: 'application/json' }));
   const dl = $('review-download');
   dl.href = downloadUrl;
-  dl.download = downloadName(t.slug);
+  dl.download = downloadName(t);
 
   const palette = resolvePalette(theme);
   const low = renderContrast($('review-contrast'), palette);

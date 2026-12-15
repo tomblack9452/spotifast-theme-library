@@ -180,3 +180,13 @@ test('suggestContrast finds the nearest passing colour', async () => {
   // 21:1 is the most there is.
   assert.equal(suggestContrast('#777777', '#777777', 22), null);
 });
+
+test('themeFileName keeps the theme name as typed', async () => {
+  const { themeFileName } = await import('../src/js/theme-format.js');
+  assert.equal(themeFileName('Bone and Ink'), 'Bone and Ink.json');
+  assert.equal(themeFileName('  AC/DC: Live?  '), 'ACDC Live.json');
+  assert.equal(themeFileName('...', 'dots'), 'dots.json');
+  assert.equal(themeFileName('', undefined), 'my-theme.json');
+  assert.equal(themeFileName('con'), 'con theme.json');
+  assert.equal(themeFileName('Café Noir'), 'Café Noir.json');
+});

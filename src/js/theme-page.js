@@ -92,7 +92,7 @@ function render(t) {
 
   const dl = $('d-dl');
   dl.setAttribute('href', /^https?:/.test(t.file) ? t.file : ROOT + t.file);
-  dl.setAttribute('download', downloadName(t.slug));
+  dl.setAttribute('download', downloadName(t));
   dl.setAttribute('aria-label', `Download ${t.name}`);
   const remix = $('d-remix');
   remix.href = `${ROOT}editor.html?from=${encodeURIComponent(t.slug)}`;
@@ -267,7 +267,7 @@ function initStats(t) {
   });
 
   $('d-dl').addEventListener('click', () => {
-    showInstallHint(downloadName(t.slug));
+    showInstallHint(downloadName(t));
     recordDownload(t.slug).then((n) => {
       if (n && counts) { counts = { ...counts, downloads: n }; paint(); }
     });

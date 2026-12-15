@@ -10,15 +10,15 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './config.js';
 import {
   BASES, DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH, SWATCH_KEYS, THEME_KEYS, isHex, isSlug, validateDisplayName,
-  validateTags,
+  themeFileName, validateTags,
 } from './theme-format.js';
 
 const TIMEOUT_MS = 8000;
 const MAX_THEMES = 500;
 
 /** Public download URL of an approved upload. Supabase serves it as an attachment with ?download. */
-const uploadFileUrl = (slug) =>
-  `${SUPABASE_URL}/storage/v1/object/public/themes/${encodeURIComponent(slug)}.json?download=${encodeURIComponent(slug)}.json`;
+const uploadFileUrl = (slug, name) =>
+  `${SUPABASE_URL}/storage/v1/object/public/themes/${encodeURIComponent(slug)}.json?download=${encodeURIComponent(themeFileName(name, slug))}`;
 
 /** A manifest entry for one database row, or null if anything about it is off. */
 function themeFromRow(row) {
@@ -46,7 +46,7 @@ function themeFromRow(row) {
     accent: clean.accent,
     palette: clean,
     swatch: SWATCH_KEYS.map((k) => clean[k]),
-    file: uploadFileUrl(slug),
+    file: uploadFileUrl(slug, name.trim()),
     source: 'upload',
   };
 }

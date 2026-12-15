@@ -60,6 +60,19 @@ export function slugify(name) {
     .replace(/-+$/g, '');
 }
 
+/**
+ * The file name a theme downloads as: its name, as typed, plus .json, because
+ * Spotifast lists themes by file name. Characters that aren't allowed in file
+ * names are dropped; falls back to the slug if nothing is left.
+ */
+export function themeFileName(name, fallback = 'my-theme') {
+  // eslint-disable-next-line no-control-regex
+  let base = String(name || '').replace(/[\u0000-\u001f\u007f\\/:*?"<>|]/g, '').replace(/\s+/g, ' ');
+  base = base.replace(/^[\s.]+|[\s.]+$/g, '');
+  if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(base)) base += ' theme';
+  return `${base || fallback}.json`;
+}
+
 /** Title-case a slug, used when a repo theme has no name in _meta.json. */
 export const nameFromSlug = (slug) =>
   slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');

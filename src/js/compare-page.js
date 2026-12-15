@@ -47,7 +47,7 @@ function choose(side, theme, { push = true } = {}) {
   $(`cmp-${side}-view`).setAttribute('aria-label', `Theme page for ${theme.name}`);
   const dl = $(`cmp-${side}-dl`);
   dl.href = theme.file;
-  dl.download = downloadName(theme.slug);
+  dl.download = downloadName(theme);
   dl.setAttribute('aria-label', `Download ${theme.name}`);
   renderTable();
   if (push) {

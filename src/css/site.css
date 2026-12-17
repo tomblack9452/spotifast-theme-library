@@ -327,6 +327,10 @@ button {
   overflow: hidden;
   clip-path: inset(100% 0 0 0 round 12px);
   transition: clip-path 800ms var(--ease-out-soft);
+  /* Previews off screen aren't styled or painted until they scroll near,
+     which keeps light/dark switching quick on long pages. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 392px;
 }
 
 .theme-card.is-visible .theme-field {
@@ -2297,14 +2301,10 @@ button {
 .d-missing .d-stats {
   display: none;
 }
-.theme-fade,
-.theme-fade *:not(.theme-switch-knob):not(.theme-field) {
-  transition:
-    background-color 300ms ease,
-    color 300ms ease,
-    border-color 300ms ease,
-    fill 300ms ease,
-    stroke 300ms ease !important;
+/* Light and dark mode cross-fade (see initThemeSwitch in site.js). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
 }
 
 /* Theme editor */

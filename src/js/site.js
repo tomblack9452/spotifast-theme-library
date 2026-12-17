@@ -136,16 +136,17 @@ function initThemeSwitch() {
     btn.title = light ? 'Switch to dark mode' : 'Switch to light mode';
   };
   sync();
-  btn.addEventListener('click', () => {
-    // Cross-fade the colours instead of flipping them in one frame.
-    if (!reducedMotion) {
-      root.classList.add('theme-fade');
-      clearTimeout(btn.fadeTimer);
-      btn.fadeTimer = setTimeout(() => root.classList.remove('theme-fade'), 400);
-    }
+  const flip = () => {
     root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
     try { localStorage.setItem(THEME_KEY, root.dataset.theme); } catch { /* private mode */ }
     sync();
+  };
+  btn.addEventListener('click', () => {
+    // Cross-fade two snapshots of the page (one cheap animation on the GPU)
+    // rather than animating the colours of every element. Browsers without
+    // view transitions switch at once.
+    if (!reducedMotion && document.startViewTransition) document.startViewTransition(flip);
+    else flip();
   });
   const system = matchMedia('(prefers-color-scheme: light)');
   system.addEventListener('change', (e) => {

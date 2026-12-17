@@ -1,4 +1,5 @@
-// Analytics (/admin/analytics.html): visitors and page views per day, for admins.
+// Analytics (/admin/analytics.html), for admins: visitors per day, what they use,
+// where they come from, downloads, theme page views and searches.
 
 import { initHeader, readManifest, refreshLogin } from './site.js';
 import { backendConfigured, currentSession, getClient, isAdmin } from './backend.js';
@@ -43,7 +44,8 @@ async function main() {
   show('state-admin');
   render(data || []);
 
-  loadDownloads(client).catch(() => {});
+  const downloads = loadDownloads(client).catch(() => null);
+  loadInsights(client, downloads).catch(() => {});
 
   const breakdown = await client.rpc('site_analytics_breakdown', { days: DAYS });
   $('breakdown').hidden = false;
@@ -65,31 +67,49 @@ function renderBreakdown(rows) {
     list.sort((a, b) => (a.name === 'Other') - (b.name === 'Other') || b.n - a.n);
     const total = list.reduce((t, r) => t + r.n, 0) || 1;
     const top = Math.max(...list.map((r) => r.n), 1);
-    $(`bd-${kind}`).replaceChildren(...list.map((r) => {
-      const li = document.createElement('li');
-      li.className = 'breakdown-row';
-      const name = document.createElement('span');
-      name.textContent = r.name;
-      const value = document.createElement('span');
-      value.className = 'bd-value';
-      value.textContent = number.format(r.n);
-      const share = document.createElement('small');
-      share.textContent = `${Math.round((r.n / total) * 100)}%`;
-      value.append(share);
-      const track = document.createElement('span');
-      track.className = 'bd-track';
-      track.setAttribute('aria-hidden', 'true');
-      const fill = document.createElement('span');
-      fill.className = 'bd-fill';
-      fill.style.width = `${(r.n / top) * 100}%`;
-      track.append(fill);
-      li.append(name, value, track);
-      return li;
-    }));
+    $(`bd-${kind}`).replaceChildren(...list.map((r) => barRow({
+      label: r.name, value: r.n, note: `${Math.round((r.n / total) * 100)}%`, fraction: r.n / top,
+    })));
   }
   $('breakdown-empty').hidden = true;
   document.querySelector('.breakdown').hidden = false;
 }
+
+/**
+ * One row of a bar list: a label (a link when href is given), the number, an
+ * optional small note after it, and a bar `fraction` of the full width.
+ */
+function barRow({ label, href, value, note, fraction }) {
+  const li = document.createElement('li');
+  li.className = 'breakdown-row';
+  const name = document.createElement(href ? 'a' : 'span');
+  name.textContent = label;
+  if (href) name.href = href;
+  const num = document.createElement('span');
+  num.className = 'bd-value';
+  num.textContent = number.format(value);
+  if (note) {
+    const small = document.createElement('small');
+    small.textContent = note;
+    num.append(small);
+  }
+  const track = document.createElement('span');
+  track.className = 'bd-track';
+  track.setAttribute('aria-hidden', 'true');
+  const fill = document.createElement('span');
+  fill.className = 'bd-fill';
+  fill.style.width = `${Math.max(0, Math.min(1, fraction)) * 100}%`;
+  track.append(fill);
+  li.append(name, num, track);
+  return li;
+}
+
+const emptyRow = (text) => {
+  const li = document.createElement('li');
+  li.className = 'panel-note';
+  li.textContent = text;
+  return li;
+};
 
 function render(rows) {
   // The database's days are UTC dates; fill in the days nobody visited.
@@ -243,6 +263,7 @@ async function loadDownloads(client) {
   }
 
   const lists = { all: allTime, month };
+  const monthBySlug = new Map(month.map((r) => [r.slug, r.n]));
   const buttons = [...document.querySelectorAll('.seg [data-range]')];
   const showTop = (range) => {
     buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === range)));
@@ -250,38 +271,96 @@ async function loadDownloads(client) {
   };
   buttons.forEach((b) => b.addEventListener('click', () => showTop(b.dataset.range)));
   showTop('all');
+  return { themes, month: daily.error ? null : monthBySlug };
 }
 
 /** The ten most downloaded themes, with a bar each. */
 function drawTop(list, themes) {
   const top = list.filter((r) => r.n > 0).sort((a, b) => b.n - a.n).slice(0, 10);
   const max = Math.max(...top.map((r) => r.n), 1);
-  const ol = $('dl-top');
   if (!top.length) {
-    const li = document.createElement('li');
-    li.className = 'panel-note';
-    li.textContent = 'No downloads yet.';
-    ol.replaceChildren(li);
+    $('dl-top').replaceChildren(emptyRow('No downloads yet.'));
     return;
   }
-  ol.replaceChildren(...top.map((r) => {
-    const t = themes.get(r.slug);
-    const li = document.createElement('li');
-    li.className = 'breakdown-row';
-    const name = document.createElement(t ? 'a' : 'span');
-    name.textContent = t ? t.name : r.slug;
-    if (t) name.href = `../${themeHref(t)}`;
-    const value = document.createElement('span');
-    value.className = 'bd-value';
-    value.textContent = number.format(r.n);
-    const track = document.createElement('span');
-    track.className = 'bd-track';
-    track.setAttribute('aria-hidden', 'true');
-    const fill = document.createElement('span');
-    fill.className = 'bd-fill';
-    fill.style.width = `${(r.n / max) * 100}%`;
-    track.append(fill);
-    li.append(name, value, track);
-    return li;
-  }));
+  $('dl-top').replaceChildren(...top.map((r) => barRow({ ...themeLabel(r.slug, themes), value: r.n, fraction: r.n / max })));
+}
+
+/** A theme's name and a link to its page, or just the slug for a theme that's gone. */
+function themeLabel(slug, themes) {
+  const t = themes && themes.get(slug);
+  return t ? { label: t.name, href: `../${themeHref(t)}` } : { label: slug };
+}
+
+/* ---- where visitors come from, theme views, searches ---- */
+
+async function loadInsights(client, downloads) {
+  const res = await client.rpc('site_insights', { days: DAYS });
+  for (const id of ['sources', 'views', 'searches']) $(id).hidden = false;
+  if (res.error) {
+    const text = /site_insights/.test(res.error.message)
+      ? 'Not set up yet: run the latest database migration (npx supabase db push).'
+      : `Couldn’t load this (${res.error.message}).`;
+    for (const id of ['sources-empty', 'views-empty', 'searches-empty']) {
+      $(id).textContent = text;
+      $(id).hidden = false;
+    }
+    return;
+  }
+  const data = res.data || {};
+  renderSources(data.sources || []);
+  renderSearches(data.searches || []);
+  renderViews(data.views || [], await downloads);
+}
+
+function renderSources(rows) {
+  const list = rows.map((r) => ({ name: r.source, n: Number(r.visitors) }));
+  // Biggest first, with "Other site" last.
+  list.sort((a, b) => (a.name === 'Other site') - (b.name === 'Other site') || b.n - a.n);
+  if (!list.length) {
+    $('sources-empty').textContent = 'Nothing yet. Where a visitor came from is recorded on their first visit of the day.';
+    $('sources-empty').hidden = false;
+    return;
+  }
+  const total = list.reduce((t, r) => t + r.n, 0) || 1;
+  const top = Math.max(...list.map((r) => r.n), 1);
+  $('src-list').replaceChildren(...list.map((r) => barRow({
+    label: r.name, value: r.n, note: `${Math.round((r.n / total) * 100)}%`, fraction: r.n / top,
+  })));
+}
+
+function renderSearches(rows) {
+  const list = rows.map((r) => ({ term: r.term, n: Number(r.searches), misses: Number(r.misses) }));
+  if (!list.length) {
+    $('searches-empty').textContent = 'No searches yet.';
+    $('searches-empty').hidden = false;
+    return;
+  }
+  document.querySelector('.search-lists').hidden = false;
+  const top = list.slice(0, 10);
+  const topMax = Math.max(...top.map((r) => r.n), 1);
+  $('search-top').replaceChildren(...top.map((r) => barRow({
+    label: r.term, value: r.n, note: r.misses ? `${number.format(r.misses)} found nothing` : '', fraction: r.n / topMax,
+  })));
+  const missed = list.filter((r) => r.misses > 0).sort((a, b) => b.misses - a.misses || a.term.localeCompare(b.term)).slice(0, 10);
+  const missMax = Math.max(...missed.map((r) => r.misses), 1);
+  $('search-miss').replaceChildren(...(missed.length
+    ? missed.map((r) => barRow({ label: r.term, value: r.misses, fraction: r.misses / missMax }))
+    : [emptyRow('Every search found something.')]));
+}
+
+function renderViews(rows, downloads) {
+  const list = rows.map((r) => ({ slug: r.slug, n: Number(r.views) })).slice(0, 10);
+  if (!list.length) {
+    $('views-empty').textContent = 'No theme page views yet.';
+    $('views-empty').hidden = false;
+    return;
+  }
+  const max = Math.max(...list.map((r) => r.n), 1);
+  const month = downloads && downloads.month;
+  $('views-top').replaceChildren(...list.map((r) => barRow({
+    ...themeLabel(r.slug, downloads && downloads.themes),
+    value: r.n,
+    note: month ? plural(month.get(r.slug) || 0, 'download') : '',
+    fraction: r.n / max,
+  })));
 }

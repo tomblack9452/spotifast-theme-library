@@ -7,7 +7,7 @@ import { canReveal, initHeader, onceVisible, readManifest } from './site.js';
 import { hydrateArt, loadCovers } from './preview.js';
 import { createCard, setCardStats, themeHref } from './cards.js';
 import { TAG_LABELS } from './theme-format.js';
-import { loadApprovedThemes, loadStats, statsFor } from './library.js';
+import { loadApprovedThemes, loadStats, recordSearch, statsFor } from './library.js';
 import { showStats, trackDownloads } from './gallery.js';
 
 initHeader();
@@ -248,12 +248,26 @@ function update({ announce = true, animate = true, keepPage = false } = {}) {
   if (!keepPage) syncPageParam();
   empty.classList.toggle('is-shown', visible === 0);
   if (before) glide(before);
+  countSearch(query, visible > 0);
   // "Show all themes" under the grid, while a search or filter hides some.
   const filtered = Boolean(query || base !== 'all' || tag);
   if (viewAll) viewAll.parentElement.hidden = !filtered;
   if (announce) {
     status.textContent = filtered ? `${visible} ${visible === 1 ? 'theme' : 'themes'} found${pages > 1 ? `, page 1 of ${pages}` : ''}` : '';
   }
+}
+
+// A search is counted once the visitor stops typing for a moment, so "h",
+// "ho", "hor"... on the way to "horror" don't all count.
+let searchTimer = 0;
+let lastSearch = '';
+function countSearch(query, matched) {
+  clearTimeout(searchTimer);
+  if (query.length < 2 || query === lastSearch) return;
+  searchTimer = setTimeout(() => {
+    lastSearch = query;
+    recordSearch(query, matched);
+  }, 1500);
 }
 
 function setTag(value) {

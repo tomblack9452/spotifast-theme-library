@@ -76,6 +76,12 @@
         </div>
       </section>
 
+      <section class="panel chart-panel" id="sources" aria-labelledby="sources-heading" hidden>
+        <h2 class="chart-heading" id="sources-heading">Where visitors come from, last 30 days</h2>
+        <p class="panel-note breakdown-empty" id="sources-empty" hidden></p>
+        <ul class="breakdown-list" id="src-list" aria-labelledby="sources-heading"></ul>
+      </section>
+
       <section class="panel chart-panel" id="downloads" aria-labelledby="downloads-heading" hidden>
         <h2 class="chart-heading" id="downloads-heading">Downloads</h2>
         <div class="stat-tiles dl-tiles">
@@ -95,7 +101,23 @@
         <p class="panel-note breakdown-empty" id="downloads-empty" hidden></p>
       </section>
 
-      <p class="panel-note chart-note">Downloads are counted once a day per theme for each visitor. Visitors are counted once a day, so someone who comes back another day counts again. Admin pages aren't counted.</p>
+      <section class="panel chart-panel" id="views" aria-labelledby="views-heading" hidden>
+        <h2 class="chart-heading" id="views-heading">Most viewed themes, last 30 days</h2>
+        <p class="panel-note views-note">Views of each theme’s page, with its downloads over the same 30 days. Downloads straight from the library’s cards count too, so a theme can have more downloads than views.</p>
+        <p class="panel-note breakdown-empty" id="views-empty" hidden></p>
+        <ol class="breakdown-list" id="views-top" aria-labelledby="views-heading"></ol>
+      </section>
+
+      <section class="panel chart-panel" id="searches" aria-labelledby="searches-heading" hidden>
+        <h2 class="chart-heading" id="searches-heading">Searches, last 30 days</h2>
+        <p class="panel-note breakdown-empty" id="searches-empty" hidden></p>
+        <div class="breakdown search-lists" hidden>
+          <div><h3 class="breakdown-title" id="search-top-title">Most searched</h3><ul class="breakdown-list" id="search-top" aria-labelledby="search-top-title"></ul></div>
+          <div><h3 class="breakdown-title" id="search-miss-title">Found nothing</h3><ul class="breakdown-list" id="search-miss" aria-labelledby="search-miss-title"></ul></div>
+        </div>
+      </section>
+
+      <p class="panel-note chart-note">Visitors are counted once a day, so someone who comes back another day counts again. Downloads, theme views and searches are counted once a day per visitor for each theme or search. Admin pages aren't counted.</p>
     </div>
   </main>
 

@@ -159,6 +159,22 @@ export function loadStats() {
 /** Counts for one theme from loaded stats: zeros when it has none yet, null when stats are unavailable. */
 export const statsFor = (map, slug) => (map ? map.get(slug) || { likes: 0, downloads: 0, recent: 0 } : null);
 
+/** Count a theme page view for the analytics page: once a day per visitor per theme. */
+export function recordThemeView(slug) {
+  if (!SUPABASE_URL || !SUPABASE_KEY || !isSlug(slug) || navigator.webdriver) return;
+  rest('rpc/record_theme_view', { method: 'POST', body: { theme_slug: slug }, keepalive: true }).catch(() => {});
+}
+
+/**
+ * Count a search for the analytics page: what was typed (tidied again in the
+ * database) and whether any theme matched. Once a day per visitor per term.
+ */
+export function recordSearch(term, matched) {
+  if (!SUPABASE_URL || !SUPABASE_KEY || navigator.webdriver) return;
+  rest('rpc/record_search', { method: 'POST', body: { term: String(term).slice(0, 60), matched }, keepalive: true })
+    .catch(() => {});
+}
+
 /**
  * Count a download. The database counts each visitor once a day per theme, so
  * this resolves to the new total, or null when it did not count (or failed).

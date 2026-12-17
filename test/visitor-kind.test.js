@@ -22,3 +22,17 @@ test('visitorKind sorts common user agents', () => {
     assert.deepEqual(visitorKind(ua, touch), { browser, device, os }, ua);
   }
 });
+
+test('visitSource names the site a visitor came from', async () => {
+  const { visitSource } = await import('../src/js/visitor-kind.js');
+  const own = 'spotifast-themes.tomblack.online';
+  const cases = [
+    ['https://www.reddit.com/', 'Reddit'], ['https://old.reddit.com/r/truespotify/', 'Reddit'],
+    ['https://www.google.co.uk/', 'Google'], ['android-app://com.google.android.gm/', 'Google'],
+    ['https://github.com/', 'GitHub'], ['https://t.co/abc', 'X'], ['https://spotifast.rocks/', 'Spotifast'],
+    ['https://duckduckgo.com/', 'DuckDuckGo'], ['https://someblog.example/', 'Other site'],
+    ['https://notreddit.com/', 'Other site'], ['', ''], ['not a url', ''],
+    [`https://${own}/t/katsu/`, ''],
+  ];
+  for (const [ref, want] of cases) assert.equal(visitSource(ref, own), want, ref);
+});

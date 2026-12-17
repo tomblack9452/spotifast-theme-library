@@ -9,7 +9,7 @@ import { showInstallHint } from './download-hint.js';
 import { createPreview } from './preview.js';
 import { renderPalette } from './palette.js';
 import { downloadName, fullCount, profileUrl, themeHref } from './cards.js';
-import { loadApprovedThemes, loadStats, recordDownload, statsFor } from './library.js';
+import { loadApprovedThemes, loadStats, recordDownload, recordThemeView, statsFor } from './library.js';
 import {
   REPORT_REASONS, backendConfigured, hasOpenReport, hasSession, isLiked, reportTheme, setLiked, setReturnTo, storedUser,
 } from './backend.js';
@@ -57,6 +57,7 @@ function renderMissing() {
 }
 
 function render(t) {
+  recordThemeView(t.slug);
   const p = t.palette;
   document.title = `${t.name} — spotifast themes`;
   $('d-name').textContent = t.name;

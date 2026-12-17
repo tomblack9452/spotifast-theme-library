@@ -5170,15 +5170,6 @@ main.editor-app {
 .dl-top-head .breakdown-title {
   margin-bottom: 0;
 }
-.dl-top a {
-  color: var(--ink-primary);
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 3px;
-}
-.dl-top a:hover {
-  text-decoration-color: currentColor;
-}
 .seg {
   display: inline-flex;
   gap: 2px;
@@ -5212,4 +5203,27 @@ main.editor-app {
 .queue-held {
   color: var(--ink-warn);
   font-size: 13px;
+}
+
+@media (min-width: 761px) {
+  .search-lists {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.views-note {
+  margin: -8px 0 16px;
+  text-align: left;
+}
+.breakdown-row a {
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.breakdown-row a:hover {
+  text-decoration-color: currentColor;
+}
+.breakdown-row > span:first-child {
+  overflow-wrap: anywhere;
 }

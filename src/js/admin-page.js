@@ -26,7 +26,7 @@ const STATES = ['state-loading', 'state-off', 'state-signed-out', 'state-not-adm
 const show = (id) => STATES.forEach((s) => { $(s).hidden = s !== id; });
 
 const ROOT = '../';
-const COLUMNS = 'id, slug, name, base, colors, palette, file_size, status, review_note, author_name, created_at, reviewed_at';
+const COLUMNS = 'id, slug, name, base, colors, palette, file_size, status, review_note, author_name, created_at, reviewed_at, validation';
 // With the description, once the stats_descriptions migration has run, and
 // waiting updates once the theme_updates one has.
 const COLUMNS_FULL = `${COLUMNS}, description`;
@@ -281,6 +281,18 @@ function renderQueue() {
   $('queue-list').replaceChildren(...list.map(filter === 'reports' ? reportItem : queueItem));
 }
 
+const HELD_FIELD = { name: 'name', description: 'description', author: 'display name' };
+
+/** Why the word check held this upload back for review, or ''. */
+function heldFor(t) {
+  const v = reviewingUpdate(t) ? t.revision && t.revision.validation : t.status === 'pending' && t.validation;
+  const flags = v && Array.isArray(v.flags) ? v.flags : [];
+  if (!flags.length) return '';
+  return 'Held: ' + flags.map((f) => (HELD_FIELD[f.field]
+    ? `${HELD_FIELD[f.field]} has ${f.word === 'a link' ? 'a link' : `“${f.word}”`}`
+    : f.word)).join('; ');
+}
+
 function queueItem(t) {
   const li = document.createElement('li');
   li.className = 'mine-item queue-item';
@@ -303,6 +315,13 @@ function queueItem(t) {
   const meta = document.createElement('span');
   meta.textContent = `@${t.author_name || 'unknown'} · ${formatDate(t.created_at)}`;
   text.append(nm, meta);
+  const why = heldFor(t);
+  if (why) {
+    const held = document.createElement('span');
+    held.className = 'queue-held';
+    held.textContent = why;
+    text.append(held);
+  }
 
   const pill = document.createElement('span');
   pill.className = `status-pill status-${reviewingUpdate(t) ? 'pending' : t.status}`;

@@ -52,6 +52,8 @@ export function createStore() {
 
   return {
     siteUrl,
+    // Uploads with nothing flagged go live without review. AUTO_PUBLISH=off sends everything to the queue.
+    autoPublish: (Deno.env.get('AUTO_PUBLISH') || '').toLowerCase() !== 'off',
 
     /**
      * Where to send review emails for a user: { email, username, wants }, or
@@ -111,6 +113,15 @@ export function createStore() {
       const { count, error } = await service.from('themes').select('id', { count: 'exact', head: true }).eq('slug', slug);
       if (error) throw error;
       return count > 0;
+    },
+
+    /** Themes the user has uploaded in the last 24 hours, published or not. */
+    async countRecent(userId) {
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const { count, error } = await service.from('themes').select('id', { count: 'exact', head: true })
+        .eq('owner_id', userId).gte('created_at', since);
+      if (error) throw error;
+      return count || 0;
     },
 
     async countPending(userId) {

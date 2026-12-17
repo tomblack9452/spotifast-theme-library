@@ -290,6 +290,7 @@ Function settings (`supabase secrets set`):
 | --- | --- |
 | `SITE_URL` | Deployed site address. Uploads cannot reuse a name already in `themes/`. |
 | `ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the functions. Empty allows any. |
+| `AUTO_PUBLISH` | Optional. Uploads whose name, description and author name pass the word check go live without review. Set to `off` to send every upload to the review queue. |
 | `RESEND_API_KEY` | Optional. A [Resend](https://resend.com) API key, for the emails to uploaders when their theme is reviewed. Without it, no review emails are sent. |
 | `EMAIL_FROM` | Optional, needed with `RESEND_API_KEY`. The sender, on a domain verified in Resend, for example `Spotifast Themes <themes@tomblack.online>`. |
 

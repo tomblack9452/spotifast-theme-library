@@ -5204,3 +5204,12 @@ main.editor-app {
   background: var(--bg-hover);
   color: var(--ink-primary);
 }
+
+.word-note {
+  margin: 0 0 16px;
+}
+
+.queue-held {
+  color: var(--ink-warn);
+  font-size: 13px;
+}

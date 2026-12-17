@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  MAX_PENDING, PRIVATE_BUCKET, PUBLIC_BUCKET, corsHeaders, handleManage, handleUpload,
+  AUTO_PUBLISH_PER_DAY, MAX_PENDING, PRIVATE_BUCKET, PUBLIC_BUCKET, corsHeaders, handleManage, handleUpload,
 } from '../supabase/functions/_shared/handlers.js';
 
 const USERS = {
@@ -17,15 +17,16 @@ const USERS = {
   'tok-new': { id: 'aaaaaaaa-0000-0000-0000-000000000004', username: null }, // signed in with Google/email, no name yet
 };
 
-function fakeStore({ reserved = [], failUpload = false, mail = true, optedOut = [], failMail = false } = {}) {
+function fakeStore({ reserved = [], failUpload = false, mail = true, optedOut = [], failMail = false, autoPublish = false } = {}) {
   const themes = new Map();
   const files = new Map(); // "bucket/path" -> Uint8Array
   let n = 0;
   const userOf = (token) => USERS[token] || null;
   const sent = [];
   return {
-    themes, files, sent,
+    themes, files, sent, autoPublish,
     siteUrl: 'https://themes.test',
+    async countRecent(owner) { return [...themes.values()].filter((t) => t.owner_id === owner).length; },
     async reviewContact(id) {
       const u = Object.values(USERS).find((x) => x.id === id);
       return u && { email: `${u.username || 'new'}@mail.test`, username: u.username, wants: !optedOut.includes(id) };
@@ -238,6 +239,94 @@ test('upload: storage failure leaves no row behind', async () => {
   const r = await call(handleUpload, uploadReq(), store);
   assert.equal(r.status, 500);
   assert.equal(store.themes.size, 0);
+});
+
+/* ---------- word check and auto-publish ---------- */
+
+test('auto-publish: a clean upload goes live at once', async () => {
+  const store = fakeStore({ autoPublish: true });
+  const r = await call(handleUpload, uploadReq({ name: 'Kill The Lights', description: 'Blood red and gore, a horror theme.' }), store);
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.theme.status, 'approved');
+  assert.deepEqual(r.body.review, []);
+  const row = store.themes.get(r.body.theme.id);
+  assert.equal(row.status, 'approved');
+  assert.deepEqual(store.files.get(`${PUBLIC_BUCKET}/kill-the-lights.json`), store.files.get(`${PRIVATE_BUCKET}/${row.id}.json`));
+});
+
+test('auto-publish: swearing waits for review, slurs are refused', async () => {
+  const store = fakeStore({ autoPublish: true });
+  const r = await call(handleUpload, uploadReq({ name: 'Night Shift', description: 'Bloody f.u.c.k.i.n.g dark' }), store);
+  assert.equal(r.status, 201);
+  assert.equal(r.body.theme.status, 'pending');
+  assert.equal(r.body.review[0].field, 'description');
+  const row = store.themes.get(r.body.theme.id);
+  assert.equal(row.validation.flags[0].level, 'review');
+  assert.ok(![...store.files.keys()].some((k) => k.startsWith(`${PUBLIC_BUCKET}/`)), 'nothing public before review');
+
+  const bad = await call(handleUpload, uploadReq({ name: 'R3tard Mode' }), store);
+  assert.equal(bad.status, 422);
+  assert.equal(bad.body.errors[0].field, 'name');
+  assert.match(bad.body.errors[0].message, /isn't allowed/);
+  assert.equal(store.themes.size, 1, 'nothing stored for a refused upload');
+});
+
+test('auto-publish: lots of uploads in a day go to review', async () => {
+  const store = fakeStore({ autoPublish: true });
+  const statuses = [];
+  for (let i = 0; i < AUTO_PUBLISH_PER_DAY + 1; i++) {
+    statuses.push((await call(handleUpload, uploadReq({ name: `Theme ${i}` }), store)).body.theme.status);
+  }
+  assert.deepEqual(statuses, [...Array(AUTO_PUBLISH_PER_DAY).fill('approved'), 'pending']);
+});
+
+test('auto-publish: clean updates go live, flagged ones wait, rejected themes go back to review', async () => {
+  const store = fakeStore({ autoPublish: true });
+  const id = (await call(handleUpload, uploadReq({ name: 'Neon' }), store)).body.theme.id;
+  const r = await call(handleUpload, uploadReq({ replace: id, file: NEW, description: 'Brighter' }), store);
+  assert.equal(r.body.theme.update, 'published');
+  assert.equal(store.themes.get(id).palette.accent, '#00ff88');
+  assert.equal(store.themes.get(id).revision, null);
+  assert.match(new TextDecoder().decode(store.files.get(`${PUBLIC_BUCKET}/neon.json`)), /00ff88/);
+
+  const flagged = await call(handleUpload, uploadReq({ replace: id, file: null, description: 'Naked neon' }), store);
+  assert.equal(flagged.body.theme.update, 'pending');
+  assert.equal(store.themes.get(id).revision.description, 'Naked neon');
+  assert.equal(store.themes.get(id).description, 'Brighter');
+
+  await call(handleManage, manageReq({ id, action: 'reject' }), store);
+  const again = await call(handleUpload, uploadReq({ replace: id, file: GOOD, description: 'Clean now' }), store);
+  assert.equal(again.body.theme.status, 'pending', 'an admin turned it down, so an admin looks again');
+});
+
+test('auto-publish: a bad display name blocks the upload', async () => {
+  const store = fakeStore({ autoPublish: true });
+  USERS['tok-rude'] = { id: 'cccccccc-0000-0000-0000-000000000009', username: 'kike99' };
+  const r = await call(handleUpload, uploadReq({ token: 'tok-rude' }), store);
+  delete USERS['tok-rude'];
+  assert.equal(r.status, 422);
+  assert.equal(r.body.errors[0].field, 'author');
+});
+
+test('word check: catches disguises without flagging innocent words', async () => {
+  const { checkText } = await import('../src/js/text-check.js');
+  for (const ok of ['Scunthorpe', 'Cocktail Hour', 'Assassin', 'Bob', 'Spicy', 'Shiitake', 'Grapes', 'Therapist',
+    'Snigger', 'Fire Retardant', 'Classic', 'Kill the Lights', 'Blood Slab', 'Demon Core', 'Pass Go', 'Analysis']) {
+    assert.equal(checkText(ok), null, ok);
+  }
+  for (const [text, level] of [['f.u.c.k', 'review'], ['fvck', 'review'], ['sh1t', 'review'], ['fuuuuck', 'review'],
+    ['Motherfucker', 'review'], ['bullshit', 'review'], ['Moby Dick', 'review'], ['see www.spam.com', 'review'],
+    ['N1gger', 'block'], ['kill yourself', 'block'], ['Retarded', 'block'], ['Spics', 'block']]) {
+    assert.equal(checkText(text)?.level, level, text);
+  }
+});
+
+test('edge functions use the same word check as the site', async () => {
+  const [a, b] = await Promise.all([
+    readFile(new URL('../src/js/text-check.js', import.meta.url), 'utf8'),
+    readFile(new URL('../supabase/functions/_shared/text-check.js', import.meta.url), 'utf8'),
+  ]);
+  assert.equal(b, a, 'supabase/functions/_shared/text-check.js is stale: run npm run sync');
 });
 
 /* ---------- manage-theme ---------- */

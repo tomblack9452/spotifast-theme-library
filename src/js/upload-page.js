@@ -21,6 +21,8 @@ import { renderContrast } from './contrast.js';
 import { foldContrast } from './checks.js';
 import { saveDraft, takeDraft } from './editor-draft.js';
 import { createPreview } from './preview.js';
+import { checkText } from './text-check.js';
+import { themeUrl } from './cards.js';
 import { renderPalette } from './palette.js';
 
 initHeader();
@@ -115,8 +117,10 @@ function startUpdate(id) {
   document.title = `Update ${row.name} — spotifast themes`;
   $('upload-title').textContent = `Update “${row.name}”`;
   $('upload-lead').textContent = row.status === 'approved'
-    ? 'Change the file, the description, or both. The current version stays up until the update is approved.'
-    : 'Change the file, the description, or both, then send it for review again.';
+    ? 'Change the file, the description, or both. Your changes go live straight away.'
+    : row.status === 'rejected'
+      ? 'Change the file, the description, or both, then send it for review again.'
+      : 'Change the file, the description, or both.';
   const name = $('theme-name');
   name.value = row.name;
   name.readOnly = true;
@@ -128,7 +132,7 @@ function startUpdate(id) {
   setTags(current.tags || row.tags || []);
   $('file-chosen').textContent = 'Keep the current colours';
   $('file-hint').textContent = 'or choose or drop a new .json file to replace them.';
-  $('submit').textContent = row.status === 'approved' ? 'Submit update for review' : 'Resubmit for review';
+  $('submit').textContent = submitLabel();
   $('cancel-update').hidden = false;
   $('editor-aside').replaceChildren('Change the colours in the ', editorLink('theme editor'), '.');
   // Until a new file is chosen, the preview shows the current colours.
@@ -228,6 +232,7 @@ function nameProblems() {
   const n = validateName($('theme-name').value);
   const errors = [...n.errors];
   if (updating) return { ...n, errors }; // the name stays as it is
+  if (n.ok && checkText(n.name)?.level === 'block') errors.push('This name contains a word that isn’t allowed here.');
   if (n.ok && (repoSlugs.has(n.slug) || mine.some((t) => t.slug === n.slug))) {
     errors.push('There is already a theme with this name. Choose another.');
   }
@@ -244,8 +249,52 @@ function updateName() {
 }
 
 function updateSubmit() {
+  const words = updateWordNote();
   $('submit').disabled = !(nameProblems().errors.length === 0 && fileCheck && fileCheck.ok
-    && validateDescription($('theme-description').value).ok);
+    && validateDescription($('theme-description').value).ok && words !== 'block');
+}
+
+function submitLabel() {
+  if (!updating) return 'Publish theme';
+  if (updating.status === 'approved') return 'Publish update';
+  return updating.status === 'rejected' ? 'Resubmit for review' : 'Publish theme';
+}
+
+/**
+ * The same word check the server runs. Rude words mean a reviewer looks first;
+ * slurs and the like can't be sent at all. Returns the worst level found.
+ */
+function updateWordNote() {
+  const note = $('word-note');
+  const fields = [
+    ['name', updating ? '' : $('theme-name').value, 'name'],
+    ['description', $('theme-description').value, 'description'],
+    ['author', profile && profile.username, 'display name'],
+  ];
+  let level = null;
+  let text = '';
+  for (const [, value, label] of fields) {
+    const hit = checkText(value);
+    if (!hit) continue;
+    if (hit.level === 'block') {
+      level = 'block';
+      if (label === 'name') { text = ''; break; } // shown under the name field
+      text = label === 'display name'
+        ? 'Your display name contains a word that isn’t allowed here. Change it on your profile to upload themes.'
+        : `The ${label} contains a word that isn’t allowed here. Please reword it.`;
+      break;
+    }
+    if (!level) {
+      level = 'review';
+      text = hit.word === 'a link'
+        ? `The ${label} has a link in it, so a reviewer will check your theme before it goes live.`
+        : `The ${label} contains “${hit.word}”, so a reviewer will check your theme before it goes live.`;
+    }
+  }
+  note.textContent = text;
+  note.hidden = !text;
+  note.className = level === 'block' ? 'field-error word-note' : 'field-hint word-note';
+  return level;
 }
 
 let chosenFile = null;
@@ -363,12 +412,15 @@ async function submit() {
   if (file && !(updating && fileCheck && fileCheck.current)) form.set('file', file);
   const res = await callFunction('upload-theme', form, token);
 
-  btn.textContent = updating ? (updating.status === 'approved' ? 'Submit update for review' : 'Resubmit for review') : 'Submit for review';
+  btn.textContent = submitLabel();
   if (res.ok && updating) {
-    const live = updating.status === 'approved';
+    const t = res.data.theme;
+    const live = t.update === 'published' || (t.status === 'approved' && !t.update && updating.status !== 'approved');
     setStatus(live
-      ? `Update sent. “${updating.name}” stays as it is in the library until the update is approved. Follow it on `
-      : `Sent. “${updating.name}” is waiting for review again. Follow it on `, 'ok');
+      ? `Done. The new version of “${updating.name}” is live. See it on `
+      : updating.status === 'approved'
+        ? `Update sent. “${updating.name}” stays as it is in the library until a reviewer approves the update. Follow it on `
+        : `Sent. “${updating.name}” is waiting for review. Follow it on `, 'ok');
     const link = document.createElement('a');
     link.href = 'profile.html#uploads';
     link.textContent = 'your profile';
@@ -379,11 +431,17 @@ async function submit() {
   }
   if (res.ok) {
     const t = res.data.theme;
-    setStatus(`Submitted. “${t.name}” is waiting for review. Follow it on `, 'ok');
     const link = document.createElement('a');
-    link.href = 'profile.html';
-    link.textContent = 'your profile';
-    $('form-status').append(link, '.');
+    if (t.status === 'approved') {
+      setStatus(`Published. “${t.name}” is live in the library. `, 'ok');
+      link.href = themeUrl(t.slug);
+      link.textContent = 'See your theme';
+    } else {
+      setStatus(`Submitted. “${t.name}” is waiting for a reviewer. Follow it on `, 'ok');
+      link.href = 'profile.html';
+      link.textContent = 'your profile';
+    }
+    $('form-status').append(link, t.status === 'approved' ? '' : '.');
     $('upload-form').reset();
     setTags([]);
     updateDescription();

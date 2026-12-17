@@ -10,8 +10,11 @@ import {
   validateThemeObject,
 } from './theme-format.js';
 import { emailKind, reviewEmail } from './email.js';
+import { checkFields } from './text-check.js';
 
 export const MAX_PENDING = 10;
+// Uploads a day that can go live without review; more wait for an admin.
+export const AUTO_PUBLISH_PER_DAY = 5;
 export const PRIVATE_BUCKET = 'theme-uploads';
 export const PUBLIC_BUCKET = 'themes';
 const MAX_UPLOAD_BODY = 256 * 1024; // the 64 KiB file plus multipart overhead
@@ -117,6 +120,7 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
   const tags = readTags(form, errors);
   const result = await readFile(form, errors, { required: true });
 
+  const words = wordCheck({ name: name.name, description: description.description, author: user.username }, errors);
   const warnings = result ? result.warnings : [];
   if (errors.length) return [422, { ok: false, error: 'The theme did not pass validation.', errors, warnings }];
 
@@ -146,7 +150,7 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
       colors: theme.colors,
       palette: resolvePalette(theme),
       file_size: bytes.byteLength,
-      validation: { warnings },
+      validation: { warnings, ...(words.flags.length ? { flags: words.flags } : {}) },
       owner_id: user.id,
       author_name: user.username,
     });
@@ -164,8 +168,47 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
     return [500, { ok: false, error: 'Could not store the file. Nothing was saved; please try again.' }];
   }
 
-  return [201, { ok: true, theme: { id: row.id, slug: name.slug, name: name.name, status: 'pending' }, warnings }];
+  // Nothing flagged: live straight away, unless they've already uploaded a lot today.
+  let review = store.autoPublish ? words.flags : [{ field: 'all', level: 'review', word: 'auto-publish is off' }];
+  if (!review.length && store.countRecent && await store.countRecent(user.id) > AUTO_PUBLISH_PER_DAY) {
+    review = [{ field: 'uploads', level: 'review', word: `more than ${AUTO_PUBLISH_PER_DAY} uploads today` }];
+    await store.updateThemeAsService(row.id, { validation: { warnings, flags: review } }).catch((e) => console.error(e));
+  }
+  const status = review.length ? 'pending' : await publish(store, row.id, name.slug, bytes);
+  return [201, { ok: true, theme: { id: row.id, slug: name.slug, name: name.name, status }, warnings, review }];
 });
+
+/**
+ * Put an upload live without review: copy the file to the public bucket, then
+ * mark it approved. Resolves to the status it ended up with; on any failure the
+ * theme just stays pending for an admin.
+ */
+async function publish(store, id, slug, bytes) {
+  try {
+    await store.uploadFile(PUBLIC_BUCKET, `${slug}.json`, bytes, { upsert: true });
+    await store.setStatusAsService(id, 'approved');
+    return 'approved';
+  } catch (e) {
+    console.error('Auto-publish failed, left for review', e);
+    await store.removeFile(PUBLIC_BUCKET, `${slug}.json`).catch(() => {});
+    return 'pending';
+  }
+}
+
+const FIELD_WORDS = { name: 'The name', description: 'The description', author: 'Your display name' };
+
+/**
+ * Check the uploader's words. A blocked word becomes an error on its field;
+ * anything milder comes back in flags, and the theme waits for review.
+ */
+function wordCheck(fields, errors) {
+  const { flags } = checkFields(fields);
+  for (const f of flags.filter((x) => x.level === 'block')) {
+    const fix = f.field === 'author' ? 'Change it on your profile, then try again.' : 'Please reword it.';
+    errors.push({ field: f.field, path: '', message: `${FIELD_WORDS[f.field]} contains a word that isn't allowed here. ${fix}` });
+  }
+  return { flags: flags.filter((x) => x.level !== 'block') };
+}
 
 /** The form's description, checked; problems go into `errors`. */
 function readDescription(form, errors) {
@@ -226,6 +269,7 @@ async function replaceTheme(form, store, user, id) {
   // Tags are only changed when the form sends them (an older page may not).
   const tags = form.get('tags') == null ? (row.revision && row.revision.tags) || row.tags || [] : readTags(form, errors);
   const result = await readFile(form, errors, { required: false });
+  const words = wordCheck({ name: row.name, description: description.description, author: user.username }, errors);
   const warnings = result ? result.warnings : [];
   if (errors.length) return [422, { ok: false, error: 'The theme did not pass validation.', errors, warnings }];
 
@@ -250,17 +294,28 @@ async function replaceTheme(form, store, user, id) {
     file_size: bytes.byteLength,
     description: text,
     ...('tags' in row ? { tags } : {}), // before the tags migration, there is no column
-    validation: { warnings: checked.warnings },
+    validation: { warnings: checked.warnings, ...(words.flags.length ? { flags: words.flags } : {}) },
   };
+  const review = store.autoPublish ? words.flags : [{ field: 'all', level: 'review', word: 'auto-publish is off' }];
 
   if (row.status === 'approved') {
     if (row.base === theme.base && sameColors(row.colors, theme.colors) && (row.description || null) === text
       && sameList(row.tags, tags)) {
       return [400, { ok: false, error: 'Nothing has changed. Choose a new file or edit the description.' }];
     }
+    if (!review.length) {
+      // Nothing to check: the new version replaces the live one now.
+      await store.uploadFile(PUBLIC_BUCKET, `${row.slug}.json`, bytes, { upsert: true });
+      await store.uploadFile(PRIVATE_BUCKET, `${row.id}.json`, bytes, { upsert: true });
+      await store.updateThemeAsService(row.id, {
+        ...fields, revision: null, revision_note: null, revised_at: new Date().toISOString(),
+      });
+      await store.removeFile(PRIVATE_BUCKET, `${row.id}.next.json`).catch(() => {});
+      return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: 'approved', update: 'published' }, warnings: checked.warnings, review }];
+    }
     await store.uploadFile(PRIVATE_BUCKET, `${row.id}.next.json`, bytes, { upsert: true });
     await store.updateThemeAsService(row.id, { revision: { ...fields, submitted_at: new Date().toISOString() }, revision_note: null });
-    return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: 'approved', update: 'pending' }, warnings: checked.warnings }];
+    return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: 'approved', update: 'pending' }, warnings: checked.warnings, review }];
   }
 
   if (row.status === 'rejected' && await store.countPending(user.id) >= MAX_PENDING) {
@@ -268,7 +323,9 @@ async function replaceTheme(form, store, user, id) {
   }
   await store.uploadFile(PRIVATE_BUCKET, `${row.id}.json`, bytes, { upsert: true });
   await store.updateThemeAsService(row.id, { ...fields, status: 'pending', review_note: null, revision: null, revision_note: null });
-  return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status: 'pending' }, warnings: checked.warnings }];
+  // A theme an admin turned down goes back to them; otherwise a clean resubmit goes live.
+  const status = row.status === 'rejected' || review.length ? 'pending' : await publish(store, row.id, row.slug, bytes);
+  return [200, { ok: true, theme: { id: row.id, slug: row.slug, name: row.name, status }, warnings: checked.warnings, review }];
 }
 
 /**

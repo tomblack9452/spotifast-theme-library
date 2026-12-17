@@ -322,5 +322,14 @@
     "tags": [
       "monochrome"
     ]
+  },
+  "nothin-but-enemies": {
+    "name": "Nothin' but Enemies",
+    "author": "Reynum",
+    "description": "Grimy riveted steel and moss green, taken from the cover of The Real Steel.",
+    "added": "2026-12-17",
+    "tags": [
+      "muted"
+    ]
   }
 }

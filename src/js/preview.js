@@ -17,7 +17,9 @@
 
 import { THEME_KEYS, cssVar, resolvePalette } from './theme-format.js';
 import { FEATURED, ALBUMS, ARTISTS, PODCASTS, EPISODES, TRACKS, DAILY_MIXES, TOP_MIXES } from './preview-data.js';
-import { MORE_ALBUMS, MORE_ARTISTS, MORE_TRACKS, GENRES } from './preview-catalog.js';
+import {
+  MORE_ALBUMS, MORE_ARTISTS, MORE_EPISODES, MORE_PODCASTS, MORE_TRACKS, GENRES,
+} from './preview-catalog.js';
 
 export { resolvePalette };
 
@@ -202,15 +204,18 @@ const mix = ([title, sub, tag]) => ({ title, sub, tag, by: tag === 'RADAR' || ta
 export function pickContent(key = 'spotifast') {
   const rand = seededRandom(key);
   const others = ALBUMS.filter((x) => x !== FEATURED);
+  // The library's own shows plus a few more from the wider pool.
+  const shows = [...PODCASTS, ...shuffled(MORE_PODCASTS, rand).slice(0, 6)];
+  const episodes = [...EPISODES, ...shuffled(MORE_EPISODES, rand).slice(0, 4)];
   const quick = shuffled([
-    ...shuffled([...others.map(album), ...PODCASTS.map(podcast)], rand).slice(0, 4),
+    ...shuffled([...others.map(album), ...shows.map(podcast)], rand).slice(0, 4),
     ...shuffled(MORE_ALBUMS, rand).slice(0, 3).map(album),
   ], rand);
   quick.splice(Math.floor(rand() * 6), 0, album(FEATURED));
   const lib = [
     { title: 'Liked Songs', sub: 'Playlist · 214 songs', pinned: true },
     { title: 'Your Episodes', sub: 'Saved & downloaded episodes' },
-    ...shuffled([...ALBUMS.map(album), ...ARTISTS.map(artist), ...PODCASTS.map(podcast)], rand).slice(0, 8),
+    ...shuffled([...ALBUMS.map(album), ...ARTISTS.map(artist), ...shows.map(podcast)], rand).slice(0, 8),
   ];
   // "More like <artist>": an artist from the library with enough related music.
   const seeds = shuffled([...new Set(MORE_ALBUMS.map((x) => x.like).filter(Boolean))], rand);
@@ -221,7 +226,7 @@ export function pickContent(key = 'spotifast') {
   const genreShelves = GENRES.map(([genre, heading]) => [heading, shuffled(MORE_ALBUMS.filter((x) => x.genre === genre), rand).slice(0, 7).map(album)])
     .filter(([, items]) => items.length >= 3);
   const extra = shuffled([
-    ['Your shows', shuffled(PODCASTS, rand).slice(0, 7).map(show)],
+    ['Your shows', shuffled(shows, rand).slice(0, 7).map(show)],
     ['Your favorite artists', shuffled(ARTISTS.filter((x) => x.cover), rand).slice(0, 7).map(artist)],
     ['Made for you', [mix(['Release Radar', 'Catch all the latest music from artists you follow, plus new picks.', 'RADAR']), ...shuffled(DAILY_MIXES, rand).slice(0, 5).map(mix), mix(['Discover Weekly', 'Your shortcut to hidden gems, deep cuts and new finds.', 'NEW'])]],
     ['Your top mixes', shuffled(TOP_MIXES, rand).slice(0, 7).map(mix)],
@@ -230,7 +235,7 @@ export function pickContent(key = 'spotifast') {
     ...likeShelves,
     ...genreShelves,
   ], rand).slice(0, 4);
-  const recents = shuffled([...ALBUMS.map(album), ...EPISODES.map(episode), ...PODCASTS.map(podcast)], rand).slice(0, 8);
+  const recents = shuffled([...ALBUMS.map(album), ...episodes.map(episode), ...shows.map(podcast)], rand).slice(0, 8);
   return {
     quick,
     lib,

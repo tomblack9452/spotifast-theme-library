@@ -280,6 +280,15 @@ test('auto-publish: lots of uploads in a day go to review', async () => {
   assert.deepEqual(statuses, [...Array(AUTO_PUBLISH_PER_DAY).fill('approved'), 'pending']);
 });
 
+test('auto-publish: admins are not held by the daily cap', async () => {
+  const store = fakeStore({ autoPublish: true });
+  const statuses = [];
+  for (let i = 0; i < AUTO_PUBLISH_PER_DAY + 3; i++) {
+    statuses.push((await call(handleUpload, uploadReq({ name: `Batch ${i}`, token: 'tok-admin' }), store)).body.theme.status);
+  }
+  assert.deepEqual(statuses, Array(AUTO_PUBLISH_PER_DAY + 3).fill('approved'));
+});
+
 test('auto-publish: clean updates go live, flagged ones wait, rejected themes go back to review', async () => {
   const store = fakeStore({ autoPublish: true });
   const id = (await call(handleUpload, uploadReq({ name: 'Neon' }), store)).body.theme.id;

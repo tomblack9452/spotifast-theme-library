@@ -33,8 +33,8 @@ const FULL = new Intl.NumberFormat('en');
 const compactCount = (n) => COMPACT.format(n);
 export const fullCount = (n) => FULL.format(n);
 
-const HEART_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.6 2.9 8.7a3.1 3.1 0 0 1 4.4-4.4l.7.7.7-.7a3.1 3.1 0 0 1 4.4 4.4z"/></svg>';
-const DOWNLOAD_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5v7.5m-3.2-3.2L8 10l3.2-3.2M3 13h10"/></svg>';
+export const HEART_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.6 2.9 8.7a3.1 3.1 0 0 1 4.4-4.4l.7.7.7-.7a3.1 3.1 0 0 1 4.4 4.4z"/></svg>';
+export const DOWNLOAD_SVG = '<svg class="stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5v7.5m-3.2-3.2L8 10l3.2-3.2M3 13h10"/></svg>';
 
 const stat = (kind, icon) =>
   `<span class="stat" data-stat="${kind}">${icon}<span class="stat-n" aria-hidden="true">0</span><span class="sr-only">0 ${kind}</span></span>`;

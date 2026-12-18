@@ -1,0 +1,128 @@
+[
+  {
+    "file": "pitch.json",
+    "name": "Pitch",
+    "description": "Pure black with white as the accent. No colour at all, just contrast.",
+    "tags": [
+      "oled",
+      "monochrome",
+      "high-contrast"
+    ]
+  },
+  {
+    "file": "black-lacquer.json",
+    "name": "Black Lacquer",
+    "description": "Glossy black panels with a warm gold accent, like a lacquered box.",
+    "tags": [
+      "warm",
+      "oled"
+    ]
+  },
+  {
+    "file": "crystal-menu.json",
+    "name": "Crystal Menu",
+    "description": "Deep blue menu windows and a gold cursor, from the RPGs you played after school.",
+    "tags": [
+      "retro",
+      "cool"
+    ]
+  },
+  {
+    "file": "spirit-stream.json",
+    "name": "Spirit Stream",
+    "description": "Glowing green running through dark teal, like energy under the planet's crust.",
+    "tags": [
+      "neon",
+      "cool"
+    ]
+  },
+  {
+    "file": "limit-break.json",
+    "name": "Limit Break",
+    "description": "Dark red with a blazing orange accent for when the bar fills up.",
+    "tags": [
+      "warm",
+      "vibrant"
+    ]
+  },
+  {
+    "file": "frosted-glass.json",
+    "name": "Frosted Glass",
+    "description": "Cool, pale blue-greys and a clear blue accent. Light, clean and a little icy.",
+    "tags": [
+      "cool",
+      "muted"
+    ]
+  },
+  {
+    "file": "smoked-glass.json",
+    "name": "Smoked Glass",
+    "description": "Dark smoky greys with a soft blue accent. Quiet and easy on the eyes.",
+    "tags": [
+      "cool",
+      "muted"
+    ]
+  },
+  {
+    "file": "afterglow.json",
+    "name": "Afterglow",
+    "description": "Plum dusk with a peach-orange glow, the minute after the sun goes down.",
+    "tags": [
+      "warm",
+      "vibrant"
+    ]
+  },
+  {
+    "file": "glowstick.json",
+    "name": "Glowstick",
+    "description": "Pitch black with a radioactive green accent and a hot pink warning colour.",
+    "tags": [
+      "neon",
+      "oled"
+    ]
+  },
+  {
+    "file": "witching-hour.json",
+    "name": "Witching Hour",
+    "description": "Deep violet with a sickly green accent. Spooky, but you can still read it.",
+    "tags": [
+      "cool"
+    ]
+  },
+  {
+    "file": "candle-wax.json",
+    "name": "Candle Wax",
+    "description": "Dark wood and a flickering orange flame. For listening with the lights off.",
+    "tags": [
+      "warm",
+      "cozy"
+    ]
+  },
+  {
+    "file": "arcade-cabinet.json",
+    "name": "Arcade Cabinet",
+    "description": "Purple-black with hot magenta buttons, like a cabinet at the back of the arcade.",
+    "tags": [
+      "retro",
+      "neon"
+    ]
+  },
+  {
+    "file": "teal-desktop.json",
+    "name": "Teal Desktop",
+    "description": "Grey windows, a navy title-bar accent and a teal tint. Old school desktop computing.",
+    "tags": [
+      "retro",
+      "monochrome"
+    ]
+  },
+  {
+    "file": "rolling-hills.json",
+    "name": "Rolling Hills",
+    "description": "Warm beige panels, sky blue highlights and a green start-button accent.",
+    "tags": [
+      "retro",
+      "warm"
+    ]
+  }
+]

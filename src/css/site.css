@@ -330,7 +330,7 @@ button {
   /* Previews off screen aren't styled or painted until they scroll near,
      which keeps light/dark switching quick on long pages. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 392px;
+  contain-intrinsic-height: auto 392px;
 }
 
 .theme-card.is-visible .theme-field {
@@ -774,19 +774,236 @@ button {
   outline-offset: 1px;
 }
 
+/* Phones: search on top, then Dark/Light beside Surprise me, then the sort
+   across the full width, all lined up on the same edges. */
 @media (max-width: 640px) {
+  .gallery-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
   .toolbar-search {
+    grid-column: 1 / -1;
     max-width: none;
-    flex-basis: 100%;
+  }
+  .toolbar-group {
+    justify-self: start;
+  }
+  .toolbar-surprise {
+    justify-content: center;
   }
   .toolbar-sort {
+    grid-column: 1 / -1;
+    order: 1;
     margin-left: 0;
+  }
+  .toolbar-sort .toolbar-select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* Home: "Popular this week" and "New this week", side by side above the gallery */
+.spotlight {
+  margin-top: 72px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.spotlight + .themes-section {
+  margin-top: 64px;
+}
+.spotlight.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1101px) {
+  .spotlight.is-single .spotlight-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.spotlight-col {
+  min-width: 0;
+  padding: 20px 20px 22px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+}
+.spotlight-col[hidden] {
+  display: none;
+}
+.spotlight-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.spotlight-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  color: var(--ink-primary);
+}
+.spotlight-more {
+  font-size: 13px;
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+.spotlight-more:hover {
+  color: var(--ink-primary);
+  text-decoration: underline;
+}
+.spotlight-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 12px;
+}
+.spot-tile {
+  min-width: 0;
+}
+.spot-link {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 10px;
+}
+.spot-link:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 3px;
+}
+.spot-field {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: var(--window);
+  transition: transform 200ms var(--ease-out-soft);
+}
+.spot-link:hover .spot-field {
+  transform: translateY(-2px);
+}
+/* Drawn as in a full-size card, then shrunk to fit the tile */
+.spot-field .mini {
+  zoom: 0.66;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  box-shadow: none;
+}
+.spot-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spot-author,
+.spot-meta {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spot-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.spot-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.spot-stat .stat-icon {
+  width: 12px;
+  height: 12px;
+}
+.spot-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spot-stat + .spot-note {
+  margin-left: -4px;
+}
+.spot-stat + .spot-note::before {
+  content: "· ";
+}
+.spot-tile.is-new {
+  animation: sk-appear 0.35s var(--ease-out-soft);
+}
+/* Placeholders until the counts and uploads are in */
+.spot-skel span,
+.spot-skel i,
+.spot-skel b {
+  display: block;
+  border-radius: 6px;
+  background: var(--sk-fill);
+  animation: sk-shimmer 1.4s linear infinite;
+}
+.spot-skel span {
+  aspect-ratio: 4 / 3;
+  margin-bottom: 10px;
+  border-radius: 10px;
+}
+.spot-skel i {
+  width: 62%;
+  height: 14px;
+  margin-bottom: 6px;
+}
+.spot-skel b {
+  width: 40%;
+  height: 11px;
+}
+.no-js .spotlight {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spot-link:hover .spot-field {
+    transform: none;
+  }
+  .spot-tile.is-new {
+    animation: none;
+  }
+}
+/* Too narrow for two columns of three: stack them */
+@media (max-width: 1100px) {
+  .spotlight {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .spotlight {
+    margin-top: 64px;
+    gap: 16px;
+  }
+  .spotlight-col {
+    padding: 16px;
+  }
+}
+@media (max-width: 560px) {
+  .spotlight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Four each on phones, so the gallery isn't pushed far down */
+  .spotlight-grid > li:nth-child(n + 5) {
+    display: none;
   }
 }
 
 /* Wide screens: the gallery breaks out of the main column (6 across at 1920px) */
 @media (min-width: 1500px) {
-  .themes-section {
+  .themes-section,
+  .spotlight {
     width: min(1840px, calc(100vw - 80px));
     margin-left: calc(50% - min(920px, calc(50vw - 40px)));
   }

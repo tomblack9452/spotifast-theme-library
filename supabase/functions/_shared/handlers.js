@@ -93,7 +93,7 @@ function endpoint(run) {
  * Validates with the same rules as the build, then stores the theme as
  * pending: a row in public.themes and the file in the private bucket.
  */
-export const handleUpload = endpoint(async (req, store, { user }) => {
+export const handleUpload = endpoint(async (req, store, { token, user }) => {
   if (!user.username) {
     return [403, { ok: false, code: 'needs_name', error: 'Choose a display name before uploading. It is shown as the author of your themes.' }];
   }
@@ -170,7 +170,9 @@ export const handleUpload = endpoint(async (req, store, { user }) => {
 
   // Nothing flagged: live straight away, unless they've already uploaded a lot today.
   let review = store.autoPublish ? words.flags : [{ field: 'all', level: 'review', word: 'auto-publish is off' }];
-  if (!review.length && store.countRecent && await store.countRecent(user.id) > AUTO_PUBLISH_PER_DAY) {
+  // Admins can add a batch at once (they would only approve it themselves).
+  if (!review.length && store.countRecent && await store.countRecent(user.id) > AUTO_PUBLISH_PER_DAY
+    && !await store.asUser(token).isAdmin().catch(() => false)) {
     review = [{ field: 'uploads', level: 'review', word: `more than ${AUTO_PUBLISH_PER_DAY} uploads today` }];
     await store.updateThemeAsService(row.id, { validation: { warnings, flags: review } }).catch((e) => console.error(e));
   }

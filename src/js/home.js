@@ -4,8 +4,10 @@
 // the counts, uploads and on-screen covers are in, then appear all at once.
 
 import { canReveal, initHeader, onceVisible, readManifest } from './site.js';
-import { hydrateArt, loadCovers } from './preview.js';
-import { createCard, setCardStats, themeHref } from './cards.js';
+import { cssVars, hydrateArt, loadCovers, miniMarkup } from './preview.js';
+import {
+  DOWNLOAD_SVG, HEART_SVG, createCard, fullCount, profileUrl, setCardStats, themeHref,
+} from './cards.js';
 import { TAG_LABELS } from './theme-format.js';
 import { loadApprovedThemes, loadStats, recordSearch, statsFor } from './library.js';
 import { showStats, trackDownloads } from './gallery.js';
@@ -392,13 +394,142 @@ const uploadsReady = loadApprovedThemes(readManifest().map((t) => t.slug)).then(
   update({ announce: false, animate: false, keepPage: true });
 });
 
+// --- "Popular this week" and "New this week", above the gallery ---
+const SPOT_COUNT = 6;
+const DAY = 24 * 3600 * 1000;
+
+const plural = (n, word) => `${fullCount(n)} ${word}${n === 1 ? '' : 's'}`;
+
+function addedLabel(time) {
+  if (!time) return '';
+  const days = Math.floor((Date.now() - time) / DAY);
+  if (days < 1) return 'Added today';
+  if (days < 2) return 'Added yesterday';
+  if (days < 7) return `Added ${days} days ago`;
+  return `Added ${new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+}
+
+const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+
+/** A count with its icon, e.g. the heart and "12". */
+function spotStat(icon, n, word) {
+  const span = document.createElement('span');
+  span.className = 'spot-stat';
+  span.innerHTML = icon; // a fixed icon, no user text
+  const num = document.createElement('span');
+  num.textContent = COMPACT.format(n);
+  num.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('span');
+  label.className = 'sr-only';
+  label.textContent = plural(n, word);
+  span.append(num, label);
+  return span;
+}
+
+/**
+ * A small preview of a theme linking to it, with its name, its creator
+ * (linking to their profile) and its likes and downloads. `note` is an extra
+ * word or two after the counts, such as when it was added.
+ */
+function spotTile(theme, note) {
+  const li = document.createElement('li');
+  li.className = 'spot-tile mini-host is-new';
+  li.setAttribute('style', cssVars(theme.palette));
+  li.dataset.slug = theme.slug;
+  const link = document.createElement('a');
+  link.className = 'spot-link';
+  link.href = themeHref(theme);
+  link.innerHTML = `<div class="spot-field">${miniMarkup(theme.slug)}</div>`; // our own preview markup, no user text
+  const name = document.createElement('span');
+  name.className = 'spot-name';
+  name.textContent = theme.name;
+  link.append(name);
+  li.append(link);
+  if (theme.author) {
+    const by = document.createElement('p');
+    by.className = 'spot-author';
+    const who = document.createElement('a');
+    who.className = 'author-link';
+    who.href = profileUrl(theme.author);
+    who.textContent = `@${theme.author}`;
+    by.append('by ', who);
+    li.append(by);
+  }
+  const counts = stats ? statsFor(stats, theme.slug) : null;
+  if (counts || note) {
+    const row = document.createElement('p');
+    row.className = 'spot-meta';
+    if (counts) row.append(spotStat(HEART_SVG, counts.likes, 'like'), spotStat(DOWNLOAD_SVG, counts.downloads, 'download'));
+    if (note) {
+      const extra = document.createElement('span');
+      extra.className = 'spot-note';
+      extra.textContent = note;
+      row.append(extra);
+    }
+    li.append(row);
+  }
+  return li;
+}
+
+function fillSpot(listId, picks) {
+  const list = document.getElementById(listId);
+  list.replaceChildren(...picks.map(({ theme, note }) => spotTile(theme, note)));
+  hydrateArt(list);
+  return list;
+}
+
+const ago = (time) => addedLabel(time).replace(/^Added /, '');
+
+/**
+ * Most downloaded over the last 7 days, topped up with the most downloaded
+ * overall when fewer than six were downloaded this week. Hidden without counts.
+ */
+function popularPicks() {
+  if (!stats) return [];
+  const recent = entries.filter((e) => count(e, 'recent') > 0).sort(SORTS.trending);
+  const rest = entries.filter((e) => !count(e, 'recent')).sort(SORTS.downloads);
+  return [...recent, ...rest].slice(0, SPOT_COUNT).map((e) => {
+    const week = count(e, 'recent');
+    return { theme: e.theme, note: week ? `${COMPACT.format(week)} this week` : '' };
+  });
+}
+
+/** The newest themes (uploads and built-in), newest first. */
+const newestPicks = () => [...entries].sort(SORTS.newest).slice(0, SPOT_COUNT)
+  .map((e) => ({ theme: e.theme, note: ago(e.time) }));
+
+function renderSpotlight() {
+  const popular = popularPicks();
+  document.getElementById('popular').hidden = !popular.length;
+  document.getElementById('spotlight').classList.toggle('is-single', !popular.length);
+  const lists = [fillSpot('newest-list', newestPicks())];
+  if (popular.length) lists.unshift(fillSpot('popular-list', popular));
+  return loadCovers(lists, { timeout: 1200 });
+}
+
+for (const link of document.querySelectorAll('[data-spot-sort]')) {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    const value = link.dataset.spotSort;
+    sort.value = sort.querySelector(`option[value="${value}"]`)?.disabled ? 'downloads' : value;
+    base = 'all';
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.baseFilter === 'all')));
+    setTag('');
+    setQuery('', null);
+    document.getElementById('themes').scrollIntoView({ behavior: canReveal ? 'smooth' : 'auto' });
+  });
+}
+
 // --- the gate: everything at once ---
 // Wait for the counts and uploads (they can change the order and fill in each
 // card), then for the covers of the cards on screen, at most about 1.8s in
 // all, so a slow connection still sees the page promptly.
 (async () => {
   const deadline = performance.now() + 1800;
-  await Promise.race([Promise.all([statsReady, uploadsReady]).catch(() => {}), wait(1200)]);
+  const both = Promise.allSettled([statsReady, uploadsReady]);
+  await Promise.race([both, wait(1200)]);
+  // The sections above the gallery wait for both (they need the counts and every upload).
+  both.then(renderSpotlight);
   const minis = cardsInView().map((c) => c.querySelector('.mini')).filter(Boolean);
   await loadCovers(minis, { timeout: Math.max(150, deadline - performance.now()) });
   ready = true;

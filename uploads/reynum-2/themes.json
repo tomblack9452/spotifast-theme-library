@@ -1,0 +1,211 @@
+[
+  {
+    "file": "black-ice.json",
+    "name": "Black Ice",
+    "description": "Near-black with an icy blue accent. Cold, sharp and very easy to read.",
+    "tags": [
+      "oled",
+      "cool"
+    ]
+  },
+  {
+    "file": "blackout.json",
+    "name": "Blackout",
+    "description": "Pure black with amber highlights, like a dashboard at night.",
+    "tags": [
+      "oled",
+      "warm"
+    ]
+  },
+  {
+    "file": "stained-glass.json",
+    "name": "Stained Glass",
+    "description": "Deep jewel blues with a gold accent, like light through a stained glass window.",
+    "tags": [
+      "vibrant",
+      "cool"
+    ]
+  },
+  {
+    "file": "sea-glass.json",
+    "name": "Sea Glass",
+    "description": "Pale aqua greens and a deep teal accent, like sea glass on the beach.",
+    "tags": [
+      "pastel",
+      "cool"
+    ]
+  },
+  {
+    "file": "bubblegum.json",
+    "name": "Bubblegum",
+    "description": "Soft pink everywhere with a bold pink accent. Sweet, bright and very pink.",
+    "tags": [
+      "pastel",
+      "vibrant"
+    ]
+  },
+  {
+    "file": "hot-pink.json",
+    "name": "Hot Pink",
+    "description": "Dark plum with a neon hot pink accent.",
+    "tags": [
+      "neon",
+      "vibrant"
+    ]
+  },
+  {
+    "file": "trans-pride.json",
+    "name": "Trans Pride",
+    "description": "The trans pride flag: soft pink, light blue and white.",
+    "tags": [
+      "pastel"
+    ]
+  },
+  {
+    "file": "trans-pride-night.json",
+    "name": "Trans Pride Night",
+    "description": "The trans pride flag's pink, blue and white on a dark navy background.",
+    "tags": [
+      "pastel",
+      "cool"
+    ]
+  },
+  {
+    "file": "cotton-candy.json",
+    "name": "Cotton Candy",
+    "description": "Pink and blue pastels together, like a bag of cotton candy at the fair.",
+    "tags": [
+      "pastel"
+    ]
+  },
+  {
+    "file": "deep-blue.json",
+    "name": "Deep Blue",
+    "description": "Navy all the way down with a bright blue accent.",
+    "tags": [
+      "cool"
+    ]
+  },
+  {
+    "file": "cornflower.json",
+    "name": "Cornflower",
+    "description": "Light cornflower blue panels with a strong blue accent.",
+    "tags": [
+      "pastel",
+      "cool"
+    ]
+  },
+  {
+    "file": "anime-sunset.json",
+    "name": "Anime Sunset",
+    "description": "Purple dusk and a warm orange glow, like the sky at the end of an anime episode.",
+    "tags": [
+      "warm",
+      "vibrant"
+    ]
+  },
+  {
+    "file": "mecha-pilot.json",
+    "name": "Mecha Pilot",
+    "description": "Gunmetal, white and a bold red, inspired by giant robot anime.",
+    "tags": [
+      "vibrant"
+    ]
+  },
+  {
+    "file": "green-apple.json",
+    "name": "Green Apple",
+    "description": "Crisp light greens with a fresh green apple accent.",
+    "tags": [
+      "nature",
+      "pastel"
+    ]
+  },
+  {
+    "file": "candy-apple.json",
+    "name": "Candy Apple",
+    "description": "Glossy candy apple red on a dark cherry background.",
+    "tags": [
+      "warm",
+      "vibrant"
+    ]
+  },
+  {
+    "file": "blurple.json",
+    "name": "Blurple",
+    "description": "Discord-style blurple on soft dark greys. Feels like your favourite server.",
+    "tags": [
+      "cool"
+    ]
+  },
+  {
+    "file": "classic-green.json",
+    "name": "Classic Green",
+    "description": "The familiar green on near-black of the Spotify app, for when you want Spotifast to feel like home.",
+    "tags": [
+      "oled"
+    ]
+  },
+  {
+    "file": "black-mage.json",
+    "name": "Black Mage",
+    "description": "Navy robes and glowing yellow eyes, inspired by Final Fantasy's black mages.",
+    "tags": [
+      "retro",
+      "cool"
+    ]
+  },
+  {
+    "file": "summoner.json",
+    "name": "Summoner",
+    "description": "Deep teal and soft aqua with a touch of gold, like a summoning in a Final Fantasy cutscene.",
+    "tags": [
+      "cool"
+    ]
+  },
+  {
+    "file": "game-over.json",
+    "name": "Game Over",
+    "description": "Black screen, white text and red as the accent, like a game over screen. Insert coin to continue.",
+    "tags": [
+      "oled",
+      "high-contrast",
+      "retro"
+    ]
+  },
+  {
+    "file": "handheld.json",
+    "name": "Handheld",
+    "description": "Pea-green screen and dark green pixels, like the handheld game console in your school bag.",
+    "tags": [
+      "retro",
+      "monochrome"
+    ]
+  },
+  {
+    "file": "player-two.json",
+    "name": "Player Two",
+    "description": "Blue side against red side, for local co-op game nights.",
+    "tags": [
+      "vibrant",
+      "retro"
+    ]
+  },
+  {
+    "file": "classic-skin.json",
+    "name": "Classic Skin",
+    "description": "Brushed grey and a green LCD readout, like the old media player skins.",
+    "tags": [
+      "retro"
+    ]
+  },
+  {
+    "file": "club-room.json",
+    "name": "Club Room",
+    "description": "Warm cream and pink with an emerald accent, like an after-school club room in a visual novel.",
+    "tags": [
+      "pastel",
+      "warm"
+    ]
+  }
+]

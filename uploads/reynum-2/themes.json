@@ -54,23 +54,6 @@
     ]
   },
   {
-    "file": "trans-pride.json",
-    "name": "Trans Pride",
-    "description": "The trans pride flag: soft pink, light blue and white.",
-    "tags": [
-      "pastel"
-    ]
-  },
-  {
-    "file": "trans-pride-night.json",
-    "name": "Trans Pride Night",
-    "description": "The trans pride flag's pink, blue and white on a dark navy background.",
-    "tags": [
-      "pastel",
-      "cool"
-    ]
-  },
-  {
     "file": "cotton-candy.json",
     "name": "Cotton Candy",
     "description": "Pink and blue pastels together, like a bag of cotton candy at the fair.",

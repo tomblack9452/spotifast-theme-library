@@ -5444,3 +5444,16 @@ main.editor-app {
 .breakdown-row > span:first-child {
   overflow-wrap: anywhere;
 }
+
+/* Theme page: the result of deleting your own theme */
+.d-owner-status {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.d-owner-status[data-kind="ok"] {
+  color: var(--ink-ok);
+}
+.d-owner-status[data-kind="error"] {
+  color: var(--ink-error);
+}

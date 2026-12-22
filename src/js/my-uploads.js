@@ -88,8 +88,8 @@ function item(t, { onDeleted, setStatus }) {
   const edit = document.createElement('a');
   edit.className = 'text-btn';
   edit.href = `upload.html?update=${encodeURIComponent(t.id)}`;
-  edit.textContent = 'Update';
-  edit.setAttribute('aria-label', `Send a new version of ${t.name}`);
+  edit.textContent = 'Edit';
+  edit.setAttribute('aria-label', `Edit ${t.name}: change its description, tags or colours`);
   actions.appendChild(edit);
   if (t.revision) {
     const cancel = document.createElement('button');

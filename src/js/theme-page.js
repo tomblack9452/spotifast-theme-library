@@ -11,7 +11,8 @@ import { renderPalette } from './palette.js';
 import { downloadName, fullCount, profileUrl, themeHref } from './cards.js';
 import { loadApprovedThemes, loadStats, recordDownload, recordThemeView, statsFor } from './library.js';
 import {
-  REPORT_REASONS, backendConfigured, hasOpenReport, hasSession, isLiked, reportTheme, setLiked, setReturnTo, storedUser,
+  REPORT_REASONS, accessToken, backendConfigured, callFunction, getClient, hasOpenReport, hasSession, isLiked, reportTheme,
+  setLiked, setReturnTo, storedAdmin, storedUser,
 } from './backend.js';
 import { TAG_LABELS, isSlug, parseHex, rgbToHsl } from './theme-format.js';
 
@@ -107,6 +108,65 @@ function render(t) {
   renderPalette($('d-palette'), p, $('d-copy-status'));
   initStats(t);
   initReport(t);
+  initOwner(t);
+}
+
+// --- your own theme: Edit and Delete ---
+
+/**
+ * Show Edit and Delete when the signed-in user uploaded this theme, and
+ * Delete for admins. The database decides who may really delete it; these
+ * buttons only appear for the people it allows.
+ */
+async function initOwner(t) {
+  if (t.source !== 'upload' || !storedUser()) return;
+  let row = null;
+  try {
+    if (!(await hasSession())) return;
+    const client = await getClient();
+    const { data, error } = await client.from('themes').select('id, owner_id, name').eq('slug', t.slug).maybeSingle();
+    if (error) return;
+    row = data;
+  } catch {
+    return;
+  }
+  const user = storedUser();
+  const mine = row && user && row.owner_id === user.id;
+  if (!row || !(mine || storedAdmin())) return;
+
+  const status = $('d-owner-status');
+  const say = (text, kind = '') => {
+    status.textContent = text;
+    status.dataset.kind = kind;
+    status.hidden = !text;
+  };
+
+  if (mine) {
+    const edit = $('d-edit');
+    edit.href = `${ROOT}upload.html?update=${encodeURIComponent(row.id)}`;
+    edit.setAttribute('aria-label', `Edit ${t.name}: change its description, tags or colours`);
+    edit.hidden = false;
+  }
+
+  const del = $('d-delete');
+  del.setAttribute('aria-label', `Delete ${t.name}`);
+  del.hidden = false;
+  del.addEventListener('click', async () => {
+    const whose = mine ? '' : ' This is not your theme: you are deleting it as an admin.';
+    if (!window.confirm(`Delete “${t.name}”? It is removed from the site with its likes and downloads, and this cannot be undone.${whose}`)) return;
+    del.disabled = true;
+    del.textContent = 'Deleting…';
+    say('');
+    const res = await callFunction('manage-theme', { id: row.id, action: 'delete' }, await accessToken());
+    if (res.ok) {
+      say(`Deleted “${t.name}”. Taking you back…`, 'ok');
+      setTimeout(() => { location.href = mine ? `${ROOT}profile.html` : `${ROOT}index.html`; }, 1200);
+    } else {
+      del.disabled = false;
+      del.textContent = 'Delete';
+      say(res.data.error || 'Could not delete the theme. Please try again.', 'error');
+    }
+  });
 }
 
 // --- reports ---

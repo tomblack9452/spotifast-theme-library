@@ -90,7 +90,10 @@ function render(t) {
   const added = t.created ? new Date(t.created) : null;
   const when = added && !Number.isNaN(added.getTime())
     ? ` Added ${added.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
-  $('d-meta').textContent = `${t.base === 'light' ? 'Light' : 'Dark'} theme. All 17 colours are set in a single .json file.${when}`;
+  const ff = document.createElement('a');
+  ff.href = `${ROOT}install.html#fastframe`;
+  ff.textContent = 'fastframe apps';
+  $('d-meta').replaceChildren(`${t.base === 'light' ? 'Light' : 'Dark'} theme. Works in Spotifast and other `, ff, `.${when}`);
 
   const dl = $('d-dl');
   dl.setAttribute('href', /^https?:/.test(t.file) ? t.file : ROOT + t.file);

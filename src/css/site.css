@@ -5466,3 +5466,10 @@ main.editor-app {
   color: inherit;
   text-decoration: underline;
 }
+
+/* fastframe links in the home and theme page intros */
+.hero-desc a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

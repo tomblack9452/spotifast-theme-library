@@ -158,7 +158,7 @@ function themeMeta(t) {
   const added = t.created ? new Date(t.created) : null;
   const when = added && !Number.isNaN(added.getTime())
     ? ` Added ${added.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
-  return `${t.base === 'light' ? 'Light' : 'Dark'} theme. All 17 colours are set in a single .json file.${when}`;
+  return `${t.base === 'light' ? 'Light' : 'Dark'} theme. Works in Spotifast and other <a href="../../install.html#fastframe">fastframe apps</a>.${escapeHtml(when)}`;
 }
 
 /** A built-in theme's one-line summary for link previews. */
@@ -298,7 +298,7 @@ async function main() {
       .replace('<ul class="d-tags" id="d-tags" aria-label="Tags" hidden></ul>', (t.tags || []).length
         ? `<ul class="d-tags" id="d-tags" aria-label="Tags">${t.tags.map((tag) => `<li><a class="tag-chip" href="../../?tag=${encodeURIComponent(tag)}#themes" aria-label="More ${escapeHtml(TAG_LABELS[tag] || tag)} themes">${escapeHtml(TAG_LABELS[tag] || tag)}</a></li>`).join('')}</ul>`
         : '<ul class="d-tags" id="d-tags" aria-label="Tags" hidden></ul>')
-      .replace('<p class="hero-desc" id="d-meta"></p>', `<p class="hero-desc" id="d-meta">${escapeHtml(themeMeta(t))}</p>`);
+      .replace('<p class="hero-desc" id="d-meta"></p>', `<p class="hero-desc" id="d-meta">${themeMeta(t)}</p>`);
     await writePage(`t/${t.slug}/index.html`, html);
   }
 

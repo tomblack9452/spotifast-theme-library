@@ -1,6 +1,7 @@
 {
   "name": "spotifast-theme-library",
   "private": true,
+  "license": "MIT",
   "description": "Community library of custom themes for the Spotifast desktop client.",
   "type": "module",
   "engines": {

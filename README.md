@@ -54,3 +54,10 @@ test/          unit tests
 
 [docs/setup.md](docs/setup.md) covers the rest: settings, adding a built-in
 theme, deploying to GitHub Pages, and setting up Supabase from scratch.
+
+## Licence
+
+The site's code is under the [MIT License](LICENSE). Theme files, both the
+built-in ones and the ones people publish, are public domain under
+[CC0 1.0](LICENSE-THEMES), so anyone can use, change and share them. The one
+exception is Katsu, which belongs to its creator.

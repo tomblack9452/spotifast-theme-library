@@ -5457,3 +5457,12 @@ main.editor-app {
 .d-owner-status[data-kind="error"] {
   color: var(--ink-error);
 }
+
+/* Upload page: how published themes are licensed */
+.licence-note {
+  margin-top: 16px;
+}
+.footer-note a {
+  color: inherit;
+  text-decoration: underline;
+}
